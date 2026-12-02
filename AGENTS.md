@@ -1,0 +1,35 @@
+# Flat 404 — notes for AI assistants (Claude, Antigravity/agy)
+
+Roblox co-op horror game (1–4 players). Setting: a top-floor Chennai apartment, Flat 404.
+Mood inspired by the Tamil film *13B / Yavarum Nalam*, but the story, characters and names are ORIGINAL.
+Never copy the film's plot, character names or the serial's real name.
+
+The owner is new to Roblox Studio and Luau: explain changes in simple English, give exact Explorer paths.
+
+## Layout
+- `src/` — all game code, Rojo naming: `*.server.luau` = Script, `*.client.luau` = LocalScript, `*.luau` = ModuleScript, folders = Folder.
+  - `ReplicatedStorage/Shared/Config.luau` — every tunable + sound ids (`rbxassetid://…`, empty = silent).
+  - `ServerScriptService/Main.server.luau` → `Modules/GameManager.luau` wires all services:
+    `State` (GameState attributes + RemoteEvents), `Noise`, `Doors`, `Lights`, `Hide`, `Items`, `TV`, `PlayerService`, `Ghost`.
+  - `StarterPlayer/StarterPlayerScripts/ClientMain.client.luau` → `ClientModules/`: `HUD`, `Phone`, `Movement`, `Effects`, `TVDisplay`.
+- `tools/build_place.py` — builds `build/Flat404.rbxlx` = map (defined in Python, `build_map()`) + everything in `src/`. Run `python3 tools/build_place.py` after any change.
+- `tools/make_sounds.py` — synthesizes `assets/audio/*.ogg` (stdlib + ffmpeg).
+- `GUIDE.md` — beginner guide for the owner.
+
+## Conventions / contracts
+- Map contract (scripts find things by NAME under `workspace.Map`): `Doors/Door_*`, `Lights/Light_*` (`Corridor` in the name = always powered),
+  `Interact/{TVScreen,Fridge,Cot,Beero,StoreChest,BathDrum,PoojaLamp,WallClock,LiftDoor,NeighbourDoor_40x}`,
+  `Markers/{Spawn_Hall,GhostLair,GhostWP_n,Hide_<Spot>,HideExit_<Spot>,Item_<Item>_<Where>,Writing_<Room>}`, `Signs/<text>`.
+  Renaming a part in `build_place.py` means updating the matching Luau.
+- All floors are at y = 0; the ghost assumes one floor (`Ghost.toGround`).
+- Server owns state; clients read `ReplicatedStorage.GameState` attributes and player attributes
+  (`TorchOn`, `Downed`, `Hidden`, `HideSpot`, `GraceUntil`). RemoteEvents live in `ReplicatedStorage.Remotes`.
+- Anything tagged `CameraOnly` (ghost parts, wall writing SurfaceGuis) is shown by `Effects.luau` only while the phone camera is up
+  or the ghost model has attribute `Manifest = true`.
+- Front of a part = its -Z face; `build_place.py` `FACE` gives the yaw so the Front face points N/S/E/W.
+- Skip macOS `._*` files (this project lives on an exFAT drive).
+
+## Checks before handing back
+- `luau-compile --null <file>` on changed Luau files (syntax).
+- `python3 tools/build_place.py` must succeed.
+- Nothing can be play-tested from the CLI: say so, and ask the owner to test in Studio (Test → Clients and Servers for co-op).
