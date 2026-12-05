@@ -1,5 +1,6 @@
 -- Hide: hiding spots (under the cot, inside the beero, behind the chest,
--- behind the bathroom drum). Hidden players are invisible to the ghost...
+-- behind the bathroom drum, behind the hall curtain, under the dining table,
+-- in the kitchen cupboard, under the study cot). Hidden players are invisible to the ghost...
 -- unless she SAW you hide (see Ghost.luau, "Extract").
 
 local State = require(script.Parent:WaitForChild("State"))
@@ -21,6 +22,10 @@ local SPOT_DEFS = {
 	{ name = "Beero", furniture = "Beero", label = "Hide in the beero" },
 	{ name = "Chest", furniture = "StoreChest", label = "Hide behind the chest" },
 	{ name = "Bath", furniture = "BathDrum", label = "Hide behind the drum" },
+	{ name = "Curtain", furniture = "HallCurtain", label = "Hide behind the curtain" },
+	{ name = "Dining", furniture = "DiningHide", label = "Hide under the table" },
+	{ name = "Counter", furniture = "KitchenCupboard", label = "Hide in the cupboard" },
+	{ name = "StudyCot", furniture = "StudyCot", label = "Hide under the small cot" },
 }
 
 local spots: { [string]: Spot } = {}

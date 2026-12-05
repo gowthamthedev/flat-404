@@ -1,10 +1,14 @@
--- GameManager: runs the nights.
+-- GameManager: runs the nights (only in a game server; a lobby server runs Lobby.luau instead,
+-- see ServerMode.luau).
 --
---   Intermission -> players gather in the corridor, countdown
+--   Intermission -> players gather in the corridor, countdown (the first one waits until the
+--                   whole room from the lobby has arrived, Party.luau)
 --   Playing      -> 8:45 PM: explore the dark flat
 --                   9:00 PM: the TV turns itself on, the serial plays,
 --                            the front door slams shut, SHE wakes up
---                   find Key + Oil + Matches, light the pooja lamp
+--                   do her routines (RoutineManager: find the key, the oil, and 3-6
+--                   random ones like boiling the milk), find the matches; the last
+--                   routine unlocks the pooja room; light the pooja lamp
 --   Ended        -> win (lamp lit) or lose (everyone caught / midnight)
 --
 -- Every other module is a "service" that this file wires together.
@@ -27,6 +31,10 @@ local Items = require(Modules:WaitForChild("Items"))
 local TV = require(Modules:WaitForChild("TV"))
 local PlayerService = require(Modules:WaitForChild("PlayerService"))
 local Ghost = require(Modules:WaitForChild("Ghost"))
+local StoreShift = require(Modules:WaitForChild("StoreShift"))
+local RoutineManager = require(Modules:WaitForChild("RoutineManager"))
+local Settings = require(Modules:WaitForChild("Settings"))
+local Party = require(Modules:WaitForChild("Party"))
 
 local GameManager = {}
 
@@ -38,6 +46,8 @@ local tvStarted = false
 local roundOver = false
 local roundResult = ""
 local tvThread: thread? = nil
+local nightNumber = 0 -- counts nights, so a timer from an old night can tell it is stale
+local roomArrived = false -- the first intermission waits for the whole room from the lobby (Party)
 
 -- WORLD SETUP ---------------------------------------------------------------
 
@@ -96,12 +106,20 @@ end
 local function setupFlavour()
 	setupSigns()
 	local interact = map:WaitForChild("Interact")
-	local function addPrompt(partName: string, action: string, object: string, lines: { string }, noise: number?)
+	local function addPrompt(
+		partName: string,
+		action: string,
+		object: string,
+		lines: { string },
+		noise: number?,
+		onTrigger: ((Player) -> ())?
+	)
 		local part = interact:FindFirstChild(partName) :: BasePart?
 		if not part then
 			return
 		end
 		local prompt = Instance.new("ProximityPrompt")
+		prompt.Name = "FlavourPrompt" -- a routine can switch it off for the night (ctx.muteFlavour)
 		prompt.ActionText = action
 		prompt.ObjectText = object
 		prompt.MaxActivationDistance = 7
@@ -117,23 +135,67 @@ local function setupFlavour()
 			if noise then
 				Noise.emit(part.Position, noise)
 			end
+			if onTrigger then
+				onTrigger(player)
+			end
 		end)
 	end
 
-	local knockLines = {
-		"Nobody answers.",
-		"You hear a TV inside... playing the same serial.",
-		"A voice whispers through the door: \"Don't stay in 404 after nine.\"",
-		"Silence. Then something scratches the other side of the door.",
-	}
-	addPrompt("NeighbourDoor_401", "Knock", "Flat 401", knockLines, Config.Noise.Knock)
-	addPrompt("NeighbourDoor_402", "Knock", "Flat 402", knockLines, Config.Noise.Knock)
-	addPrompt("NeighbourDoor_403", "Knock", "Flat 403", knockLines, Config.Noise.Knock)
+	addPrompt("NeighbourDoor_401", "Knock", "Flat 401", {
+		"An old voice trembles behind the chain lock: \"Light the kuthu vilakku before midnight...\"",
+		"\"We moved in before you. Every Amavasai at 1:30, her anklets walk the hall.\"",
+		"Nobody answers. Only the smell of wet jasmine drifts under the door.",
+	}, Config.Noise.Knock)
+	addPrompt("NeighbourDoor_402", "Knock", "Flat 402", {
+		"You hear a TV inside... playing 'Pudhu Veedu' on Channel 13.",
+		"Heavy footsteps rush away from the peephole. Then dead silence.",
+		"A cold whisper through the keyhole: \"Don't look at the hall wall without your phone.\"",
+	}, Config.Noise.Knock)
+	addPrompt("NeighbourDoor_403", "Knock", "Flat 403", {
+		"\"Sorry!\" a voice panics inside. \"When Valli knocked at 1:30, we bolted the door and turned up the TV!\"",
+		"Fingernails scrape softly against the wood from inside.",
+		"Nobody opens 403. Not then. Not tonight.",
+	}, Config.Noise.Knock)
 	addPrompt("LiftDoor", "Call lift", "Lift", {
-		"The display says 13. There is no 13th floor.",
-		"The lift doesn't come. You hear a woman humming inside the shaft.",
-	})
-	addPrompt("WallClock", "Look", "Wall clock", { "The clock is stopped at 1:30." })
+		"The display flickers: 13... 4... 13. There is no 13th floor.",
+		"From deep inside the pitch-black shaft, kolusu anklets jingle — coming UP.",
+		"In the dim steel reflection, someone in a white saree is standing right behind you.",
+	}, nil, function(player)
+		if tvStarted and math.random() < 0.35 then
+			State.scare(player, "phantom")
+		end
+	end)
+	addPrompt("WallClock", "Look", "Wall clock", {
+		"The clock is stopped at 1:30 AM. The glass is fogged from the inside.",
+		"1:30 AM — the exact minute Flat 404 went silent.",
+	}, nil, function(player)
+		if tvStarted and math.random() < 0.35 then
+			State.scare(player, "spotted")
+		end
+	end)
+end
+
+-- The one place a round result is decided. The first result wins, so a
+-- late midnight tick can't overwrite a lamp that was just lit.
+local function finishRound(result: string)
+	if roundOver then
+		return
+	end
+	roundResult = result
+	roundOver = true
+end
+
+-- True if `player` is standing inside the pooja room (on Floor_Pooja).
+local function inPoojaRoom(player: Player): boolean
+	local structure = map:FindFirstChild("Structure")
+	local floor = structure and structure:FindFirstChild("Floor_Pooja") :: BasePart?
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if not floor or not root then
+		return false
+	end
+	local localPos = floor.CFrame:PointToObjectSpace(root.Position)
+	return math.abs(localPos.X) <= floor.Size.X / 2 and math.abs(localPos.Z) <= floor.Size.Z / 2
 end
 
 -- The pooja lamp: hold E for a few seconds. Holding it is LOUD.
@@ -142,42 +204,70 @@ local function setupLamp()
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.ActionText = "Light the lamp"
 	prompt.ObjectText = "Kuthu vilakku"
-	prompt.HoldDuration = 4
+	prompt.HoldDuration = Config.Lamp.HoldSeconds
 	prompt.MaxActivationDistance = 7
 	prompt.RequiresLineOfSight = false
 	prompt.Parent = lamp
 
-	prompt.PromptButtonHoldBegan:Connect(function(player)
-		if
-			State.get("Phase") == "Playing"
-			and tvStarted
+	-- The server times each hold itself, so a modified client can't skip it.
+	local holdStart: { [Player]: number } = {}
+	local lastAlarm: { [Player]: number } = {}
+
+	-- Everything a lamp attempt needs, checked on the server.
+	local function canLight(player: Player): boolean
+		return State.get("Phase") == "Playing"
+			and not roundOver
 			and not lampLit
+			and State.get("TVDone") == true
 			and not player:GetAttribute("Downed")
 			and not player:GetAttribute("Hidden")
 			and Items.hasAll()
-		then
+			and RoutineManager.allDone()
+			and inPoojaRoom(player)
+	end
+
+	prompt.PromptButtonHoldBegan:Connect(function(player)
+		holdStart[player] = os.clock()
+		local now = os.clock()
+		if canLight(player) and now - (lastAlarm[player] or 0) >= Config.Lamp.AlarmCooldownSeconds then
+			lastAlarm[player] = now
 			Noise.emit(lamp.Position, Config.Noise.Lamp)
 			State.notifyAll("Someone is lighting the lamp... she can hear it!", "warn")
 		end
 	end)
+	Players.PlayerRemoving:Connect(function(player)
+		holdStart[player] = nil
+		lastAlarm[player] = nil
+	end)
 
 	prompt.Triggered:Connect(function(player)
-		if State.get("Phase") ~= "Playing" or lampLit or player:GetAttribute("Downed") then
+		local started = holdStart[player]
+		holdStart[player] = nil
+		if State.get("Phase") ~= "Playing" or roundOver or lampLit or player:GetAttribute("Downed") then
 			return
 		end
-		if not tvStarted then
-			State.notify(player, "An old brass lamp. Paati said to light it every evening...", "info")
+		if State.get("TVDone") ~= true then
+			State.notify(player, "An old brass kuthu vilakku. Dried jasmine petals ring its base. Paati said never leave it unlit on Amavasai.", "info")
 			return
 		end
-		if not Items.has("Oil") or not Items.has("Matches") then
-			State.notify(player, "The lamp is dry. You need lamp OIL and a MATCHBOX.", "warn")
+		if not Items.hasAll() then
+			State.notify(player, "The lamp is dry. You need the KEY, lamp OIL and a MATCHBOX.", "warn")
+			return
+		end
+		if not RoutineManager.allDone() then
+			State.notify(player, "The wick will not take. Her evening is not finished yet.", "warn")
+			return
+		end
+		if not started or os.clock() - started < prompt.HoldDuration - Config.Lamp.HoldToleranceSeconds then
+			return
+		end
+		if not canLight(player) then
 			return
 		end
 		lampLit = true
 		Lights.setPoojaLamp(true)
 		SoundUtil.playOnce(lamp, "LampLight", { Volume = 1 })
-		roundResult = "win"
-		roundOver = true
+		finishRound("win")
 	end)
 end
 
@@ -195,14 +285,15 @@ local function updateObjectives()
 		)
 		return
 	end
-	local lines = {
-		box(Items.has("Key")) .. "Find the pooja room key",
-		box(Items.has("Oil")) .. "Find lamp oil",
-		box(Items.has("Matches")) .. "Find a matchbox",
-		box(lampLit) .. "Light the pooja lamp before 12:00 AM",
-		"",
-		"C: phone camera sees what eyes can't.",
-	}
+	-- her routines (the key and the oil are always two of them), then the lamp
+	local lines = RoutineManager.lines()
+	table.insert(lines, box(Items.has("Matches")) .. "Find a matchbox")
+	table.insert(lines, box(lampLit) .. "Light the pooja lamp before 12:00 AM")
+	if not RoutineManager.allDone() then
+		table.insert(lines, "The pooja room opens when all her routines are done.")
+	end
+	table.insert(lines, "")
+	table.insert(lines, "C: phone camera. Gold glow = her routines.")
 	State.set("Objective", table.concat(lines, "\n"))
 end
 
@@ -230,14 +321,28 @@ local function resetWorld()
 	TV.off()
 	Noise.clear()
 	Items.spawnRound(roundFolder)
+	RoutineManager.pick(#Players:GetPlayers()) -- after the items: the key and oil routines glow them
+	StoreShift.reset()
+	nightNumber += 1
 	lampLit = false
 	tvStarted = false
 	roundOver = false
 	roundResult = ""
 	State.set("TVDone", false)
 	State.set("LockedIn", false)
+	-- The last routine unlocks it (RoutineManager.Done below); the key alone is not enough.
 	Doors.setLocked("Door_Pooja", true, "Locked. Paati always kept the key somewhere cold...", function()
-		return Items.has("Key")
+		if not Items.has("Key") then
+			return false
+		end
+		local left = RoutineManager.remaining()
+		if left > 0 then
+			return false,
+				"The key turns, but the door will not give. Her evening is not finished: "
+					.. left
+					.. (if left == 1 then " routine left." else " routines left.")
+		end
+		return true
 	end)
 end
 
@@ -270,8 +375,10 @@ local function runTVEvent()
 	end
 	TV.static()
 	State.set("TVDone", true)
+	RoutineManager.begin() -- her routines can be done from now on
+	State.scareAll("tv_end")
 	Ghost.activate()
-	State.notifyAll("You hear anklets... kolusu. She is inside the flat.", "scare")
+	State.notifyAll("You hear anklets... kolusu. Valli is inside the flat.", "scare")
 	task.delay(4, function()
 		if not roundOver then
 			State.notifyAll("Tip: press C to raise your phone camera. It sees what your eyes can't.", "info")
@@ -292,6 +399,8 @@ local function playNight()
 	local clock = Config.Night.StartMinutes
 	local acc = 0
 	local last = os.clock()
+	local beat10, beat11, beat1130 = false, false, false
+	local nextPhantomAt = math.huge
 	while not roundOver do
 		task.wait(0.2)
 		local now = os.clock()
@@ -302,22 +411,49 @@ local function playNight()
 			clock += 1
 			State.set("Clock", clock)
 		end
-		if not tvStarted and clock >= Config.Night.TVMinutes then
+		if not tvStarted and not roundOver and clock >= Config.Night.TVMinutes then
 			tvThread = task.spawn(runTVEvent)
+			nextPhantomAt = now + math.random(Config.Scares.MinPhantomSeconds, Config.Scares.MaxPhantomSeconds)
+		end
+		if tvStarted and not roundOver and now >= nextPhantomAt then
+			nextPhantomAt = now + math.random(Config.Scares.MinPhantomSeconds, Config.Scares.MaxPhantomSeconds)
+			local candidates: { Player } = {}
+			for _, p in Players:GetPlayers() do
+				local root = p.Character and p.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+				if root and not p:GetAttribute("Downed") and not p:GetAttribute("Hidden") and isInsideFlat(root.Position) then
+					table.insert(candidates, p)
+				end
+			end
+			if #candidates > 0 then
+				State.scare(candidates[math.random(1, #candidates)], "phantom")
+			end
+		end
+		if not beat10 and clock >= 22 * 60 then
+			beat10 = true
+			State.notifyAll("10:00 PM — The flat turns ice cold. Your breath fogs in the dark.", "scare")
+		elseif not beat11 and clock >= 23 * 60 then
+			beat11 = true
+			State.notifyAll("11:00 PM — Channel 13 static swells. She is getting desperate.", "scare")
+		elseif not beat1130 and clock >= 23 * 60 + 30 then
+			beat1130 = true
+			State.notifyAll("11:30 PM — Thirty minutes until midnight. Light the kuthu vilakku!", "warn")
 		end
 		if clock >= Config.Night.EndMinutes then
-			roundResult = "midnight"
-			roundOver = true
+			finishRound("midnight")
 		end
 		if #Players:GetPlayers() == 0 then
-			roundResult = "empty"
-			roundOver = true
+			finishRound("empty")
 		end
 	end
 end
 
 local function endNight()
 	cancelTV()
+	RoutineManager.stop()
+	if roundResult ~= "win" then
+		-- Stop her hunting during the end screen (banish handles the win).
+		Ghost.freeze()
+	end
 	Hide.resetAll()
 	State.set("Phase", "Ended")
 	updateObjectives()
@@ -353,11 +489,18 @@ local function intermission()
 	TV.off()
 	Doors.resetAll()
 	Lights.setFlatPower(false)
+	RoutineManager.reset() -- a lost night's routines (and a fixed fuse's lights) are undone
 	State.set("Objective", "")
 	State.set("Title", "FLAT 404")
 	while #Players:GetPlayers() == 0 do
 		State.set("Subtitle", "Waiting for players...")
 		task.wait(1)
+	end
+	if not roomArrived then
+		roomArrived = true
+		Party.waitForRoom(function(here, total)
+			State.set("Subtitle", string.format("Waiting for your room... %d/%d", here, total))
+		end)
 	end
 	for i = Config.Night.IntermissionSeconds, 1, -1 do
 		State.set("Subtitle", "Night 1 begins in " .. i .. "...")
@@ -375,6 +518,8 @@ function GameManager.start()
 	roundFolder.Parent = workspace
 
 	setupLighting()
+	Settings.init()
+	Party.init()
 	Noise.init()
 	Lights.init(map)
 	Doors.init(map)
@@ -383,13 +528,36 @@ function GameManager.start()
 	TV.init(map)
 	PlayerService.init(map)
 	Ghost.init(map)
+	StoreShift.init(map)
+	RoutineManager.init(map)
 	setupFlavour()
 	setupLamp()
 
+	RoutineManager.Changed.Event:Connect(updateObjectives)
+	-- the last routine is done: the pooja room door unlocks (after its "done" message has been read)
+	RoutineManager.Done.Event:Connect(function()
+		local night = nightNumber
+		task.delay(Config.Routines.DoneDelaySeconds, function()
+			if night ~= nightNumber or State.get("Phase") ~= "Playing" or roundOver then
+				return
+			end
+			Doors.setLocked("Door_Pooja", false)
+			if Items.hasAll() then
+				State.notifyAll("Her evening is done. The pooja room door has unlocked: light the lamp!", "scare")
+			else
+				State.notifyAll("Her evening is done. The pooja room door has unlocked. Find the matchbox!", "info")
+			end
+			updateObjectives()
+		end)
+	end)
 	Items.Collected.Event:Connect(function(name)
 		updateObjectives()
-		if name == "Key" then
-			State.notifyAll("The pooja room door can be opened now.", "info")
+		-- only the lamp's three items count: picking up a routine's item must not repeat this
+		if Items.hasAll() and (name == "Key" or name == "Oil" or name == "Matches") then
+			State.scareAll("pickup_all")
+			if RoutineManager.allDone() then
+				State.notifyAll("You have the key, oil, and matches! Light the kuthu vilakku — she is coming!", "scare")
+			end
 		end
 	end)
 
@@ -400,8 +568,7 @@ function GameManager.start()
 		task.defer(function()
 			local standing, total = PlayerService.countStanding()
 			if total > 0 and standing == 0 then
-				roundResult = "caught"
-				roundOver = true
+				finishRound("caught")
 			end
 		end)
 	end)

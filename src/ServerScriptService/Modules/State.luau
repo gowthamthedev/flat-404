@@ -18,9 +18,9 @@ remoteFolder.Parent = ReplicatedStorage
 State.Folder = folder
 State.Remotes = {} :: { [string]: RemoteEvent }
 
--- Client -> Server: TorchToggle(on)
--- Server -> Client: Notify(text, style), Caught(ghostModel), Revived()
-for _, name in { "TorchToggle", "Notify", "Caught", "Revived" } do
+-- Client -> Server: TorchToggle(on), SetSetting(name, value), BackToLobby()
+-- Server -> Client: Notify(text, style), Caught(ghostModel), Revived(), Scare(kind, payload)
+for _, name in { "TorchToggle", "Notify", "Caught", "Revived", "Scare", "SetSetting", "BackToLobby" } do
 	local remote = Instance.new("RemoteEvent")
 	remote.Name = name
 	remote.Parent = remoteFolder
@@ -45,6 +45,16 @@ function State.notify(player: Player, text: string, style: string?)
 	State.Remotes.Notify:FireClient(player, text, style or "info")
 end
 
+-- Trigger a client-side scare effect:
+-- kind = "spotted" | "tv_end" | "phantom" | "extract" | "pickup_all"
+function State.scare(player: Player, kind: string, payload: any?)
+	State.Remotes.Scare:FireClient(player, kind, payload)
+end
+
+function State.scareAll(kind: string, payload: any?)
+	State.Remotes.Scare:FireAllClients(kind, payload)
+end
+
 -- Defaults
 State.set("Phase", "Intermission") -- Intermission | Playing | Ended
 State.set("Night", 1)
@@ -55,5 +65,11 @@ State.set("Title", "")
 State.set("Subtitle", "")
 State.set("TVDone", false)
 State.set("LockedIn", false)
+State.set("FlatPower", false) -- written by Lights.setFlatPower; the ceiling fan reads it
+State.set("PoweredWing", "") -- written by Routines/Fuse.luau: the Config.Fuse.Wings key whose lights are back
+State.set("ClockTicking", false) -- written by Routines/Clock.luau: the hall clock was set right tonight
+State.set("PictureTorn", false) -- Routines/TVPicture.luau: the TV picture is torn, the phone camera is blind
+State.set("Raining", false) -- Routines/Washing.luau: rain on the balcony, her anklets are hard to hear
+-- "RadioAt" (Vector3, unset when off): Routines/Radio.luau, her song plays there and covers her anklets
 
 return State

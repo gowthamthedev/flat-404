@@ -29,17 +29,28 @@ local hud: any = nil
 local overlay: Frame
 local recDot: Frame
 local stampLabel: TextLabel
+local noSignal: TextLabel
 local grade: ColorCorrectionEffect
 local defaultFOV = 70
 local fovTween: Tween? = nil
 local lastAutoOff = 0
+local aimDir: Vector3? = nil -- where my beam points (smoothed)
+local aimParams = RaycastParams.new()
+aimParams.FilterType = Enum.RaycastFilterType.Exclude
 
 local function torchOn(): boolean
 	return player:GetAttribute("TorchOn") == true
 end
 
 local function canUsePhone(): boolean
-	return not player:GetAttribute("Downed")
+	-- hands full (player attribute Carrying, e.g. the brass pot): no phone until it is put down
+	return not player:GetAttribute("Downed") and not player:GetAttribute("Carrying")
+end
+
+-- The TV's picture is torn (GameState PictureTorn, Routines/TVPicture.luau): the camera
+-- shows only static and reveals nothing until someone fixes it.
+function Phone.isCameraBlind(): boolean
+	return gameState:GetAttribute("PictureTorn") == true
 end
 
 function Phone.isCameraUp(): boolean
@@ -129,6 +140,26 @@ local function buildOverlay(gui: ScreenGui)
 	rec.ZIndex = 3
 	rec.Parent = overlay
 
+	-- shown while the TV picture is torn (Phone.isCameraBlind): the camera sees nothing
+	noSignal = Instance.new("TextLabel")
+	noSignal.Name = "NoSignal"
+	noSignal.AnchorPoint = Vector2.new(0.5, 0.5)
+	noSignal.Position = UDim2.fromScale(0.5, 0.42)
+	noSignal.Size = UDim2.fromScale(0.7, 0.16)
+	noSignal.BackgroundTransparency = 1
+	noSignal.Font = Enum.Font.RobotoMono
+	noSignal.TextScaled = true
+	noSignal.TextColor3 = Color3.fromRGB(240, 240, 240)
+	noSignal.TextStrokeTransparency = 0.2
+	noSignal.Text = "NO SIGNAL\nfix the TV picture"
+	noSignal.Visible = false
+	noSignal.ZIndex = 4
+	noSignal.Parent = overlay
+	local sizeLimit = Instance.new("UITextSizeConstraint")
+	sizeLimit.MaxTextSize = 40
+	sizeLimit.MinTextSize = 16
+	sizeLimit.Parent = noSignal
+
 	stampLabel = Instance.new("TextLabel")
 	stampLabel.Size = UDim2.fromOffset(300, 20)
 	stampLabel.Position = UDim2.new(1, -340, 1, -110)
@@ -191,6 +222,11 @@ function Phone.init(hudModule: any)
 			setCamera(false)
 		end
 	end)
+	player:GetAttributeChangedSignal("Carrying"):Connect(function()
+		if player:GetAttribute("Carrying") then
+			setCamera(false) -- the server switches the torch off
+		end
+	end)
 	player.CharacterAdded:Connect(function()
 		setCamera(false)
 		battery = cfg.MaxBattery
@@ -221,32 +257,52 @@ function Phone.init(hudModule: any)
 		end
 		hud.setBattery(battery / cfg.MaxBattery, torchOn() or cameraUp)
 
-		-- Aim my torch where my camera looks (only changes MY view of my beam;
-		-- teammates see it pointing where my head faces).
+		-- Aim my torch from the phone in my hand at what I am looking at (only changes MY view of my
+		-- beam; teammates see it pointing where my head faces).
 		local character = player.Character
 		local head = character and character:FindFirstChild("Head")
 		local attachment = head and head:FindFirstChild("PhoneLight") :: Attachment?
-		if attachment then
-			local camera = workspace.CurrentCamera
-			local look = camera.CFrame.LookVector
-			local origin = (head :: BasePart).Position + look * 0.6 + Vector3.new(0, -0.2, 0)
-			attachment.WorldCFrame = CFrame.lookAt(origin, origin + look)
-			local light = attachment:FindFirstChild("Torch") :: SpotLight?
-			if light and light.Enabled then
-				-- subtle flicker, stronger when the battery is low
+		if attachment and torchOn() then
+			local camCF = workspace.CurrentCamera.CFrame
+			local look = camCF.LookVector
+			aimParams.FilterDescendantsInstances = { character :: Model }
+			local hit = workspace:Raycast(camCF.Position, look * cfg.TorchRange, aimParams)
+			local distance = if hit then hit.Distance else cfg.TorchRange
+			-- the phone in my hand, but never through a wall I am standing against
+			local toHand = camCF:VectorToWorldSpace(cfg.TorchHandOffset)
+			local block = workspace:Raycast(camCF.Position, toHand, aimParams)
+			local origin = if block
+				then camCF.Position + toHand.Unit * math.max(0, block.Distance - 0.25)
+				else camCF.Position + toHand
+			local wanted = (camCF.Position + look * distance - origin).Unit
+			aimDir = if aimDir then aimDir:Lerp(wanted, 1 - math.exp(-cfg.TorchAimSmoothing * dt)).Unit else wanted
+			attachment.WorldCFrame = CFrame.lookAt(origin, origin + (aimDir :: Vector3))
+			-- dimmer right up against a wall, and unsteady only on a low battery
+			local level = cfg.TorchNearDimMin
+				+ (1 - cfg.TorchNearDimMin) * math.clamp(distance / cfg.TorchNearDimDistance, 0, 1)
+			if battery < cfg.LowBattery then
+				-- Reduce flashes: a slow sag instead of the fast stutter
 				local t = os.clock()
-				local flicker = math.noise(t * 6, 0, 0) * 0.25
-				if battery < cfg.LowBattery then
-					flicker += math.noise(t * 25, 5, 0) * 1.2
-				end
-				light.Brightness = math.max(0.1, cfg.TorchBrightness + flicker)
+				local sag = if player:GetAttribute("ReduceFlashes") == true
+					then math.noise(t * 1.5, 5, 0) * 0.35
+					else math.noise(t * 25, 5, 0) * 0.5
+				level *= 1 + sag
 			end
+			for _, light in attachment:GetChildren() do
+				if light:IsA("SpotLight") then
+					local full = if light.Name == "TorchSpill" then cfg.TorchSpillBrightness else cfg.TorchBrightness
+					light.Brightness = math.max(0.05, full * level)
+				end
+			end
+		else
+			aimDir = nil -- the next switch-on starts straight where I look
 		end
 
 		-- Camera overlay details
 		if cameraUp then
 			blink += dt
 			recDot.Visible = (blink % 1) < 0.6
+			noSignal.Visible = Phone.isCameraBlind()
 			local minutes = gameState:GetAttribute("Clock") or 0
 			stampLabel.Text = string.format("FLAT 404   %02d:%02d   BAT %d%%", math.floor(minutes / 60) % 24, minutes % 60, math.floor(battery))
 		end

@@ -1,5 +1,8 @@
 -- Doors: every Part inside Map.Doors becomes a hinged door with an E prompt.
--- The hinge is on the door's left edge (local -X side).
+-- The hinge is the door's local -X edge, on its front (-Z) face: the door swings to its front side
+-- and turns about that corner, as a real door turns about its hinge pins, so the open leaf lies
+-- clear of the frame (Config.Doors).
+-- Any BasePart inside a door part (its model, a handle) is welded to it and swings with it.
 -- Doors can be locked with a custom message and an optional unlock check.
 
 local TweenService = game:GetService("TweenService")
@@ -23,9 +26,10 @@ type Door = {
 	open: boolean,
 	locked: boolean,
 	lockedMessage: string,
-	unlockCheck: ((Player) -> boolean)?,
+	unlockCheck: ((Player) -> (boolean, string?))?,
 	prompt: ProximityPrompt,
 	tween: Tween?,
+	modifier: PathfindingModifier,
 }
 
 local doors: { [string]: Door } = {}
@@ -39,9 +43,16 @@ local LABELS = {
 	Door_Pooja = "Pooja room",
 	Door_Store = "Store room",
 	Door_Balcony = "Balcony",
+	Door_Paati = "Paati's room",
+	Door_Study = "Study",
+	Door_Utility = "Wash area",
+	Door_StoreBalcony = "Store room",
+	Door_BedroomPaati = "Paati's room",
+	Door_PaatiBath = "Bathroom",
+	Door_BathBalcony = "Balcony",
 }
 
-local OPEN_ANGLE = math.rad(95)
+local OPEN_ANGLE = math.rad(Config.Doors.OpenDegrees)
 
 local function applyAngle(door: Door)
 	door.part.CFrame = door.hingeCF * CFrame.Angles(0, door.angle.Value, 0) * door.offset
@@ -49,6 +60,13 @@ end
 
 local function refreshPrompt(door: Door)
 	door.prompt.ActionText = if door.open then "Close" else "Open"
+end
+
+-- Unlocked doors are see-through to the ghost's pathfinding (she opens
+-- them as she arrives). Locked doors are solid, so she routes around them.
+local function applyLock(door: Door, locked: boolean)
+	door.locked = locked
+	door.modifier.PassThrough = not locked
 end
 
 -- silent: no sound at all. byGhost: creaks, but makes no "noise" the ghost
@@ -62,7 +80,7 @@ function Doors.setOpen(name: string, open: boolean, silent: boolean?, byGhost: b
 	refreshPrompt(door)
 	local tween = TweenService:Create(
 		door.angle,
-		TweenInfo.new(0.7, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+		TweenInfo.new(Config.Doors.SwingSeconds, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
 		{ Value = if open then OPEN_ANGLE else 0 }
 	)
 	if door.tween then
@@ -84,13 +102,14 @@ function Doors.isOpen(name: string): boolean
 end
 
 -- Lock a door. `message` is shown when someone tries it.
--- `unlockCheck(player)` (optional) can return true to unlock it on the spot.
-function Doors.setLocked(name: string, locked: boolean, message: string?, unlockCheck: ((Player) -> boolean)?)
+-- `unlockCheck(player)` (optional) can return true to unlock it on the spot, or false and a
+-- message to show instead of the locked message (e.g. "the key turns, but...").
+function Doors.setLocked(name: string, locked: boolean, message: string?, unlockCheck: ((Player) -> (boolean, string?))?)
 	local door = doors[name]
 	if not door then
 		return
 	end
-	door.locked = locked
+	applyLock(door, locked)
 	door.lockedMessage = message or "It's locked."
 	door.unlockCheck = unlockCheck
 	if locked then
@@ -113,7 +132,7 @@ end
 -- Close everything instantly (round reset)
 function Doors.resetAll()
 	for name, door in doors do
-		door.locked = false
+		applyLock(door, false)
 		door.unlockCheck = nil
 		door.open = false
 		if door.tween then
@@ -133,7 +152,22 @@ function Doors.init(map: Instance)
 			continue
 		end
 		local closedCF = part.CFrame
-		local hingeCF = closedCF * CFrame.new(-part.Size.X / 2, 0, 0)
+		local hingeCF = closedCF * CFrame.new(-part.Size.X / 2, 0, -part.Size.Z / 2)
+
+		-- the door's model (dress-props puts it inside the part) rides on the anchored part
+		for _, d in part:GetDescendants() do
+			if d:IsA("BasePart") then
+				d.Anchored = false
+				d.CanCollide = false
+				d.CanTouch = false
+				d.CanQuery = false
+				d.Massless = true
+				local weld = Instance.new("WeldConstraint")
+				weld.Part0 = part
+				weld.Part1 = d
+				weld.Parent = d
+			end
+		end
 
 		-- Let the ghost's pathfinding plan routes through doors
 		-- (she opens them when she gets close).
@@ -165,6 +199,7 @@ function Doors.init(map: Instance)
 			unlockCheck = nil,
 			prompt = prompt,
 			tween = nil,
+			modifier = modifier,
 		}
 		doors[part.Name] = door
 
@@ -177,11 +212,15 @@ function Doors.init(map: Instance)
 				return
 			end
 			if door.locked then
-				if door.unlockCheck and door.unlockCheck(player) then
-					door.locked = false
+				local ok, reason = false, nil
+				if door.unlockCheck then
+					ok, reason = door.unlockCheck(player)
+				end
+				if ok then
+					applyLock(door, false)
 					door.unlockCheck = nil
 				else
-					State.notify(player, door.lockedMessage, "warn")
+					State.notify(player, reason or door.lockedMessage, "warn")
 					return
 				end
 			end

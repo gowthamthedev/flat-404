@@ -1,6 +1,8 @@
 -- Movement: walking is quiet, running (Shift) is fast but LOUD - the ghost
 -- hears it (the server checks your real speed). Stamina limits running.
--- Holding the phone camera up slows you down.
+-- Holding the phone camera up slows you down. Carrying something in both hands (player
+-- attribute Carrying, the brass pot) is slower still and you cannot run: the server spills it
+-- if you move faster.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -38,7 +40,8 @@ function Movement.init(hud: any, phone: any)
 		end
 
 		local moving = humanoid.MoveDirection.Magnitude > 0.1
-		local sprinting = wantsSprint and moving and not exhausted and not phone.isCameraUp()
+		local carrying = player:GetAttribute("Carrying") ~= nil
+		local sprinting = wantsSprint and moving and not exhausted and not phone.isCameraUp() and not carrying
 
 		if sprinting then
 			stamina = math.max(0, stamina - dt)
@@ -53,7 +56,9 @@ function Movement.init(hud: any, phone: any)
 		end
 
 		local speed = cfg.WalkSpeed
-		if phone.isCameraUp() then
+		if carrying then
+			speed = cfg.CarryWalkSpeed
+		elseif phone.isCameraUp() then
 			speed = cfg.CameraWalkSpeed
 		elseif sprinting then
 			speed = cfg.SprintSpeed

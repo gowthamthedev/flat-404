@@ -3,6 +3,9 @@
 --   Oil     -> random spot each night
 --   Matches -> random spot each night, revealed by writing on the hall wall
 --              that you can ONLY see through the phone camera.
+-- Those three spawn every night (spawnRound). Other items belong to a routine and only spawn
+-- on nights that routine is drawn (spawnExtra): FuseWire (random spot) for the store room's
+-- fuse board (Routines/Fuse.luau), which uses it up. Items.hasAll() does not need them.
 -- Items go into one shared TEAM inventory (co-op!).
 --
 -- Also creates the camera-only wall writings (tag "CameraOnly").
@@ -21,7 +24,8 @@ Items.Collected = Instance.new("BindableEvent") -- fires (itemName, player)
 
 type SpotDef = { marker: string, action: string, object: string, message: string, hidden: boolean?, clue: string? }
 
-local DISPLAY = { Key = "Pooja key", Oil = "Lamp oil", Matches = "Matchbox" }
+local DISPLAY = { Key = "Pooja key", Oil = "Lamp oil", Matches = "Matchbox", FuseWire = "Fuse wire" }
+local LAMP_ITEMS = { "Key", "Oil", "Matches" } -- spawned every night; the rest only by their routine
 
 local SPOTS: { [string]: { SpotDef } } = {
 	Key = {
@@ -60,24 +64,54 @@ local SPOTS: { [string]: { SpotDef } } = {
 			message = "Found the MATCHBOX under the dining table.",
 			clue = "THEEPETTI...\nUNDER THE TABLE",
 		},
+		{
+			marker = "Item_Matches_Store",
+			action = "Take",
+			object = "Matchbox (theepetti)",
+			message = "Found the MATCHBOX by the fuse board in the store room.",
+			clue = "THEEPETTI...\nBY THE FUSE BOX",
+		},
+	},
+	-- Only on nights with the fuse routine (Routines/Fuse.luau): for the store room's fuse board.
+	FuseWire = {
+		{
+			marker = "Item_FuseWire_Study",
+			action = "Take",
+			object = "Fuse wire",
+			message = "Found a card of FUSE WIRE on the study desk. It fits the fuse board in the store room.",
+		},
+		{
+			marker = "Item_FuseWire_Paati",
+			action = "Take",
+			object = "Fuse wire",
+			message = "Found a card of FUSE WIRE on Paati's sewing box. It fits the fuse board in the store room.",
+		},
+		{
+			marker = "Item_FuseWire_Utility",
+			action = "Take",
+			object = "Fuse wire",
+			message = "Found a card of FUSE WIRE hanging by the brooms in the wash area. It fits the fuse board in the store room.",
+		},
 	},
 }
 
 -- Flavour writings that never change. Only visible through the phone camera.
 local FIXED_WRITINGS = {
-	Writing_Kitchen = "WHERE THE MILK\nTURNS SOUR",
-	Writing_Bathroom = "I LIVED HERE\nFIRST",
-	Writing_Bedroom = "1:30\nTHE CLOCK STOPPED\nWHEN I DID",
+	Writing_Kitchen = "THE MILK TURNED SOUR\nTHE NIGHT THE LAMP WENT OUT",
+	Writing_Bathroom = "I SCRATCHED THIS DOOR\nAT 1:30 AM.\n403 NEVER OPENED.",
+	Writing_Bedroom = "1:30 AM\nTHE CLOCK STOPPED\nWHEN MY ANKLETS STOPPED",
 }
 
 local inventory: { [string]: boolean } = {}
 local spawned: { Instance } = {}
+local pickups: { [string]: BasePart } = {} -- tonight's pickup part of each item still lying around
+local roundParent: Instance? = nil
 local markers: Instance
 local writingGuis: { [string]: TextLabel } = {}
 
 local function updateState()
 	local names = {}
-	for _, key in { "Key", "Oil", "Matches" } do
+	for _, key in { "Key", "Oil", "Matches", "FuseWire" } do
 		if inventory[key] then
 			table.insert(names, DISPLAY[key])
 		end
@@ -93,7 +127,71 @@ function Items.hasAll(): boolean
 	return inventory.Key == true and inventory.Oil == true and inventory.Matches == true
 end
 
+-- Use an item up (the fuse wire, when it is fitted). Returns false if the team doesn't have it.
+function Items.use(name: string): boolean
+	if inventory[name] ~= true then
+		return false
+	end
+	inventory[name] = nil
+	updateState()
+	return true
+end
+
+-- Blender models of the pickups (ReplicatedStorage.Assets.Props, blender/prop_pickup*.py, prop batch 5).
+-- A marker marks the centre of the old plain block, so each model (origin = its bottom centre) goes
+-- down by that block's half height to rest where the block rested.
+local PICKUP_MODELS = { Key = "PickupKey", Oil = "PickupOil", FuseWire = "PickupFuseWire", Matches = "PickupMatches" }
+local PICKUP_REST = { Key = 0.075, Oil = 0.55, FuseWire = 0.06, Matches = 0.09 }
+
+-- The model's biggest mesh becomes the pickup part (it holds the prompt and gets the routine glow);
+-- the other meshes go inside it, so destroying the pickup removes them all. nil if the model is missing.
+local function modelPickup(name: string, cf: CFrame, hidden: boolean?): BasePart?
+	local assets = ReplicatedStorage:FindFirstChild("Assets")
+	local props = assets and assets:FindFirstChild("Props")
+	local prefab = props and PICKUP_MODELS[name] and props:FindFirstChild(PICKUP_MODELS[name])
+	if not prefab or not prefab:IsA("Model") then
+		return nil
+	end
+	local model = prefab:Clone()
+	model:PivotTo(cf * CFrame.new(0, -(PICKUP_REST[name] or 0), 0))
+	local parts: { BasePart } = {}
+	local main: BasePart? = nil
+	for _, d in model:GetDescendants() do
+		if d:IsA("BasePart") then
+			table.insert(parts, d)
+			if not main or d.Size.Magnitude > (main :: BasePart).Size.Magnitude then
+				main = d
+			end
+		end
+	end
+	if not main then
+		model:Destroy()
+		return nil
+	end
+	for _, part in parts do
+		part.Anchored = true
+		part.CanCollide = false
+		part.CanTouch = false
+		part.CastShadow = false
+		part.CanQuery = part == main
+		if hidden then
+			part.Transparency = 1
+		end
+		if part ~= main then
+			part.Parent = main
+		end
+	end
+	main.Name = "Pickup_" .. name
+	main.Parent = nil
+	model:Destroy()
+	return main
+end
+
 local function makePickupPart(name: string, cf: CFrame, hidden: boolean?): BasePart
+	local modelled = modelPickup(name, cf, hidden)
+	if modelled then
+		return modelled
+	end
 	local part = Instance.new("Part")
 	part.Name = "Pickup_" .. name
 	part.Anchored = true
@@ -110,6 +208,13 @@ local function makePickupPart(name: string, cf: CFrame, hidden: boolean?): BaseP
 		part.Material = Enum.Material.Glass
 		part.Transparency = 0.2
 		cf = cf * CFrame.Angles(0, 0, math.rad(90)) -- stand the bottle upright
+	elseif name == "FuseWire" then
+		-- a flat card wound with copper wire; the marker's turn decides lying flat or hanging
+		part.Shape = Enum.PartType.Cylinder
+		part.Size = Vector3.new(0.12, 0.6, 0.6) -- cylinder length is along X
+		part.Color = Color3.fromRGB(190, 110, 60)
+		part.Material = Enum.Material.Metal
+		cf = cf * CFrame.Angles(0, 0, math.rad(90))
 	else
 		part.Size = Vector3.new(0.55, 0.18, 0.38)
 		part.Color = Color3.fromRGB(200, 40, 40)
@@ -126,6 +231,7 @@ local function spawnItem(name: string, def: SpotDef, parent: Instance)
 	local part = makePickupPart(name, marker.CFrame, def.hidden)
 	part.Parent = parent
 	table.insert(spawned, part)
+	pickups[name] = part
 
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.ActionText = def.action
@@ -142,6 +248,7 @@ local function spawnItem(name: string, def: SpotDef, parent: Instance)
 			return
 		end
 		inventory[name] = true
+		pickups[name] = nil
 		updateState()
 		Noise.emit(part.Position, Config.Noise.Pickup)
 		SoundUtil.playOnce(marker, "Pickup", { Volume = 0.7 }) -- not `part`: it's destroyed below
@@ -158,10 +265,12 @@ local function setWriting(markerName: string, text: string)
 	end
 end
 
--- Pick random spots and place the items. Call at the start of every night.
+-- Pick random spots and place the lamp's items. Call at the start of every night.
 function Items.spawnRound(parent: Instance)
 	Items.clear()
-	for name, list in SPOTS do
+	roundParent = parent
+	for _, name in LAMP_ITEMS do
+		local list = SPOTS[name]
 		local def = list[math.random(1, #list)]
 		spawnItem(name, def, parent)
 		if def.clue then
@@ -170,12 +279,28 @@ function Items.spawnRound(parent: Instance)
 	end
 end
 
+-- Place a routine's item (FuseWire) at one of its random spots. Call after spawnRound.
+function Items.spawnExtra(name: string): BasePart?
+	local list = SPOTS[name]
+	if not list or not roundParent or pickups[name] or inventory[name] then
+		return pickups[name]
+	end
+	spawnItem(name, list[math.random(1, #list)], roundParent :: Instance)
+	return pickups[name]
+end
+
+-- The pickup part of an item that is still lying in the flat tonight (nil once picked up).
+function Items.getPickup(name: string): BasePart?
+	return pickups[name]
+end
+
 function Items.clear()
 	for _, inst in spawned do
 		inst:Destroy()
 	end
 	table.clear(spawned)
 	table.clear(inventory)
+	table.clear(pickups)
 	updateState()
 end
 

@@ -2,11 +2,16 @@
 --   * Phone torch light (made on the server so EVERY player sees your torch)
 --   * Getting caught ("Downed") and being revived by a teammate
 --   * Where characters spawn
+--   * Players walk through each other (collision group "Players"), so nobody can
+--     block a teammate in a doorway or the passage during a chase
 --
 -- Player attributes used by other scripts:
---   TorchOn (bool), Downed (bool), Hidden (bool), HideSpot (string), GraceUntil (number)
+--   TorchOn (bool), Downed (bool), Hidden (bool), HideSpot (string), GraceUntil (number),
+--   Carrying (string or nil: something held in both hands, e.g. "BrassPot"; no torch, no camera,
+--   slow walk; set by the routine that hands it over)
 
 local Players = game:GetService("Players")
+local PhysicsService = game:GetService("PhysicsService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
@@ -15,6 +20,8 @@ local Hide = require(script.Parent:WaitForChild("Hide"))
 
 local PlayerService = {}
 PlayerService.DownedChanged = Instance.new("BindableEvent") -- fires (player, isDowned)
+
+local PLAYER_GROUP = "Players"
 
 local markers: Instance
 local lastToggle: { [Player]: number } = {}
@@ -26,39 +33,49 @@ end
 
 -- TORCH ------------------------------------------------------------------
 
-local function getTorch(player: Player): (Attachment?, SpotLight?)
+-- The phone torch: a SpotLight "Torch" (the bright core) and "TorchSpill" (a wide, dim cone around
+-- it) in Head.PhoneLight. Phone.luau moves the attachment to the player's hand in their own view.
+local function getTorch(player: Player): { SpotLight }
 	local character = player.Character
 	local head = character and character:FindFirstChild("Head")
 	if not head then
-		return nil, nil
+		return {}
 	end
+	local cfg = Config.Phone
 	local attachment = head:FindFirstChild("PhoneLight") :: Attachment?
 	if not attachment then
 		local newAttachment = Instance.new("Attachment")
 		newAttachment.Name = "PhoneLight"
 		newAttachment.Position = Vector3.new(0.3, -0.2, -0.7)
-		local light = Instance.new("SpotLight")
-		light.Name = "Torch"
-		light.Color = Color3.fromRGB(255, 244, 214)
-		light.Brightness = Config.Phone.TorchBrightness
-		light.Range = Config.Phone.TorchRange
-		light.Angle = Config.Phone.TorchAngle
-		light.Face = Enum.NormalId.Front
-		light.Shadows = true
-		light.Enabled = false
-		light.Parent = newAttachment
+		for _, spec in { { "Torch", cfg.TorchBrightness, cfg.TorchRange, cfg.TorchAngle }, { "TorchSpill", cfg.TorchSpillBrightness, cfg.TorchSpillRange, cfg.TorchSpillAngle } } do
+			local light = Instance.new("SpotLight")
+			light.Name = spec[1]
+			light.Color = cfg.TorchColor
+			light.Brightness = spec[2]
+			light.Range = spec[3]
+			light.Angle = spec[4]
+			light.Face = Enum.NormalId.Front
+			light.Shadows = true
+			light.Enabled = false
+			light.Parent = newAttachment
+		end
 		newAttachment.Parent = head
 		attachment = newAttachment
 	end
-	return attachment, (attachment :: Attachment):FindFirstChild("Torch") :: SpotLight?
+	local lights = {}
+	for _, child in (attachment :: Attachment):GetChildren() do
+		if child:IsA("SpotLight") then
+			table.insert(lights, child)
+		end
+	end
+	return lights
 end
 
 function PlayerService.setTorch(player: Player, on: boolean)
-	if on and player:GetAttribute("Downed") then
+	if on and (player:GetAttribute("Downed") or player:GetAttribute("Carrying")) then
 		on = false
 	end
-	local _, light = getTorch(player)
-	if light then
+	for _, light in getTorch(player) do
 		light.Enabled = on
 	end
 	player:SetAttribute("TorchOn", on)
@@ -129,7 +146,8 @@ function PlayerService.down(player: Player, ghostModel: Model?)
 		root.Anchored = true
 		root.CFrame = CFrame.new(root.Position.X, floorY + 1, root.Position.Z) * CFrame.Angles(math.rad(-90), 0, 0)
 
-		-- Teammates hold E on you to revive
+		-- Teammates hold E on you to revive. The server times the hold and
+		-- checks the distance itself, so a modified client can't skip it.
 		local prompt = Instance.new("ProximityPrompt")
 		prompt.Name = "RevivePrompt"
 		prompt.ActionText = "Revive"
@@ -138,10 +156,24 @@ function PlayerService.down(player: Player, ghostModel: Model?)
 		prompt.MaxActivationDistance = 8
 		prompt.RequiresLineOfSight = false
 		prompt.Parent = root
+		local holdStart: { [Player]: number } = {}
+		prompt.PromptButtonHoldBegan:Connect(function(by)
+			holdStart[by] = os.clock()
+		end)
 		prompt.Triggered:Connect(function(by)
-			if by ~= player and not PlayerService.isDowned(by) and not by:GetAttribute("Hidden") then
-				PlayerService.revive(player, by)
+			local started = holdStart[by]
+			holdStart[by] = nil
+			if by == player or PlayerService.isDowned(by) or by:GetAttribute("Hidden") then
+				return
 			end
+			if not started or os.clock() - started < prompt.HoldDuration - Config.Player.ReviveHoldToleranceSeconds then
+				return
+			end
+			local byRoot = getRoot(by)
+			if not byRoot or (byRoot.Position - root.Position).Magnitude > prompt.MaxActivationDistance + 4 then
+				return
+			end
+			PlayerService.revive(player, by)
 		end)
 	end
 
@@ -160,16 +192,41 @@ local function resetAttributes(player: Player)
 	player:SetAttribute("GraceUntil", 0)
 end
 
+local function setPlayerGroup(inst: Instance)
+	if inst:IsA("BasePart") then
+		inst.CollisionGroup = PLAYER_GROUP
+	end
+end
+
 local function onCharacterAdded(player: Player, character: Model)
 	resetAttributes(player)
+	for _, inst in character:GetDescendants() do
+		setPlayerGroup(inst)
+	end
+	character.DescendantAdded:Connect(setPlayerGroup) -- accessories and tools load later
 	local humanoid = character:WaitForChild("Humanoid") :: Humanoid
 	humanoid.WalkSpeed = Config.Player.WalkSpeed
 	-- Joined (or respawned) after the front door slammed? Start inside the flat.
+	-- Roblox may still move a fresh character onto the corridor SpawnLocation
+	-- after CharacterAdded, so check a few times and pull them in if they are
+	-- standing on the corridor floor.
 	if State.get("Phase") == "Playing" and State.get("LockedIn") then
-		task.defer(function()
-			local spawn = markers:FindFirstChild("Spawn_Hall") :: BasePart?
-			if spawn and character.Parent then
-				character:PivotTo(spawn.CFrame + Vector3.new(math.random(-3, 3), 3, math.random(-3, 3)))
+		task.spawn(function()
+			local root = character:WaitForChild("HumanoidRootPart", 10) :: BasePart?
+			for _ = 1, 4 do
+				task.wait(0.25)
+				if not root or not character.Parent or not State.get("LockedIn") then
+					return
+				end
+				local params = RaycastParams.new()
+				params.FilterType = Enum.RaycastFilterType.Exclude
+				params.FilterDescendantsInstances = { character }
+				local hit = workspace:Raycast(root.Position, Vector3.new(0, -12, 0), params)
+				local spawn = markers:FindFirstChild("Spawn_Hall") :: BasePart?
+				local onCorridor = not hit or hit.Instance.Name == "Floor_Corridor" or hit.Instance:IsA("SpawnLocation")
+				if spawn and onCorridor then
+					character:PivotTo(spawn.CFrame + Vector3.new(math.random(-3, 3), 3, math.random(-3, 3)))
+				end
 			end
 		end)
 	end
@@ -191,6 +248,10 @@ end
 
 function PlayerService.init(map: Instance)
 	markers = map:WaitForChild("Markers")
+	if not PhysicsService:IsCollisionGroupRegistered(PLAYER_GROUP) then
+		PhysicsService:RegisterCollisionGroup(PLAYER_GROUP)
+	end
+	PhysicsService:CollisionGroupSetCollidable(PLAYER_GROUP, PLAYER_GROUP, false)
 
 	local function onPlayerAdded(player: Player)
 		resetAttributes(player)

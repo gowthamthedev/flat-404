@@ -1,7 +1,9 @@
 -- Ghost: "Mohini", the woman in the white saree.
 --
--- She is built from parts by this script (no model file needed), floats a
--- little above the floor and moves with PathfindingService.
+-- Her body is an AI-made model: the rigged one (ReplicatedStorage.Assets.Props.MohiniRig, whose
+-- bones every client poses in GhostPose.luau), else the older one with a separate head mesh
+-- (Props.Mohini), else plain parts. She floats a little above the floor and moves with
+-- PathfindingService.
 --
 -- Her eyes can't be seen by yours: every part is tagged "CameraOnly", so
 -- clients only draw her through the phone camera, or when the model's
@@ -26,6 +28,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local SoundUtil = require(Shared:WaitForChild("SoundUtil"))
+local State = require(script.Parent:WaitForChild("State"))
 local Noise = require(script.Parent:WaitForChild("Noise"))
 local Doors = require(script.Parent:WaitForChild("Doors"))
 local Lights = require(script.Parent:WaitForChild("Lights"))
@@ -56,14 +59,31 @@ local groundPos = Vector3.zero
 local facing = Vector3.new(0, 0, -1)
 local heartbeatConn: RBXScriptConnection? = nil
 local generation = 0 -- bumps on every spawn/despawn so old threads stop
+local lastSpottedScare: { [Player]: number } = {}
+-- Her head (the Mohini model's "Head" meshes): turned about the neck for sudden twitches.
+type HeadRig = { neck: CFrame, parts: { { part: BasePart, offset: CFrame } } }
+local headRig: HeadRig? = nil
+local twitchRandom = Random.new()
+local twitchAngles = Vector3.zero -- pitch, yaw, roll (radians) right now
+local twitchTarget = Vector3.zero
+local twitchHoldUntil = 0
+local twitchNext = 0
+local eyeHeight = ROOT_TO_FEET + 3.8 -- above her model's origin; addMeshBody takes it from the model
+-- The rigged body: clients pose its bones from her model's attributes (GhostPose.luau), so the
+-- server only sends Twitch/TwitchUntil and ReachAt.
+local rigged = false
+local lastReachSend = 0
 
 local markers: Instance
 local wanderPoints: { Vector3 } = {}
 local lairPos = Vector3.zero
 
+-- She is a ghost with no collision, so the agent can be slimmer than her
+-- body. A radius of 1.8 did not fit the 5-stud doorways: she never left
+-- the store room. 1.0 x 5 reaches every waypoint.
 local path = PathfindingService:CreatePath({
-	AgentRadius = 1.8,
-	AgentHeight = 7,
+	AgentRadius = 1.0,
+	AgentHeight = 5,
 	AgentCanJump = false,
 	AgentCanClimb = false,
 	WaypointSpacing = 4,
@@ -96,14 +116,64 @@ local function addPart(parent: Model, name: string, props: { [string]: any }, of
 	return part
 end
 
-local function buildModel(): Model
-	local m = Instance.new("Model")
-	m.Name = "Mohini"
+-- Her body is the model ReplicatedStorage.Assets.Props.Mohini (prop batch 5): a textured model made
+-- from a concept picture with image-to-3D (blender/ai/mohini, turned into a prop by
+-- blender/ai_prop.py): torn, mud-stained saree, wet hair over a grey face, hollow eyes, open mouth,
+-- bangles, kolusu. (blender/prop_ghost.py is the older scripted model of the same name; either works
+-- here.) Its origin sits below the hem where her feet hang, ROOT_TO_FEET below the root's centre. Its meshes go straight into her model (clients look for "Manifest" on a part's
+-- nearest Model). The jumpscare camera (Effects.luau) flies at the part named "Head": an invisible
+-- marker at the centre of her head (the model's "head" anchor). The meshes named *_Head_* and that
+-- marker make up headRig, turned about the "neck" anchor by twitchHead(). Returns false if the
+-- model is not in the place.
+-- Props.MohiniRig (blender/ai_rig.py, tools/studio/setup-rig.luau) is the same model as one skinned
+-- mesh with bones; it wins when present. Its bones stay under their parts, and the model gets the
+-- attribute Rigged so clients pose it; headRig stays nil (the Head bone twitches instead).
+local function addMeshBody(m: Model): boolean
+	local assets = ReplicatedStorage:FindFirstChild("Assets")
+	local props = assets and assets:FindFirstChild("Props")
+	local rigPrefab = props and props:FindFirstChild("MohiniRig")
+	local prefab = if rigPrefab and rigPrefab:IsA("Model") then rigPrefab else props and props:FindFirstChild("Mohini")
+	if not prefab or not prefab:IsA("Model") then
+		return false
+	end
+	rigged = prefab == rigPrefab
+	local body = prefab:Clone()
+	body:PivotTo(CFrame.new(0, -ROOT_TO_FEET, 0))
+	local hem = Vector3.new(0, ROOT_TO_FEET, 0)
+	local rig: HeadRig = { neck = CFrame.new(), parts = {} }
+	for _, part in body:GetDescendants() do
+		if part:IsA("BasePart") then
+			part.Anchored = true
+			part.CanCollide = false
+			part.CanQuery = false
+			part.CanTouch = false
+			part.CastShadow = false
+			part.Massless = true
+			CollectionService:AddTag(part, "CameraOnly")
+			part.Parent = m -- a rigged mesh's bones are its children and come along
+			if not rigged and part.Name:find("_Head_", 1, true) then
+				table.insert(rig.parts, { part = part, offset = part.CFrame }) -- the root is at the origin here
+			end
+		end
+	end
+	body:Destroy()
+	local anchor = prefab:GetAttribute("Anchor_head")
+	local headPos = if typeof(anchor) == "Vector3" then anchor - hem else Vector3.new(0, 3.3, 0)
+	eyeHeight = headPos.Y + ROOT_TO_FEET
+	local head = addPart(m, "Head", { Size = Vector3.new(1, 1, 1), Transparency = 1 }, CFrame.new(headPos))
+	CollectionService:RemoveTag(head, "CameraOnly")
+	table.insert(rig.parts, { part = head, offset = head.CFrame })
+	local neck = prefab:GetAttribute("Anchor_neck")
+	if not rigged and typeof(neck) == "Vector3" and #rig.parts > 1 then
+		rig.neck = CFrame.new(neck - hem)
+		headRig = rig
+	end
+	m:SetAttribute("Rigged", rigged)
+	return true
+end
 
-	local r = addPart(m, "Root", { Size = Vector3.new(2, 8, 2), Transparency = 1 }, CFrame.new())
-	CollectionService:RemoveTag(r, "CameraOnly")
-	m.PrimaryPart = r
-
+-- The old body made of plain parts, used only if the Mohini model is missing.
+local function addPartsBody(m: Model)
 	local vertical = CFrame.Angles(0, 0, math.rad(90)) -- cylinders point along X; this stands them up
 	-- Saree skirt (y -3.9 .. 1.3)
 	addPart(m, "Saree", {
@@ -185,6 +255,19 @@ local function buildModel(): Model
 			Material = Enum.Material.SmoothPlastic,
 		}, CFrame.new(-0.4 + i * 0.16, 3.35 - math.abs(i - 2.5) * 0.08, 0.82))
 	end
+end
+
+local function buildModel(): Model
+	local m = Instance.new("Model")
+	m.Name = "Mohini"
+
+	local r = addPart(m, "Root", { Size = Vector3.new(2, 8, 2), Transparency = 1 }, CFrame.new())
+	CollectionService:RemoveTag(r, "CameraOnly")
+	m.PrimaryPart = r
+
+	if not addMeshBody(m) then
+		addPartsBody(m)
+	end
 
 	-- Falling jasmine petals: a clue everybody can see, even without the camera.
 	local petals = Instance.new("ParticleEmitter")
@@ -242,7 +325,7 @@ local function canTarget(player: Player): boolean
 end
 
 local function eyePos(): Vector3
-	return groundPos + Vector3.new(0, ROOT_TO_FEET + cfg.HoverHeight + 3.8, 0)
+	return groundPos + Vector3.new(0, cfg.HoverHeight + eyeHeight, 0)
 end
 
 local function hasLineOfSight(from: Vector3, to: Vector3): boolean
@@ -270,6 +353,66 @@ local function toGround(pos: Vector3): Vector3
 	return Vector3.new(pos.X, 0, pos.Z)
 end
 
+-- Her head jerks to a new angle now and then, holds it, and slowly comes back: sudden twitches
+-- seen through the phone camera. More often while she hunts. Runs inside placeModel (Heartbeat).
+-- On the rigged body the server only picks the angle and the hold (attributes Twitch and
+-- TwitchUntil); every client turns the Head bone and eases it back (GhostPose.luau).
+local function twitchHead(dt: number)
+	local rig = headRig
+	if not model or not (rig or rigged) then
+		return
+	end
+	local tc = cfg.Twitch
+	local now = os.clock()
+	if now >= twitchNext then
+		local function deg(limit: number): number
+			return math.rad(twitchRandom:NextNumber(-limit, limit))
+		end
+		twitchTarget = Vector3.new(deg(tc.MaxPitch), deg(tc.MaxYaw), deg(tc.MaxRoll))
+		twitchAngles = twitchTarget -- a jerk, not a turn
+		twitchHoldUntil = now + twitchRandom:NextNumber(tc.HoldMin, tc.HoldMax)
+		local hunting = brainState == "Chase" or brainState == "Extract"
+		twitchNext = twitchHoldUntil + twitchRandom:NextNumber(tc.MinGap, tc.MaxGap) * (if hunting then tc.HuntGapScale else 1)
+		if rigged then
+			model:SetAttribute("Twitch", twitchTarget)
+			model:SetAttribute("TwitchUntil", workspace:GetServerTimeNow() + (twitchHoldUntil - now))
+		end
+	elseif now >= twitchHoldUntil then
+		twitchAngles = twitchAngles:Lerp(Vector3.zero, math.min(1, dt * tc.ReturnSpeed))
+	end
+	if not rig or twitchAngles.Magnitude < 0.002 then
+		return -- rigged (clients turn the bone), or at rest: PivotTo already put the head where it belongs
+	end
+	local neck = model:GetPivot() * rig.neck
+	local turn = neck * CFrame.Angles(twitchAngles.X, twitchAngles.Y, twitchAngles.Z) * rig.neck:Inverse()
+	for _, entry in rig.parts do
+		entry.part.CFrame = turn * entry.offset
+	end
+end
+
+-- While she chases someone close enough, her rigged body reaches for them: the point goes to
+-- clients as the attribute ReachAt, a few times a second (GhostPose.luau smooths it). catch()
+-- sets it to her victim for the lunge.
+local function updateReach()
+	if not rigged or not model or brainState == "Vanished" then
+		return
+	end
+	local now = os.clock()
+	local rc = cfg.Pose.Reach
+	if now - lastReachSend < rc.UpdateInterval then
+		return
+	end
+	lastReachSend = now
+	local point: Vector3? = nil
+	local r = if brainState == "Chase" and target and canTarget(target) then getRoot(target) else nil
+	if r and now - lastSeen < 1 and (r.Position - eyePos()).Magnitude <= rc.Distance then
+		point = r.Position + Vector3.new(0, 0.8, 0) -- chest height
+	end
+	if model:GetAttribute("ReachAt") ~= point then
+		model:SetAttribute("ReachAt", point)
+	end
+end
+
 local function placeModel(dt: number)
 	if not model then
 		return
@@ -278,6 +421,8 @@ local function placeModel(dt: number)
 	local centre = groundPos + Vector3.new(0, cfg.HoverHeight + ROOT_TO_FEET + bob, 0)
 	local look = if facing.Magnitude > 0.01 then facing.Unit else Vector3.new(0, 0, -1)
 	model:PivotTo(CFrame.lookAt(centre, centre + look))
+	twitchHead(dt)
+	updateReach()
 end
 
 local function teleportTo(pos: Vector3)
@@ -306,8 +451,10 @@ local function computePath(dest: Vector3): boolean
 		waypointIndex = math.min(2, #waypoints)
 		return true
 	end
-	-- No path: if it's close, just float straight there (she's a ghost).
-	if (flat(dest) - flat(groundPos)).Magnitude < 12 then
+	-- No path: if it's close and nothing is in the way, float straight there.
+	-- (The ray stops her drifting through walls or locked doors.)
+	local up = Vector3.new(0, 3, 0)
+	if (flat(dest) - flat(groundPos)).Magnitude < 12 and hasLineOfSight(groundPos + up, toGround(dest) + up) then
 		waypoints = { toGround(dest) }
 		waypointIndex = 1
 		return true
@@ -362,7 +509,19 @@ local function catch(player: Player)
 	setBrain("Vanished")
 	target = nil
 	waypoints = {}
+	-- Snap to face the victim so the jumpscare camera is always dead-on
+	local victimRoot = getRoot(player)
+	if victimRoot then
+		local look = flat(victimRoot.Position) - flat(groundPos)
+		if look.Magnitude > 0.05 then
+			facing = look.Unit
+		end
+	end
 	model:SetAttribute("Manifest", true)
+	if rigged and victimRoot then
+		model:SetAttribute("ReachAt", victimRoot.Position) -- clients throw both arms at her victim
+	end
+	placeModel(0)
 	PlayerService.down(player, model)
 
 	task.delay(1.8, function()
@@ -370,6 +529,7 @@ local function catch(player: Player)
 			return
 		end
 		model:SetAttribute("Manifest", false)
+		model:SetAttribute("ReachAt", nil)
 		-- Vanish to a random spot far from her victim
 		local best, bestDist = lairPos, -1
 		local victimRoot = getRoot(player)
@@ -420,6 +580,10 @@ local function think()
 	if seen then
 		if target ~= seen or brainState ~= "Chase" then
 			SoundUtil.playOnce(root :: BasePart, "Whisper", { Volume = 0.9 })
+			if now - (lastSpottedScare[seen] or 0) >= Config.Scares.SpottedCooldownSeconds then
+				lastSpottedScare[seen] = now
+				State.scare(seen, "spotted", model)
+			end
 		end
 		target = seen
 		lastSeen = now
@@ -431,6 +595,8 @@ local function think()
 			local exitPos = Hide.getExitPosition(target)
 			if exitPos and lastSeenPos and (flat(lastSeenPos) - flat(groundPos)).Magnitude <= cfg.ExtractDistance and now - lastSeen < 1.5 then
 				setBrain("Extract")
+				State.scare(target, "extract", model)
+				State.notify(target, "She saw you hide! Get out — NOW!", "scare")
 				goTo(exitPos, true)
 			else
 				setBrain("Investigate")
@@ -456,9 +622,13 @@ local function think()
 
 	-- 3) Act on the current state
 	if brainState == "Chase" and target then
+		-- Track them live only while she can see them; after that she heads
+		-- for where she last saw them, so breaking line of sight matters.
 		local r = getRoot(target)
-		if r then
+		if seen == target and r then
 			goTo(r.Position)
+		elseif lastSeenPos then
+			goTo(lastSeenPos)
 		end
 	elseif brainState == "Extract" and target then
 		if not target.Parent then
@@ -498,7 +668,7 @@ local function think()
 		return
 	end
 	Doors.openNear(groundPos, 6)
-	if brainState == "Chase" or math.random() < 0.15 then
+	if brainState == "Chase" or brainState == "Extract" or math.random() < 0.15 then
 		Lights.flickerNear(groundPos, cfg.LightFlickerRadius)
 	end
 end
@@ -533,7 +703,7 @@ local function step(dt: number)
 				if
 					d <= cfg.CatchDistance
 					and math.abs(r.Position.Y - groundPos.Y) < 8
-					and (d < 2 or hasLineOfSight(groundPos + Vector3.new(0, 3, 0), r.Position))
+					and hasLineOfSight(groundPos + Vector3.new(0, 3, 0), r.Position)
 				then
 					catch(player)
 					break
@@ -561,6 +731,10 @@ end
 function Ghost.spawn()
 	Ghost.despawn()
 	generation += 1
+	headRig = nil
+	rigged = false
+	twitchAngles = Vector3.zero
+	twitchNext = 0
 	model = buildModel()
 	root = (model :: Model).PrimaryPart
 	kolusu = SoundUtil.make(root :: BasePart, "Kolusu", {
@@ -633,6 +807,20 @@ function Ghost.banish()
 	end)
 end
 
+-- Round over (not a win): stop thinking, moving and catching, and cancel
+-- pending catch callbacks, but leave her standing for the ending screen.
+function Ghost.freeze()
+	generation += 1
+	active = false
+	target = nil
+	waypoints = {}
+	goal = nil
+	if heartbeatConn then
+		heartbeatConn:Disconnect()
+		heartbeatConn = nil
+	end
+end
+
 function Ghost.despawn()
 	generation += 1
 	active = false
@@ -640,6 +828,7 @@ function Ghost.despawn()
 	waypoints = {}
 	goal = nil
 	brainState = "Idle"
+	table.clear(lastSpottedScare)
 	if heartbeatConn then
 		heartbeatConn:Disconnect()
 		heartbeatConn = nil
@@ -650,6 +839,8 @@ function Ghost.despawn()
 	model = nil
 	root = nil
 	kolusu = nil
+	headRig = nil
+	rigged = false
 	Noise.clear()
 end
 
