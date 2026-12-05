@@ -35,6 +35,7 @@ local StoreShift = require(Modules:WaitForChild("StoreShift"))
 local RoutineManager = require(Modules:WaitForChild("RoutineManager"))
 local Settings = require(Modules:WaitForChild("Settings"))
 local Party = require(Modules:WaitForChild("Party"))
+local Tape = require(Modules:WaitForChild("Tape"))
 
 local GameManager = {}
 
@@ -199,6 +200,16 @@ local function inPoojaRoom(player: Player): boolean
 end
 
 -- The pooja lamp: hold E for a few seconds. Holding it is LOUD.
+-- Who is carrying the oil tin right now (nil = nobody)
+local function oilCarrier(): Player?
+	for _, p in Players:GetPlayers() do
+		if p:GetAttribute("Carrying") == "Oil" then
+			return p
+		end
+	end
+	return nil
+end
+
 local function setupLamp()
 	local lamp = map:WaitForChild("Interact"):WaitForChild("PoojaLamp") :: BasePart
 	local prompt = Instance.new("ProximityPrompt")
@@ -240,6 +251,41 @@ local function setupLamp()
 		lastAlarm[player] = nil
 	end)
 
+	-- The carried oil tin is left at the pooja room door (the room stays locked until her
+	-- routines are done, and this is one of them). G, not E: the door has its own Open prompt.
+	local poojaDoor = workspace:WaitForChild("Map"):WaitForChild("Doors"):WaitForChild("Door_Pooja") :: BasePart
+	local oilPrompt = Instance.new("ProximityPrompt")
+	oilPrompt.Name = "OilPrompt"
+	oilPrompt.ActionText = "Leave the oil for the lamp"
+	oilPrompt.ObjectText = "Pooja room door"
+	oilPrompt.HoldDuration = 1.5
+	oilPrompt.MaxActivationDistance = 8
+	oilPrompt.RequiresLineOfSight = false
+	oilPrompt.KeyboardKeyCode = Enum.KeyCode.G
+	oilPrompt.GamepadKeyCode = Enum.KeyCode.ButtonX
+	oilPrompt.Enabled = false
+	oilPrompt.Parent = poojaDoor
+	local function refreshOilPrompt()
+		local carrier = oilCarrier()
+		oilPrompt.Enabled = carrier ~= nil
+	end
+	Players.PlayerAdded:Connect(function(p)
+		p:GetAttributeChangedSignal("Carrying"):Connect(refreshOilPrompt)
+	end)
+	for _, p in Players:GetPlayers() do
+		p:GetAttributeChangedSignal("Carrying"):Connect(refreshOilPrompt)
+	end
+	oilPrompt.Triggered:Connect(function(player)
+		if State.get("Phase") ~= "Playing" or roundOver or player:GetAttribute("Downed") then
+			return
+		end
+		if not Items.isCarrying(player) then
+			State.notify(player, "Bring the oil tin here.", "info")
+		elseif Items.depositOil(player) then
+			SoundUtil.playOnce(poojaDoor, "Pickup", { Volume = 0.8 })
+		end
+	end)
+
 	prompt.Triggered:Connect(function(player)
 		local started = holdStart[player]
 		holdStart[player] = nil
@@ -251,7 +297,7 @@ local function setupLamp()
 			return
 		end
 		if not Items.hasAll() then
-			State.notify(player, "The lamp is dry. You need the KEY, lamp OIL and a MATCHBOX.", "warn")
+			State.notify(player, "The lamp is dry. You need the KEY, the OIL poured in, and a MATCHBOX.", "warn")
 			return
 		end
 		if not RoutineManager.allDone() then
@@ -292,8 +338,22 @@ local function updateObjectives()
 	if not RoutineManager.allDone() then
 		table.insert(lines, "The pooja room opens when all her routines are done.")
 	end
+	local carrier = oilCarrier()
+	if carrier then
+		table.insert(lines, "   (" .. carrier.DisplayName .. " is carrying the oil)")
+	end
+	local taken = 0
+	for _, p in Players:GetPlayers() do
+		if p:GetAttribute("Downed") then
+			taken += 1
+		end
+	end
+	if taken > 0 then
+		table.insert(lines, "")
+		table.insert(lines, string.format("TAKEN  %d  - rewind them at the Hall TV (hold R)", taken))
+	end
 	table.insert(lines, "")
-	table.insert(lines, "C: phone camera. Gold glow = her routines.")
+	table.insert(lines, "C: phone camera. Gold glow = her routines. Don't stare at her.")
 	State.set("Objective", table.concat(lines, "\n"))
 end
 
@@ -320,6 +380,9 @@ local function resetWorld()
 	Lights.setPoojaLamp(false)
 	TV.off()
 	Noise.clear()
+	Tape.releaseAll()
+	State.set("RunDir", nil)
+	State.set("Result", "")
 	Items.spawnRound(roundFolder)
 	RoutineManager.pick(#Players:GetPlayers()) -- after the items: the key and oil routines glow them
 	StoreShift.reset()
@@ -394,7 +457,15 @@ local function playNight()
 	State.set("Clock", Config.Night.StartMinutes)
 	PlayerService.respawnAll()
 	updateObjectives()
-	State.notifyAll("Night 1. Your family's new flat: 404. The power is out.", "info")
+	local tapeNumber = Config.Tape.Number
+	State.set("Tape", tapeNumber)
+	State.set("TapeCard", "TAPE " .. tapeNumber .. "|" .. (Config.Tape.Names[tapeNumber] or ""))
+	task.delay(Config.Tape.CardSeconds, function()
+		State.set("TapeCard", "")
+		if not roundOver then
+			State.notifyAll("Tape " .. tapeNumber .. ". Your new flat: 404. The power is out.", "info")
+		end
+	end)
 
 	local clock = Config.Night.StartMinutes
 	local acc = 0
@@ -444,24 +515,29 @@ local function playNight()
 		if #Players:GetPlayers() == 0 then
 			finishRound("empty")
 		end
+		if tvStarted then
+			updateObjectives() -- cheap: the attribute only replicates when the text changes
+		end
 	end
 end
 
 local function endNight()
 	cancelTV()
 	RoutineManager.stop()
+	State.set("RunDir", nil)
 	if roundResult ~= "win" then
 		-- Stop her hunting during the end screen (banish handles the win).
 		Ghost.freeze()
 	end
 	Hide.resetAll()
+	State.set("Result", roundResult) -- before Phase: the dawn photo reads it
 	State.set("Phase", "Ended")
 	updateObjectives()
 	if roundResult == "win" then
 		Ghost.banish()
 		Lights.setFlatPower(true)
 		TV.off()
-		State.set("Title", "NIGHT 1 SURVIVED")
+		State.set("Title", "TAPE " .. Config.Tape.Number .. " SURVIVED")
 		State.set("Subtitle", "The lamp burns. She is gone... for tonight.\nThe serial continues tomorrow at nine.")
 	elseif roundResult == "midnight" then
 		State.set("Title", "MIDNIGHT")
@@ -492,6 +568,16 @@ local function intermission()
 	RoutineManager.reset() -- a lost night's routines (and a fixed fuse's lights) are undone
 	State.set("Objective", "")
 	State.set("Title", "FLAT 404")
+	State.set("Result", "")
+	-- Anyone still inside the tape comes back to the corridor
+	Tape.releaseAll()
+	for _, player in Players:GetPlayers() do
+		if player:GetAttribute("Downed") then
+			task.spawn(function()
+				player:LoadCharacter()
+			end)
+		end
+	end
 	while #Players:GetPlayers() == 0 do
 		State.set("Subtitle", "Waiting for players...")
 		task.wait(1)
@@ -503,7 +589,7 @@ local function intermission()
 		end)
 	end
 	for i = Config.Night.IntermissionSeconds, 1, -1 do
-		State.set("Subtitle", "Night 1 begins in " .. i .. "...")
+		State.set("Subtitle", "Tape " .. Config.Tape.Number .. " begins in " .. i .. "...")
 		task.wait(1)
 	end
 end
@@ -526,12 +612,47 @@ function GameManager.start()
 	Hide.init(map)
 	Items.init(map)
 	TV.init(map)
+	Tape.init()
 	PlayerService.init(map)
 	Ghost.init(map)
 	StoreShift.init(map)
 	RoutineManager.init(map)
 	setupFlavour()
 	setupLamp()
+
+	-- Taken or hiding: the oil tin drops
+	PlayerService.DownedChanged.Event:Connect(function(player, isDowned)
+		if isDowned then
+			Items.dropCarried(player)
+		end
+	end)
+	Hide.Entered.Event:Connect(function(player)
+		Items.dropCarried(player, Hide.getExitPosition(player))
+	end)
+
+	-- Stared at her through the camera for too long (the client measures it)
+	local lastStare: { [Player]: number } = {}
+	State.Remotes.Stared.OnServerEvent:Connect(function(player)
+		local now = os.clock()
+		if State.get("Phase") ~= "Playing" or now - (lastStare[player] or 0) < Config.Stare.CooldownSeconds then
+			return
+		end
+		lastStare[player] = now
+		Ghost.onStared(player)
+	end)
+
+	-- No-look-back run (Tape 3): the client says "I looked back"; only counts while it is on
+	State.Remotes.LookedBack.OnServerEvent:Connect(function(player)
+		if State.get("RunDir") == nil or State.get("Phase") ~= "Playing" or roundOver then
+			return
+		end
+		if not player:GetAttribute("Downed") then
+			PlayerService.down(player, Ghost.getModel())
+		end
+	end)
+	Players.PlayerRemoving:Connect(function(player)
+		lastStare[player] = nil
+	end)
 
 	RoutineManager.Changed.Event:Connect(updateObjectives)
 	-- the last routine is done: the pooja room door unlocks (after its "done" message has been read)
@@ -550,8 +671,11 @@ function GameManager.start()
 			updateObjectives()
 		end)
 	end)
-	Items.Collected.Event:Connect(function(name)
+	Items.Collected.Event:Connect(function(name, player)
 		updateObjectives()
+		if name == "Oil" and player then
+			State.notifyAll(player.DisplayName .. " left the oil at the pooja room door.", "info")
+		end
 		-- only the lamp's three items count: picking up a routine's item must not repeat this
 		if Items.hasAll() and (name == "Key" or name == "Oil" or name == "Matches") then
 			State.scareAll("pickup_all")

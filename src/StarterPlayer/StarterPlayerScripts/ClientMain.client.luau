@@ -17,6 +17,7 @@ task.spawn(require(Modules:WaitForChild("Shaders")).init, mode)
 
 if mode == "Lobby" then
 	require(Modules:WaitForChild("LobbyUI")).init()
+	require(Modules:WaitForChild("StartScreen")).init() -- headphones, content warning, brightness
 else
 	local SoundUtil = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("SoundUtil"))
 	local HUD = require(Modules:WaitForChild("HUD"))
@@ -37,6 +38,11 @@ else
 	task.spawn(LightFlicker.init)
 	task.spawn(GhostPose.init)
 	task.spawn(SoundUtil.preloadAll)
+	require(Modules:WaitForChild("TitleCard")).init() -- VHS "TAPE 1" card at the start of a tape
+	require(Modules:WaitForChild("DawnPhoto")).init() -- the photo at dawn (she is in it)
+	require(Modules:WaitForChild("Breath")).init() -- hold your breath when her hand comes in
+	require(Modules:WaitForChild("Pour")).init() -- pouring her milk inside the tape when you are taken
+	require(Modules:WaitForChild("NoLookBack")).init() -- the Tape 3 run (off until GameState "RunDir" is set)
 
 	-- No resetting your character to escape the ghost :)
 	task.spawn(function()

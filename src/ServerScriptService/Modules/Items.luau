@@ -1,6 +1,9 @@
 -- Items: the three things the team needs to light the pooja lamp.
 --   Key     -> always in the fridge ("where the milk turns sour")
---   Oil     -> random spot each night
+--   Oil     -> random spot each night. The tin needs BOTH HANDS: whoever
+--              picks it up carries it (no running, no phone, no torch) and
+--              must pour it into the pooja lamp (Items.depositOil). If they
+--              hide or get taken, the tin drops where they were.
 --   Matches -> random spot each night, revealed by writing on the hall wall
 --              that you can ONLY see through the phone camera.
 -- Those three spawn every night (spawnRound). Other items belong to a routine and only spawn
@@ -18,6 +21,7 @@ local Config = require(Shared:WaitForChild("Config"))
 local SoundUtil = require(Shared:WaitForChild("SoundUtil"))
 local State = require(script.Parent:WaitForChild("State"))
 local Noise = require(script.Parent:WaitForChild("Noise"))
+local PlayerService = require(script.Parent:WaitForChild("PlayerService"))
 
 local Items = {}
 Items.Collected = Instance.new("BindableEvent") -- fires (itemName, player)
@@ -108,6 +112,10 @@ local pickups: { [string]: BasePart } = {} -- tonight's pickup part of each item
 local roundParent: Instance? = nil
 local markers: Instance
 local writingGuis: { [string]: TextLabel } = {}
+local roundParent: Instance? = nil
+local carrier: Player? = nil -- who is carrying the oil tin right now
+local carriedPart: BasePart? = nil
+local lastOilDef: SpotDef? = nil
 
 local function updateState()
 	local names = {}
@@ -115,6 +123,9 @@ local function updateState()
 		if inventory[key] then
 			table.insert(names, DISPLAY[key])
 		end
+	end
+	if carrier then
+		table.insert(names, "Oil tin (" .. carrier.DisplayName .. " carrying)")
 	end
 	State.set("Items", table.concat(names, ", "))
 end
@@ -226,9 +237,96 @@ local function makePickupPart(name: string, cf: CFrame, hidden: boolean?): BaseP
 	return part
 end
 
-local function spawnItem(name: string, def: SpotDef, parent: Instance)
+local spawnItem: (name: string, def: SpotDef, parent: Instance, at: CFrame?) -> ()
+
+-- The tin needs both hands: weld a copy to the player, flag them "Carrying".
+local function startCarrying(player: Player)
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if not root then
+		return
+	end
+	carrier = player
+	player:SetAttribute("Carrying", "Oil")
+	PlayerService.setTorch(player, false)
+	local tin = makePickupPart("Oil", root.CFrame * CFrame.new(0, -0.4, -1.4))
+	tin.Name = "CarriedOil"
+	tin.Anchored = false
+	tin.CanCollide = false
+	tin.CanQuery = false
+	tin.CanTouch = false
+	tin.Massless = true
+	local weld = Instance.new("WeldConstraint")
+	weld.Part0 = root
+	weld.Part1 = tin
+	weld.Parent = tin
+	tin.Parent = character
+	carriedPart = tin
+	updateState()
+end
+
+local function stopCarrying()
+	if carriedPart then
+		carriedPart:Destroy()
+		carriedPart = nil
+	end
+	if carrier and carrier.Parent then
+		carrier:SetAttribute("Carrying", nil)
+	end
+	carrier = nil
+	updateState()
+end
+
+-- Put the tin down where `player` stands (or at `at`). Safe to call anytime.
+function Items.dropCarried(player: Player, at: Vector3?)
+	if carrier ~= player then
+		return
+	end
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	local pos = at or (root and root.Position)
+	stopCarrying()
+	if pos and roundParent and lastOilDef and State.get("Phase") == "Playing" then
+		spawnItem("Oil", lastOilDef, roundParent, CFrame.new(pos.X, 0.6, pos.Z))
+		State.notifyAll("The oil tin was dropped.", "warn")
+	end
+end
+
+-- The carrier pours the oil into the lamp. Returns true if it worked.
+function Items.depositOil(player: Player): boolean
+	if carrier ~= player or inventory.Oil then
+		return false
+	end
+	stopCarrying()
+	inventory.Oil = true
+	updateState()
+	Items.Collected:Fire("Oil", player)
+	return true
+end
+
+-- Where the oil is right now (on the floor or in someone's hands), or nil.
+function Items.getOilPosition(): Vector3?
+	if inventory.Oil then
+		return nil
+	end
+	if carriedPart then
+		return carriedPart.Position
+	end
+	for _, inst in spawned do
+		if inst.Parent and inst.Name == "Pickup_Oil" and inst:IsA("BasePart") then
+			return inst.Position
+		end
+	end
+	return nil
+end
+
+function Items.isCarrying(player: Player): boolean
+	return carrier == player
+end
+
+spawnItem = function(name: string, def: SpotDef, parent: Instance, at: CFrame?)
 	local marker = markers:WaitForChild(def.marker) :: BasePart
-	local part = makePickupPart(name, marker.CFrame, def.hidden)
+	local part = makePickupPart(name, at or marker.CFrame, def.hidden)
 	part.Parent = parent
 	table.insert(spawned, part)
 	pickups[name] = part
@@ -244,14 +342,23 @@ local function spawnItem(name: string, def: SpotDef, parent: Instance)
 		if State.get("Phase") ~= "Playing" or player:GetAttribute("Downed") or player:GetAttribute("Hidden") then
 			return
 		end
-		if inventory[name] then
+		if inventory[name] or not part.Parent then
+			return
+		end
+		Noise.emit(part.Position, Config.Noise.Pickup)
+		SoundUtil.playOnce(marker, "Pickup", { Volume = 0.7 }) -- not `part`: it's destroyed below
+		if name == "Oil" then
+			if carrier or player:GetAttribute("Carrying") then
+				return -- hands already full (the brass pot)
+			end
+			part:Destroy()
+			startCarrying(player)
+			State.notify(player, "Heavy. Both hands. Carry it to the pooja room door (G to set it down there).", "warn")
 			return
 		end
 		inventory[name] = true
 		pickups[name] = nil
 		updateState()
-		Noise.emit(part.Position, Config.Noise.Pickup)
-		SoundUtil.playOnce(marker, "Pickup", { Volume = 0.7 }) -- not `part`: it's destroyed below
 		State.notifyAll(player.DisplayName .. ": " .. def.message, "info")
 		part:Destroy()
 		Items.Collected:Fire(name, player)
@@ -272,6 +379,9 @@ function Items.spawnRound(parent: Instance)
 	for _, name in LAMP_ITEMS do
 		local list = SPOTS[name]
 		local def = list[math.random(1, #list)]
+		if name == "Oil" then
+			lastOilDef = def
+		end
 		spawnItem(name, def, parent)
 		if def.clue then
 			setWriting("Writing_Hall", def.clue)
@@ -295,6 +405,7 @@ function Items.getPickup(name: string): BasePart?
 end
 
 function Items.clear()
+	stopCarrying()
 	for _, inst in spawned do
 		inst:Destroy()
 	end
@@ -330,6 +441,20 @@ end
 
 function Items.init(map: Instance)
 	markers = map:WaitForChild("Markers")
+	local Players = game:GetService("Players")
+	Players.PlayerRemoving:Connect(function(player)
+		Items.dropCarried(player)
+	end)
+	Players.PlayerAdded:Connect(function(player)
+		player.CharacterRemoving:Connect(function()
+			Items.dropCarried(player)
+		end)
+	end)
+	for _, player in Players:GetPlayers() do
+		player.CharacterRemoving:Connect(function()
+			Items.dropCarried(player)
+		end)
+	end
 	for _, markerName in { "Writing_Hall", "Writing_Kitchen", "Writing_Bathroom", "Writing_Bedroom" } do
 		local marker = markers:WaitForChild(markerName) :: BasePart
 		makeWriting(marker, FIXED_WRITINGS[markerName] or "")

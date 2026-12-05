@@ -5,6 +5,11 @@
 -- Map.Markers.Routine_Intercom (the panel, Map.Decor.Hall.IntercomPanel).
 -- Tunables: Config.Routines.Intercom.
 
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Modules = script.Parent.Parent
+local Ghost = require(Modules:WaitForChild("Ghost"))
+
 local Intercom = {
 	Id = "Intercom",
 	Label = "Answer the intercom",
@@ -18,13 +23,61 @@ local VOICES = {
 	"A woman, whispering: \"Valli, did you lock the pooja room? Do not open it before the lamp...\" The voice turns to static.",
 }
 
+local function roomAt(pos: Vector3): string
+	local map = workspace:FindFirstChild("Map")
+	local markers = map and map:FindFirstChild("Markers")
+	if not markers then
+		return "flat"
+	end
+	local bestName: string? = nil
+	local bestDist = math.huge
+	for _, child in markers:GetChildren() do
+		if child:IsA("BasePart") and string.sub(child.Name, 1, 8) == "Writing_" then
+			local d = (child.Position - pos).Magnitude
+			if d < bestDist then
+				bestDist = d
+				bestName = string.sub(child.Name, 9)
+			end
+		end
+	end
+	if not bestName or bestName == "" then
+		return "flat"
+	end
+	return string.lower(bestName)
+end
+
 function Intercom.Setup(ctx)
 	local cfg = ctx.config
-	local Config = ctx.Config
+	local Config = ctx.Config or require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
+	local State = ctx.State or require(Modules:WaitForChild("State"))
+	local Items = ctx.Items or require(Modules:WaitForChild("Items"))
 	local panel = ctx.marker("Routine_Intercom")
 	local buzzing = false
 	local token = 0
 	local holding: { [Player]: boolean } = {}
+
+	local function pickVoice(): string
+		local tape = State.get("Tape") or 1
+		local trapChance = if tape >= 2 and Config.Intercom and Config.Intercom.TrapChance
+			then (Config.Intercom.TrapChance[tape] or 0)
+			else 0
+		if trapChance > 0 and math.random() < trapChance then
+			local ghostPos = Ghost.getGroundPos()
+			if ghostPos then
+				return "An old neighbour, warm and urgent: \"I heard the oil tin fall in the "
+					.. roomAt(ghostPos)
+					.. ". Go now, quickly.\" Then the line clicks dead."
+			end
+			return VOICES[math.random(1, #VOICES)]
+		end
+		local oilPos = Items.getOilPosition()
+		if oilPos then
+			return "An old neighbour, kind and steady: \"The old tenants kept their lamp oil in the "
+				.. roomAt(oilPos)
+				.. ".\" The line goes quiet."
+		end
+		return VOICES[math.random(1, #VOICES)]
+	end
 
 	ctx.glowDecor("Hall", "IntercomPanel", "Housing")
 	ctx.setProgress("(waiting)")
@@ -40,7 +93,7 @@ function Intercom.Setup(ctx)
 		buzzing = false
 		token += 1
 		-- one message (a second one at the same moment would replace it on screen)
-		ctx.complete(player, player.DisplayName .. " answered the intercom. " .. VOICES[math.random(1, #VOICES)])
+		ctx.complete(player, player.DisplayName .. " answered the intercom. " .. pickVoice())
 	end)
 	answer.want(false)
 	ctx.connect(answer.prompt.PromptButtonHoldBegan, function(player)

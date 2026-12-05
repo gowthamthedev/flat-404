@@ -36,6 +36,11 @@ Config.Sounds = {
 	Rain = "rbxassetid://123280008756933", -- heavy rain on the balcony (looped)
 	IntercomBuzz = "rbxassetid://108350858525995", -- the flat's old intercom buzzer
 	KnobTurn = "rbxassetid://75965062413682", -- a stiff knob clicked round (the TV's tracking knob, the radio dial)
+	TapeRewind = "", -- clocks ticking backwards: a hunt starts in 5 seconds
+	Gasp = "", -- you ran out of breath in a hiding spot
+	HandReach = "", -- her hand reaching into your hiding spot
+	MilkPour = "", -- pouring milk inside the tape (looped)
+	TapeInsert = "", -- VHS title card at the start of a tape
 }
 
 Config.Audio = {
@@ -43,6 +48,73 @@ Config.Audio = {
 	-- ~0.5 s loading gap (SoundUtil.preloadAll). Longer ones (the ambient drone, rain, the
 	-- radio song) are loops where that gap does not matter.
 	KeepLoadedMaxSeconds = 6,
+}
+
+-- TAPES (a "tape" is one night of the story) -------------------------------
+Config.Tape = {
+	Number = 1, -- which tape is playing. Set to 2 to test Tape 2 rules (intercom traps)
+	Names = { "HER EVENING", "THE NEIGHBOURS", "LAST TAPE" },
+	CardSeconds = 4, -- how long the VHS title card stays up
+}
+
+-- HUNTS: the tape skips, she appears to everyone and chases one player ------
+Config.Hunt = {
+	WarningSeconds = 5, -- clocks tick backwards for this long before a hunt
+	FirstAfterSeconds = 80, -- first hunt this long after she wakes
+	MinGapSeconds = 70, -- time between hunts (random between min and max)
+	MaxGapSeconds = 110,
+	GapPerExtraPlayer = -8, -- each extra player makes hunts this much more often
+	DurationSeconds = 28,
+	Speed = 13,
+	RestSeconds = 20, -- "off air" after a hunt: a breather for the team
+}
+
+-- STARE: holding the phone camera on her face makes her notice you ---------
+Config.Stare = {
+	Seconds = 3,
+	MaxDistance = 45,
+	ConeDegrees = 12, -- how close to the middle of your screen she must be
+	CooldownSeconds = 10,
+}
+
+-- HOLD BREATH: when she searches your hiding spot ------------------------------
+Config.Breath = {
+	MaxSeconds = 5, -- how long you can hold your breath
+	RecoverPerSecond = 2, -- breath back per second while you breathe
+	ReachSeconds = 3, -- her hand stays in this long
+	GapSeconds = 1.3, -- pause between reaches: breathe now!
+	ReactSeconds = 0.6, -- time to start holding after her hand comes in
+	Reaches = 2, -- normal search
+	ExtractReaches = 3, -- she SAW you hide
+	SearchChance = 0.5, -- chance she checks an occupied hiding spot near a noise
+}
+
+-- TAKEN: caught players go into the tape and pour her milk -------------------
+Config.Taken = {
+	RewindHoldSeconds = 5, -- hold at the Hall TV to bring a friend back
+	RewindFastSeconds = 2, -- ...if they finished their chore in the tape
+	RewindNoise = 60, -- rewinding is LOUD
+	CupsNeeded = 3, -- full tumblers to finish the chore
+	PourPerSecond = 38, -- % of a tumbler per second while pouring
+	LineMin = 82, -- stop pouring between these two marks
+	LineMax = 98,
+	ValliStartDistance = 10, -- studs behind you when you arrive
+	ValliTouchDistance = 2.2,
+	ValliCreepPerSecond = 0.28,
+	SpillStep = 2.5, -- a spill brings her this much closer
+	GraceSeconds = 3, -- after a rewind, she can't take you again for this long
+}
+
+-- INTERCOM (Routines/Intercom.luau has the timing; this is what the voice says) --
+Config.Intercom = {
+	TrapChance = { 0, 0.35, 0.5 }, -- per tape: chance his advice sends you to HER room instead of away
+}
+
+-- NO LOOK BACK (for the Tape 3 run; turned on by GameState "RunDir") ----------
+Config.NoLookBack = {
+	MaxAngleDegrees = 100, -- looking further back than this = looking back
+	GraceSeconds = 0.35,
+	TakeSeconds = 1.5, -- keep looking back this long and she takes you
 }
 
 -- NIGHT CLOCK -----------------------------------------------------------

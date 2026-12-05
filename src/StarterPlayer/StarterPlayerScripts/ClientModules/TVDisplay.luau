@@ -5,12 +5,20 @@
 -- then animate the static locally so it's smooth for everyone.
 -- GameState PictureTorn (Routines/TVPicture.luau): the picture tears, bands of static slide
 -- sideways until someone holds the tracking knob (slower and smaller with Reduce flashes).
+--
+-- It is also the team's radar:
+--   * While someone is taken, the TV shows a LIVE FEED from inside the tape
+--     (workspace.TapeSet, see Tape.luau): your friend pouring milk, and her
+--     standing behind them. We copy that room into a ViewportFrame and copy
+--     the taken players + her copies, updating their positions 10x a second.
+--   * During a hunt it shows who she is hunting (GameState "HuntTarget").
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local player = Players.LocalPlayer
 local gameState = ReplicatedStorage:WaitForChild("GameState")
+local FEED_INTERVAL = 0.1
 
 local TVDisplay = {}
 
@@ -200,6 +208,175 @@ function TVDisplay.init()
 		end
 	end
 
+	-- LIVE FEED FROM INSIDE THE TAPE ------------------------------------------
+	local feed = Instance.new("ViewportFrame")
+	feed.Name = "TapeFeed"
+	feed.Size = UDim2.fromScale(1, 1)
+	feed.BackgroundColor3 = Color3.new(0, 0, 0)
+	feed.BorderSizePixel = 0
+	feed.Ambient = Color3.fromRGB(105, 105, 105)
+	feed.LightColor = Color3.fromRGB(225, 225, 220)
+	feed.LightDirection = Vector3.new(-0.3, -1, -0.5)
+	feed.ImageColor3 = Color3.fromRGB(210, 210, 210)
+	feed.Visible = false
+	feed.ZIndex = 2
+	feed.Parent = background
+	local world = Instance.new("WorldModel")
+	world.Parent = feed
+	local feedCamera = Instance.new("Camera")
+	feedCamera.FieldOfView = 62
+	feedCamera.Parent = feed
+	feed.CurrentCamera = feedCamera
+
+	local function label(text: string, pos: UDim2, size: UDim2, color: Color3, z: number): TextLabel
+		local l = Instance.new("TextLabel")
+		l.BackgroundTransparency = 1
+		l.Font = Enum.Font.RobotoMono
+		l.TextScaled = true
+		l.TextColor3 = color
+		l.TextStrokeTransparency = 0.3
+		l.TextXAlignment = Enum.TextXAlignment.Left
+		l.Position = pos
+		l.Size = size
+		l.Text = text
+		l.ZIndex = z
+		l.Parent = background
+		return l
+	end
+	local recLabel = label("● REC  1998", UDim2.fromScale(0.04, 0.04), UDim2.fromScale(0.5, 0.1), Color3.fromRGB(255, 60, 60), 4)
+	local takenLabel = label("", UDim2.fromScale(0.04, 0.84), UDim2.fromScale(0.92, 0.1), Color3.fromRGB(235, 235, 235), 4)
+	local huntLabel = label("", UDim2.fromScale(0.04, 0.72), UDim2.fromScale(0.92, 0.12), Color3.fromRGB(255, 50, 50), 5)
+	recLabel.Visible = false
+	takenLabel.Visible = false
+	huntLabel.Visible = false
+
+	type Mirror = { clone: Instance, pairs: { { BasePart } } }
+	local mirrors: { [Instance]: Mirror } = {}
+	local setBuilt = false
+
+	-- Copy a model into the feed and remember which part copies which.
+	local function mirror(src: Model): Mirror?
+		local wasArchivable = src.Archivable
+		src.Archivable = true
+		local ok, clone = pcall(function()
+			return src:Clone()
+		end)
+		src.Archivable = wasArchivable
+		if not ok or not clone then
+			return nil
+		end
+		local srcParts, dstParts = {}, {}
+		for _, d in src:GetDescendants() do
+			if d:IsA("BasePart") then
+				table.insert(srcParts, d)
+			end
+		end
+		for _, d in clone:GetDescendants() do
+			if d:IsA("LuaSourceContainer") or d:IsA("Sound") or d:IsA("ParticleEmitter") or d:IsA("ProximityPrompt") then
+				d:Destroy()
+			elseif d:IsA("BasePart") then
+				d.Anchored = true
+				table.insert(dstParts, d)
+			elseif d:IsA("Humanoid") then
+				d.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
+			end
+		end
+		local pairs = {}
+		for i, sp in srcParts do
+			local dp = dstParts[i]
+			if dp and dp.Name == sp.Name then
+				table.insert(pairs, { sp, dp })
+			end
+		end
+		clone.Parent = world
+		return { clone = clone, pairs = pairs }
+	end
+
+	local function updateFeed()
+		local tapeSet = workspace:FindFirstChild("TapeSet")
+		local taken: { Player } = {}
+		for _, p in Players:GetPlayers() do
+			if p:GetAttribute("Downed") and p:GetAttribute("TapeStation") and p.Character then
+				table.insert(taken, p)
+			end
+		end
+		local stateNow = screen:GetAttribute("TVState") or "off"
+		local show = #taken > 0 and tapeSet ~= nil and stateNow ~= "slide"
+		feed.Visible = show
+		recLabel.Visible = show
+		takenLabel.Visible = show
+
+		-- Who is she hunting? (shown over the static as well)
+		local huntTarget = gameState:GetAttribute("HuntTarget") or ""
+		huntLabel.Visible = gameState:GetAttribute("Hunting") == true and huntTarget ~= "" and stateNow ~= "slide"
+		huntLabel.Text = "SHE IS HUNTING: " .. string.upper(huntTarget)
+
+		if not show then
+			return
+		end
+		local tapeFolder = tapeSet :: Instance
+		if not setBuilt then
+			local set = tapeFolder:FindFirstChild("Set")
+			local cam = set and set:FindFirstChild("TapeCam") :: BasePart?
+			if set and cam then
+				set:Clone().Parent = world
+				feedCamera.CFrame = cam.CFrame
+				setBuilt = true
+			end
+		end
+		recLabel.Visible = (os.clock() % 1) < 0.6
+
+		-- What should be in the feed: taken characters + her copies
+		local wanted: { [Instance]: boolean } = {}
+		local names = {}
+		for _, p in taken do
+			wanted[p.Character :: Instance] = true
+			local cups = p:GetAttribute("TapeCups") or 0
+			table.insert(names, p.DisplayName .. (if p:GetAttribute("TapeReady") then " READY" else " " .. cups .. "/3"))
+		end
+		takenLabel.Text = "IN THE TAPE: " .. table.concat(names, "   ")
+		local live = tapeFolder:FindFirstChild("Live")
+		if live then
+			for _, valli in live:GetChildren() do
+				wanted[valli] = true
+			end
+		end
+		for src, m in mirrors do
+			if not wanted[src] or not src.Parent then
+				m.clone:Destroy()
+				mirrors[src] = nil
+			end
+		end
+		for src in wanted do
+			if not mirrors[src] and src:IsA("Model") then
+				local m = mirror(src)
+				if m then
+					mirrors[src] = m
+				end
+			end
+			local m = mirrors[src]
+			if m then
+				for _, pair in m.pairs do
+					pair[2].CFrame = pair[1].CFrame
+				end
+			end
+		end
+	end
+
+	local feedThread = task.spawn(function()
+		while true do
+			task.wait(FEED_INTERVAL)
+			-- Only do the work while you could actually see the TV
+			local camera = workspace.CurrentCamera
+			if camera and (camera.CFrame.Position - screen.Position).Magnitude < STATIC_DISTANCE + 15 then
+				local ok, err = pcall(updateFeed)
+				if not ok then
+					warn("[TVDisplay] feed error:", err)
+				end
+			end
+		end
+	end)
+
 	local attributeConnection = screen.AttributeChanged:Connect(refresh)
 	local tornConnection = gameState:GetAttributeChangedSignal("PictureTorn"):Connect(refresh)
 	local screenConnection = screen.Destroying:Once(function()
@@ -210,6 +387,7 @@ function TVDisplay.init()
 		tornConnection:Disconnect()
 		screenConnection:Disconnect()
 		stopStatic()
+		task.cancel(feedThread)
 	end)
 	refresh()
 end

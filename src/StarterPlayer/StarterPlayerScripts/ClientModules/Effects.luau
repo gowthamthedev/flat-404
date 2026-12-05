@@ -8,6 +8,10 @@
 --   * Intense strobe/lunge jumpscare when she catches you.
 --   * Micro-scares & phantom hallucinations (when spotted, TV ends, in the dark).
 --   * Background drone.
+--   * Before a hunt (GameState "HuntWarningUntil"): every clock runs
+--     BACKWARDS for 5 s: the wall clock's hands, the HUD clock, a "REW" sign.
+--   * Stare rule: holding the phone camera on her face tears the picture;
+--     after Config.Stare.Seconds we tell the server (Remotes.Stared).
 -- "Reduce flashes" (player attribute ReduceFlashes, HUD toggle): no strobing frames, glitch
 -- bars, blinking phantom or zoom strobe. Scares become one slow tint, a steady word and a
 -- steady face; the camera still moves.
@@ -27,6 +31,7 @@ local SoundUtil = require(Shared:WaitForChild("SoundUtil"))
 local player = Players.LocalPlayer
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
 local gameState = ReplicatedStorage:WaitForChild("GameState")
+local staredRemote = remotes:WaitForChild("Stared") :: RemoteEvent
 
 local Effects = {}
 
@@ -46,6 +51,14 @@ local SCARE_WORDS = { "1:30 AM", "DON'T BLINK", "LOOK AT ME", "STAY IN 404", "TU
 local function reduced(): boolean
 	return player:GetAttribute("ReduceFlashes") == true
 end
+
+-- Rewind warning + stare state
+local hudRef: any = nil
+local rewLabel: TextLabel
+local warningSoundFor = 0 -- the HuntWarningUntil value we already played the sound for
+local clockHands: { BasePart } = {}
+local stareTime = 0
+local lastStareSent = 0
 
 local function isManifest(inst: Instance): boolean
 	local model = inst:FindFirstAncestorOfClass("Model")
@@ -93,6 +106,20 @@ local function buildScareUI(gui: ScreenGui)
 		bar.Parent = layer
 		table.insert(glitchBars, bar)
 	end
+
+	-- "<< REW" in the corner while the clocks run backwards
+	rewLabel = Instance.new("TextLabel")
+	rewLabel.Size = UDim2.fromOffset(260, 48)
+	rewLabel.Position = UDim2.new(0.5, -130, 0, 24)
+	rewLabel.BackgroundTransparency = 1
+	rewLabel.Font = Enum.Font.RobotoMono
+	rewLabel.TextSize = 40
+	rewLabel.TextColor3 = Color3.fromRGB(240, 240, 240)
+	rewLabel.TextStrokeTransparency = 0.2
+	rewLabel.Text = "<< REW"
+	rewLabel.Visible = false
+	rewLabel.ZIndex = 9
+	rewLabel.Parent = layer
 
 	scareWord = Instance.new("TextLabel")
 	scareWord.Size = UDim2.fromScale(0.9, 0.28)
@@ -364,6 +391,23 @@ local function playScare(kind: string)
 		flashSubliminal(0.6, "SHE SAW YOU HIDE", Color3.fromRGB(185, 0, 15))
 		shakeUntil = os.clock() + 0.65
 		shakePower = 0.11
+	elseif kind == "hunt" then
+		-- The tape skips: she is pushed into the room for everyone
+		SoundUtil.playOnce(SoundService, "TVOn", { Volume = 0.9 })
+		flashSubliminal(0.7, nil, Color3.fromRGB(200, 200, 210))
+		shakeUntil = os.clock() + 0.5
+		shakePower = 0.09
+	elseif kind == "stared" then
+		SoundUtil.playOnce(SoundService, "Whisper", { Volume = 1 })
+		flashSubliminal(0.5, "SHE SEES YOU", Color3.fromRGB(150, 0, 10))
+		shakeUntil = os.clock() + 0.5
+		shakePower = 0.08
+	elseif kind == "tape_touch" then
+		SoundUtil.playOnce(SoundService, "Jumpscare", { Volume = 0.8 })
+		spawnPhantomFace(0.5)
+		flashSubliminal(0.5, nil, Color3.fromRGB(220, 220, 220))
+		shakeUntil = os.clock() + 0.5
+		shakePower = 0.12
 	elseif kind == "pickup_all" then
 		SoundUtil.playOnce(SoundService, "Whisper", { Volume = 0.85 })
 		flashSubliminal(0.45, "LIGHT THE LAMP", Color3.fromRGB(140, 0, 10))
@@ -372,8 +416,97 @@ local function playScare(kind: string)
 	end
 end
 
+-- WALL CLOCK HANDS (client-only parts on Map.Interact.WallClock) -------------
+
+local CLOCK_HOUR = 1.5 -- the clock is stopped at 1:30 (story)
+
+local function buildClockHands()
+	local map = workspace:FindFirstChild("Map")
+	local interact = map and map:FindFirstChild("Interact")
+	local clock = interact and interact:FindFirstChild("WallClock") :: BasePart?
+	if not clock then
+		return
+	end
+	for i, size in { Vector3.new(0.06, 0.5, 0.08), Vector3.new(0.06, 0.75, 0.05) } do
+		local hand = Instance.new("Part")
+		hand.Name = if i == 1 then "HourHand" else "MinuteHand"
+		hand.Anchored = true
+		hand.CanCollide = false
+		hand.CanQuery = false
+		hand.CanTouch = false
+		hand.CastShadow = false
+		hand.Size = size
+		hand.Color = Color3.fromRGB(20, 20, 20)
+		hand:SetAttribute("Length", size.Y)
+		hand.Parent = clock
+		table.insert(clockHands, hand)
+	end
+end
+
+-- Point the hands at `hours` (12-hour clock, fractional).
+local function setClockHands(hours: number)
+	local clock = clockHands[1] and clockHands[1].Parent :: BasePart?
+	if not clock then
+		return
+	end
+	-- The clock hangs on the hall's west wall; its face points east (+X).
+	local face = clock.CFrame.Position + Vector3.new(clock.Size.X / 2 + 0.05, 0, 0)
+	local angles = { (hours % 12) / 12 * math.pi * 2, (hours % 1) * math.pi * 2 }
+	for i, hand in clockHands do
+		local a = angles[i]
+		local length = hand:GetAttribute("Length") :: number
+		-- Rotate about the X axis; 12 o'clock = up (+Y), clockwise as seen from +X = toward -Z
+		local dir = Vector3.new(0, math.cos(a), -math.sin(a))
+		local centre = face + dir * (length / 2) + Vector3.new(0.02 * i, 0, 0)
+		hand.CFrame = CFrame.lookAt(centre, centre + Vector3.new(1, 0, 0), dir)
+	end
+end
+
+-- STARE ----------------------------------------------------------------------------
+
+local function updateStare(dt: number, phone: any, ghost: Model?): number
+	local s = Config.Stare
+	local looking = false
+	if ghost and phone.isCameraUp() and not phone.isCameraBlind() and not player:GetAttribute("Downed") then
+		local brain = ghost:GetAttribute("BrainState")
+		local marker = ghost:FindFirstChild("Head")
+		local head = if marker and marker:IsA("BasePart") then marker else ghost.PrimaryPart
+		if head and brain ~= "Hunt" and brain ~= "Search" and brain ~= "Vanished" and brain ~= "Idle" then
+			local camera = workspace.CurrentCamera
+			local toHead = head.Position - camera.CFrame.Position
+			local dist = toHead.Magnitude
+			if dist < s.MaxDistance and dist > 0.1 then
+				local dot = camera.CFrame.LookVector:Dot(toHead.Unit)
+				if dot > math.cos(math.rad(s.ConeDegrees)) then
+					local params = RaycastParams.new()
+					params.FilterType = Enum.RaycastFilterType.Exclude
+					params.FilterDescendantsInstances = { ghost, player.Character :: Instance }
+					looking = workspace:Raycast(camera.CFrame.Position, toHead, params) == nil
+				end
+			end
+		end
+	end
+	if looking then
+		stareTime += dt
+		if stareTime >= s.Seconds and os.clock() - lastStareSent > s.CooldownSeconds then
+			lastStareSent = os.clock()
+			stareTime = 0
+			staredRemote:FireServer()
+		end
+	else
+		stareTime = math.max(0, stareTime - dt * 2)
+	end
+	return math.clamp(stareTime / s.Seconds, 0, 1)
+end
+
 function Effects.init(hud: any, phone: any)
 	phoneRef = phone
+	hudRef = hud
+	task.spawn(function()
+		workspace:WaitForChild("Map"):WaitForChild("Interact"):WaitForChild("WallClock")
+		buildClockHands()
+		setClockHands(CLOCK_HOUR)
+	end)
 	buildScareUI(hud.getGui())
 
 	-- Background drone (2D, local only)
@@ -401,8 +534,32 @@ function Effects.init(hud: any, phone: any)
 		hud.notify("You can breathe again. Move!", "warn")
 	end)
 
-	RunService.RenderStepped:Connect(function()
+	RunService.RenderStepped:Connect(function(dt)
 		local now = os.clock()
+
+		-- Rewind warning: clocks run backwards, then she hunts
+		local warnUntil = gameState:GetAttribute("HuntWarningUntil") or 0
+		local serverNow = workspace:GetServerTimeNow()
+		local rewinding = warnUntil > serverNow
+		if rewinding then
+			local elapsed = Config.Hunt.WarningSeconds - (warnUntil - serverNow)
+			if warningSoundFor ~= warnUntil then
+				warningSoundFor = warnUntil
+				SoundUtil.playOnce(SoundService, "TapeRewind", { Volume = 0.9 })
+			end
+			setClockHands(CLOCK_HOUR - elapsed * elapsed * 0.6) -- spins backwards, faster and faster
+			local minutes = (gameState:GetAttribute("Clock") or 0) - math.floor(elapsed * elapsed * 12)
+			hudRef.setClockOverride(hudRef.formatClock(minutes))
+			rewLabel.Visible = (now % 0.8) < 0.55
+			if math.random() < 0.3 then
+				glitchUntil = math.max(glitchUntil, now + 0.05)
+			end
+		elseif rewLabel.Visible or warningSoundFor ~= 0 then
+			rewLabel.Visible = false
+			warningSoundFor = 0
+			setClockHands(CLOCK_HOUR)
+			hudRef.setClockOverride(nil)
+		end
 		local seeAll = (phone.isCameraUp() and not phone.isCameraBlind()) or now < jumpscareUntil
 
 		-- Show / hide camera-only things on this screen only
@@ -426,6 +583,8 @@ function Effects.init(hud: any, phone: any)
 				fear = math.clamp(1 - (d - 6) / 34, 0, 1)
 				if brain == "Chase" then
 					fear = math.max(fear, 0.35)
+				elseif brain == "Hunt" then
+					fear = math.max(fear, 0.45)
 				end
 			end
 		end
@@ -449,9 +608,14 @@ function Effects.init(hud: any, phone: any)
 			heartbeat.PlaybackSpeed = 0.9 + fear * 0.6
 		end
 
-		-- Glitch bars during scares or extreme proximity (never with Reduce flashes)
+		-- Staring at her through the camera tears the picture
+		local tear = updateStare(dt, phone, ghost)
+
+		-- Glitch bars during scares, extreme proximity, or a stare (never with Reduce flashes)
 		if reduced() then
 			updateGlitchBars(false)
+		elseif tear > 0.05 and math.random() < tear then
+			updateGlitchBars(true, tear > 0.6)
 		elseif now < glitchUntil then
 			updateGlitchBars(true, true)
 		elseif fear > 0.72 and math.random() < 0.35 then

@@ -1,4 +1,4 @@
--- Ghost: "Mohini", the woman in the white saree.
+-- Ghost: Valli, the woman in the white saree (her model in the place is still named "Mohini").
 --
 -- Her body is an AI-made model: the rigged one (ReplicatedStorage.Assets.Props.MohiniRig, whose
 -- bones every client poses in GhostPose.luau), else the older one with a separate head mesh
@@ -15,8 +15,15 @@
 --   Wander      -> drifts between GhostWP_* waypoints
 --   Investigate -> heard a noise, goes to look
 --   Chase       -> sees a player, hunts them
---   Extract     -> saw you hide, comes to drag you out
---   Vanished    -> just caught someone, gone for a few seconds
+--   Extract     -> saw you hide, comes to search your spot
+--   Search      -> her hand is in a hiding spot (see Hide.search): hold your breath
+--   Hunt        -> the tape skipped: everyone sees her, she knows where her
+--                  target is (the Hall TV shows who) for Config.Hunt.DurationSeconds
+--   Vanished    -> "off air": just took someone or a hunt ended
+--
+-- Hunts: a director starts one every so often. Five seconds before, every
+-- clock in the flat ticks backwards (GameState "HuntWarningUntil").
+-- Staring at her through the phone camera (Ghost.onStared) starts one too.
 
 local Players = game:GetService("Players")
 local PathfindingService = game:GetService("PathfindingService")
@@ -73,6 +80,11 @@ local eyeHeight = ROOT_TO_FEET + 3.8 -- above her model's origin; addMeshBody ta
 -- server only sends Twitch/TwitchUntil and ReachAt.
 local rigged = false
 local lastReachSend = 0
+local huntUntil = 0 -- os.clock() when the current hunt ends (0 = no hunt)
+local nextHuntAt = math.huge -- os.clock() when the director starts the next hunt
+local warningPending = false
+local spared: { [Player]: boolean } = {} -- searched and not found during this hunt
+local lastSearchAt = 0
 
 local markers: Instance
 local wanderPoints: { Vector3 } = {}
@@ -293,12 +305,24 @@ end
 -- HELPERS ----------------------------------------------------------------
 
 local function setBrain(newState: string)
+	local wasHunt = brainState == "Hunt"
 	brainState = newState
 	if model then
 		model:SetAttribute("BrainState", newState)
+		-- During a hunt the tape skips and everyone can see her
+		if newState == "Hunt" then
+			model:SetAttribute("Manifest", true)
+		elseif wasHunt then
+			model:SetAttribute("Manifest", false)
+		end
 	end
+	State.set("Hunting", newState == "Hunt" or newState == "Search" and huntUntil > os.clock())
 	if kolusu then
-		kolusu.PlaybackSpeed = if newState == "Chase" then 1.5 elseif newState == "Investigate" then 1.15 else 1
+		kolusu.PlaybackSpeed = if newState == "Hunt"
+			then 1.65
+			elseif newState == "Chase" then 1.5
+			elseif newState == "Investigate" then 1.15
+			else 1
 		if newState == "Vanished" or newState == "Idle" then
 			kolusu:Stop()
 		elseif not kolusu.IsPlaying then
@@ -491,12 +515,89 @@ local function pickWander()
 end
 
 local function speedForState(): number
-	if brainState == "Chase" or brainState == "Extract" then
+	if brainState == "Hunt" then
+		return Config.Hunt.Speed
+	elseif brainState == "Search" then
+		return 0
+	elseif brainState == "Chase" or brainState == "Extract" then
 		return cfg.ChaseSpeed
 	elseif brainState == "Investigate" then
 		return cfg.InvestigateSpeed
 	end
 	return cfg.WanderSpeed
+end
+
+-- HUNT HELPERS ----------------------------------------------------------------
+
+local function huntGap(): number
+	local h = Config.Hunt
+	local extra = math.max(0, #Players:GetPlayers() - 1)
+	return math.max(25, math.random(h.MinGapSeconds, h.MaxGapSeconds) + h.GapPerExtraPlayer * extra)
+end
+
+-- Can she hunt this player? (Hidden players count: during a hunt she KNOWS.)
+local function canHunt(player: Player): boolean
+	if player:GetAttribute("Downed") then
+		return false
+	end
+	if (player:GetAttribute("GraceUntil") or 0) > workspace:GetServerTimeNow() then
+		return false
+	end
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	return humanoid ~= nil and humanoid.Health > 0 and getRoot(player) ~= nil
+end
+
+local function pickHuntTarget(): Player?
+	local best, bestDist = nil, math.huge
+	for _, player in Players:GetPlayers() do
+		if canHunt(player) and not spared[player] then
+			local d = ((getRoot(player) :: BasePart).Position - groundPos).Magnitude
+			if d < bestDist then
+				best, bestDist = player, d
+			end
+		end
+	end
+	return best
+end
+
+local function setHuntTarget(player: Player?)
+	target = player
+	State.set("HuntTarget", if player then player.DisplayName else "")
+end
+
+-- Go "off air": vanish to a spot far from `awayFrom`, come back after `seconds`.
+local function goOffAir(seconds: number, awayFrom: Vector3?)
+	local myGeneration = generation
+	setBrain("Vanished")
+	target = nil
+	waypoints = {}
+	if model then
+		model:SetAttribute("Manifest", false)
+		model:SetAttribute("ReachAt", nil)
+	end
+	local best, bestDist = lairPos, -1
+	for _ = 1, 6 do
+		local p = wanderPoints[math.random(1, math.max(1, #wanderPoints))] or lairPos
+		local d = if awayFrom then (flat(p) - flat(awayFrom)).Magnitude else 0
+		if d > bestDist then
+			best, bestDist = p, d
+		end
+	end
+	teleportTo(best)
+	task.delay(seconds, function()
+		if generation == myGeneration and active and brainState == "Vanished" then
+			setBrain("Wander")
+			pickWander()
+		end
+	end)
+end
+
+local function endHunt()
+	huntUntil = 0
+	table.clear(spared)
+	setHuntTarget(nil)
+	nextHuntAt = os.clock() + Config.Hunt.RestSeconds + huntGap()
 end
 
 -- CATCHING -------------------------------------------------------------------
@@ -505,12 +606,17 @@ local function catch(player: Player)
 	if brainState == "Vanished" or not model then
 		return
 	end
+	if huntUntil > 0 then
+		-- Taking someone ends the hunt: the team gets a breather.
+		endHunt()
+	end
 	local myGeneration = generation
 	setBrain("Vanished")
 	target = nil
 	waypoints = {}
 	-- Snap to face the victim so the jumpscare camera is always dead-on
 	local victimRoot = getRoot(player)
+	local victimPos = if victimRoot then victimRoot.Position else nil
 	if victimRoot then
 		local look = flat(victimRoot.Position) - flat(groundPos)
 		if look.Magnitude > 0.05 then
@@ -528,35 +634,119 @@ local function catch(player: Player)
 		if generation ~= myGeneration or not model or brainState ~= "Vanished" then
 			return
 		end
-		model:SetAttribute("Manifest", false)
-		model:SetAttribute("ReachAt", nil)
-		-- Vanish to a random spot far from her victim
-		local best, bestDist = lairPos, -1
-		local victimRoot = getRoot(player)
-		for _ = 1, 6 do
-			local p = wanderPoints[math.random(1, math.max(1, #wanderPoints))] or lairPos
-			local d = if victimRoot then (flat(p) - flat(victimRoot.Position)).Magnitude else 0
-			if d > bestDist then
-				best, bestDist = p, d
-			end
-		end
-		teleportTo(best)
+		goOffAir(math.max(0, cfg.CatchCooldownSeconds - 1.8), victimPos)
 	end)
-	task.delay(cfg.CatchCooldownSeconds, function()
-		if generation == myGeneration and active and brainState == "Vanished" then
-			setBrain("Wander")
-			pickWander()
+end
+
+-- SEARCHING A HIDING SPOT ----------------------------------------------------------
+
+-- She stands at `victim`'s hiding spot and reaches in (Hide.search).
+-- noAbort = true: she SAW you hide, a noise elsewhere won't distract her.
+local function startSearch(victim: Player, reaches: number, noAbort: boolean)
+	local spotPos = Hide.getSpotPosition(victim)
+	if not spotPos then
+		return
+	end
+	setBrain("Search")
+	target = victim
+	waypoints = {}
+	goal = nil
+	lastSearchAt = os.clock()
+	local look = flat(spotPos) - flat(groundPos)
+	if look.Magnitude > 0.05 then
+		facing = look.Unit
+	end
+	local myGeneration = generation
+	local since = os.clock()
+	task.spawn(function()
+		local found = Hide.search(victim, reaches, function()
+			return not noAbort and Noise.heardBy(groundPos, since) ~= nil
+		end)
+		if generation ~= myGeneration or not active or brainState ~= "Search" then
+			return
+		end
+		if found then
+			Hide.leave(victim)
+			catch(victim)
+			return
+		end
+		spared[victim] = true
+		target = nil
+		if huntUntil > os.clock() then
+			setBrain("Hunt")
+		else
+			-- Something else caught her attention, or she gave up
+			local heard = Noise.heardBy(groundPos, since)
+			setBrain("Investigate")
+			lingerUntil = 0
+			goTo(heard or groundPos, true)
 		end
 	end)
 end
 
 -- BRAIN (runs every ThinkInterval) ------------------------------------------
 
+local function spookySideEffects()
+	if not active or brainState == "Vanished" or brainState == "Search" then
+		return
+	end
+	Doors.openNear(groundPos, 6)
+	if brainState == "Chase" or brainState == "Extract" or brainState == "Hunt" or math.random() < 0.15 then
+		Lights.flickerNear(groundPos, cfg.LightFlickerRadius)
+	end
+end
+
+local function thinkHunt(now: number)
+	if now > huntUntil then
+		endHunt()
+		goOffAir(Config.Hunt.RestSeconds, groundPos)
+		return
+	end
+	if not target or not target.Parent or not canHunt(target) or spared[target] then
+		setHuntTarget(pickHuntTarget())
+		if not target then
+			endHunt()
+			goOffAir(Config.Hunt.RestSeconds, groundPos)
+			return
+		end
+	end
+	local victim = target :: Player
+	if victim:GetAttribute("Hidden") then
+		local exitPos = Hide.getExitPosition(victim)
+		if exitPos then
+			if (flat(exitPos) - flat(groundPos)).Magnitude <= 4 then
+				startSearch(victim, Config.Breath.Reaches, false)
+				return
+			end
+			goTo(exitPos)
+		end
+	else
+		local r = getRoot(victim)
+		if r then
+			goTo(r.Position)
+		end
+	end
+	spookySideEffects()
+end
+
 local function think()
 	if not active or brainState == "Vanished" or not model then
 		return
 	end
 	local now = os.clock()
+
+	-- The director: time for a hunt?
+	if now >= nextHuntAt and not warningPending and brainState ~= "Hunt" and brainState ~= "Search" then
+		Ghost.startHunt(nil)
+	end
+	if brainState == "Search" then
+		return -- Hide.search is running; she just stands there, reaching in
+	end
+	if brainState == "Hunt" then
+		thinkHunt(now)
+		return
+	end
+
 	local eye = eyePos()
 
 	-- 1) Can she SEE anyone?
@@ -596,7 +786,7 @@ local function think()
 			if exitPos and lastSeenPos and (flat(lastSeenPos) - flat(groundPos)).Magnitude <= cfg.ExtractDistance and now - lastSeen < 1.5 then
 				setBrain("Extract")
 				State.scare(target, "extract", model)
-				State.notify(target, "She saw you hide! Get out — NOW!", "scare")
+				State.notify(target, "She saw you hide. Hold your breath!", "scare")
 				goTo(exitPos, true)
 			else
 				setBrain("Investigate")
@@ -637,9 +827,8 @@ local function think()
 		elseif not target:GetAttribute("Hidden") then
 			setBrain("Chase") -- they came out on their own
 		elseif reachedGoal(4) then
-			local victim = target
-			Hide.leave(victim)
-			catch(victim)
+			startSearch(target, Config.Breath.ExtractReaches, true)
+			return
 		elseif #waypoints == 0 then
 			target = nil -- can't reach the hiding spot; give up
 			setBrain("Investigate")
@@ -648,6 +837,16 @@ local function think()
 		if reachedGoal(3) or #waypoints == 0 then
 			if lingerUntil == 0 then
 				lingerUntil = now + 2.5 -- look around for a moment
+				-- Someone hiding right here? Maybe she checks.
+				local hidden = Hide.occupantNear(groundPos, 9)
+				if hidden and now - lastSearchAt > 15 and math.random() < Config.Breath.SearchChance then
+					local exitPos = Hide.getExitPosition(hidden)
+					if exitPos then
+						teleportTo(exitPos) -- she is a ghost: one step to the spot
+						startSearch(hidden, Config.Breath.Reaches, false)
+						return
+					end
+				end
 			elseif now > lingerUntil then
 				lingerUntil = 0
 				setBrain("Wander")
@@ -664,13 +863,7 @@ local function think()
 	end
 
 	-- 4) Spooky side effects (skip if she vanished while we were pathing)
-	if not active or brainState == "Vanished" then
-		return
-	end
-	Doors.openNear(groundPos, 6)
-	if brainState == "Chase" or brainState == "Extract" or math.random() < 0.15 then
-		Lights.flickerNear(groundPos, cfg.LightFlickerRadius)
-	end
+	spookySideEffects()
 end
 
 -- MOVEMENT (every frame) ------------------------------------------------------
@@ -767,7 +960,78 @@ function Ghost.activate()
 	end
 	active = true
 	lastNoiseCheck = os.clock()
+	nextHuntAt = os.clock() + Config.Hunt.FirstAfterSeconds
 	setBrain("Wander") -- the think loop picks her first destination
+end
+
+-- Five seconds of clocks ticking backwards, then the tape skips and she
+-- hunts. `forTarget` = hunt this player first (nil = the nearest one).
+function Ghost.startHunt(forTarget: Player?)
+	if not active or warningPending or brainState == "Hunt" then
+		return
+	end
+	warningPending = true
+	nextHuntAt = math.huge
+	local myGeneration = generation
+	local h = Config.Hunt
+	State.set("HuntWarningUntil", workspace:GetServerTimeNow() + h.WarningSeconds)
+	task.delay(h.WarningSeconds, function()
+		if generation ~= myGeneration then
+			return
+		end
+		warningPending = false
+		if not active then
+			return
+		end
+		if brainState == "Vanished" or brainState == "Idle" then
+			nextHuntAt = os.clock() + 10 -- she is off air; try again soon
+			return
+		end
+		huntUntil = os.clock() + h.DurationSeconds
+		table.clear(spared)
+		setHuntTarget(if forTarget and forTarget.Parent and canHunt(forTarget) then forTarget else pickHuntTarget())
+		if brainState ~= "Search" then -- a search in progress finishes first
+			setBrain("Hunt")
+			waypoints = {}
+		end
+		SoundUtil.playOnce(root :: BasePart, "Whisper", { Volume = 1, RollOffMaxDistance = 120 })
+		State.scareAll("hunt")
+	end)
+end
+
+-- A player held the phone camera on her face for Config.Stare.Seconds.
+-- The client measures it; the server checks it was possible.
+function Ghost.onStared(player: Player)
+	if not active or not model or brainState == "Hunt" or brainState == "Search" or brainState == "Vanished" then
+		return
+	end
+	if player:GetAttribute("Downed") or player:GetAttribute("Hidden") or warningPending then
+		return
+	end
+	local r = getRoot(player)
+	if not r then
+		return
+	end
+	local eye = eyePos()
+	if (r.Position - eye).Magnitude > Config.Stare.MaxDistance + 6 or not hasLineOfSight(eye, r.Position) then
+		return
+	end
+	-- She turns her head to you... and the tape starts to rewind.
+	local look = flat(r.Position) - flat(groundPos)
+	if look.Magnitude > 0.05 then
+		facing = look.Unit
+	end
+	waypoints = {}
+	lingerUntil = os.clock() + 5
+	setBrain("Investigate")
+	goal = groundPos
+	State.scare(player, "stared", model)
+	Ghost.startHunt(player)
+end
+
+-- Where she is standing (on the floor), or nil if she isn't spawned.
+function Ghost.getGroundPos(): Vector3?
+	return if model then groundPos else nil
 end
 
 function Ghost.getModel(): Model?
@@ -811,6 +1075,13 @@ end
 -- pending catch callbacks, but leave her standing for the ending screen.
 function Ghost.freeze()
 	generation += 1
+	huntUntil = 0
+	nextHuntAt = math.huge
+	warningPending = false
+	table.clear(spared)
+	State.set("HuntWarningUntil", 0)
+	State.set("Hunting", false)
+	State.set("HuntTarget", "")
 	active = false
 	target = nil
 	waypoints = {}
@@ -823,6 +1094,13 @@ end
 
 function Ghost.despawn()
 	generation += 1
+	huntUntil = 0
+	nextHuntAt = math.huge
+	warningPending = false
+	table.clear(spared)
+	State.set("HuntWarningUntil", 0)
+	State.set("Hunting", false)
+	State.set("HuntTarget", "")
 	active = false
 	target = nil
 	waypoints = {}

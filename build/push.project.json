@@ -1,0 +1,103 @@
+{
+  "name": "Flat404-push",
+  "servePort": 34872,
+  "tree": {
+    "$className": "DataModel",
+    "$ignoreUnknownInstances": true,
+    "ReplicatedStorage": {
+      "$ignoreUnknownInstances": true,
+      "Shared": {
+        "$ignoreUnknownInstances": true,
+        "$className": "Folder",
+        "Config": {
+          "$path": "../src/ReplicatedStorage/Shared/Config.luau"
+        }
+      }
+    },
+    "ServerScriptService": {
+      "$ignoreUnknownInstances": true,
+      "Modules": {
+        "$ignoreUnknownInstances": true,
+        "$className": "Folder",
+        "GameManager": {
+          "$path": "../src/ServerScriptService/Modules/GameManager.luau"
+        },
+        "Ghost": {
+          "$path": "../src/ServerScriptService/Modules/Ghost.luau"
+        },
+        "Hide": {
+          "$path": "../src/ServerScriptService/Modules/Hide.luau"
+        },
+        "Items": {
+          "$path": "../src/ServerScriptService/Modules/Items.luau"
+        },
+        "PlayerService": {
+          "$path": "../src/ServerScriptService/Modules/PlayerService.luau"
+        },
+        "Routines": {
+          "$ignoreUnknownInstances": true,
+          "$className": "Folder",
+          "Intercom": {
+            "$path": "../src/ServerScriptService/Modules/Routines/Intercom.luau"
+          },
+          "Oil": {
+            "$path": "../src/ServerScriptService/Modules/Routines/Oil.luau"
+          }
+        },
+        "State": {
+          "$path": "../src/ServerScriptService/Modules/State.luau"
+        },
+        "Tape": {
+          "$path": "../src/ServerScriptService/Modules/Tape.luau"
+        },
+        "ValliModel": {
+          "$path": "../src/ServerScriptService/Modules/ValliModel.luau"
+        }
+      }
+    },
+    "StarterPlayer": {
+      "$ignoreUnknownInstances": true,
+      "StarterPlayerScripts": {
+        "$ignoreUnknownInstances": true,
+        "$className": "StarterPlayerScripts",
+        "ClientMain": {
+          "$path": "../src/StarterPlayer/StarterPlayerScripts/ClientMain.client.luau"
+        },
+        "ClientModules": {
+          "$ignoreUnknownInstances": true,
+          "$className": "Folder",
+          "Breath": {
+            "$path": "../src/StarterPlayer/StarterPlayerScripts/ClientModules/Breath.luau"
+          },
+          "DawnPhoto": {
+            "$path": "../src/StarterPlayer/StarterPlayerScripts/ClientModules/DawnPhoto.luau"
+          },
+          "Effects": {
+            "$path": "../src/StarterPlayer/StarterPlayerScripts/ClientModules/Effects.luau"
+          },
+          "HUD": {
+            "$path": "../src/StarterPlayer/StarterPlayerScripts/ClientModules/HUD.luau"
+          },
+          "NoLookBack": {
+            "$path": "../src/StarterPlayer/StarterPlayerScripts/ClientModules/NoLookBack.luau"
+          },
+          "Phone": {
+            "$path": "../src/StarterPlayer/StarterPlayerScripts/ClientModules/Phone.luau"
+          },
+          "Pour": {
+            "$path": "../src/StarterPlayer/StarterPlayerScripts/ClientModules/Pour.luau"
+          },
+          "StartScreen": {
+            "$path": "../src/StarterPlayer/StarterPlayerScripts/ClientModules/StartScreen.luau"
+          },
+          "TVDisplay": {
+            "$path": "../src/StarterPlayer/StarterPlayerScripts/ClientModules/TVDisplay.luau"
+          },
+          "TitleCard": {
+            "$path": "../src/StarterPlayer/StarterPlayerScripts/ClientModules/TitleCard.luau"
+          }
+        }
+      }
+    }
+  }
+}
