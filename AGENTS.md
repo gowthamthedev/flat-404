@@ -10,20 +10,23 @@ The owner is new to Roblox Studio and Luau: explain changes in simple English, g
 - `src/` — all game code, Rojo naming: `*.server.luau` = Script, `*.client.luau` = LocalScript, `*.luau` = ModuleScript, folders = Folder.
   - `ReplicatedStorage/Shared/Config.luau` — every tunable + sound ids (`rbxassetid://…`, empty = silent).
   - `ServerScriptService/Main.server.luau` → `Modules/GameManager.luau` wires all services:
-    `State` (GameState attributes + RemoteEvents), `Noise`, `Doors`, `Lights`, `Hide`, `Items`, `TV`, `PlayerService`, `Ghost`.
-  - `StarterPlayer/StarterPlayerScripts/ClientMain.client.luau` → `ClientModules/`: `HUD`, `Phone`, `Movement`, `Effects`, `TVDisplay`.
+    `State` (GameState attributes + RemoteEvents), `Noise`, `Doors`, `Lights`, `Hide`, `Items`, `TV`, `Tape`, `Intercom`, `PlayerService`, `Ghost`, plus `ValliModel` (used by `Ghost` and `Tape`).
+  - `StarterPlayer/StarterPlayerScripts/ClientMain.client.luau` → `ClientModules/`: `HUD`, `Phone`, `Movement`, `Effects`, `TVDisplay`, `TitleCard`, `DawnPhoto`, `Breath`, `Pour`, `NoLookBack`, `StartScreen`.
 - `tools/build_place.py` — builds `build/Flat404.rbxlx` = map (defined in Python, `build_map()`) + everything in `src/`. Run `python3 tools/build_place.py` after any change.
 - `tools/make_sounds.py` — synthesizes `assets/audio/*.ogg` (stdlib + ffmpeg).
 - `GUIDE.md` — beginner guide for the owner.
 
 ## Conventions / contracts
 - Map contract (scripts find things by NAME under `workspace.Map`): `Doors/Door_*`, `Lights/Light_*` (`Corridor` in the name = always powered),
-  `Interact/{TVScreen,Fridge,Cot,Beero,StoreChest,BathDrum,PoojaLamp,WallClock,LiftDoor,NeighbourDoor_40x}`,
+  `Interact/{TVScreen,Fridge,Cot,Beero,StoreChest,BathDrum,PoojaLamp,WallClock,LiftDoor,NeighbourDoor_40x,Intercom}`,
   `Markers/{Spawn_Hall,GhostLair,GhostWP_n,Hide_<Spot>,HideExit_<Spot>,Item_<Item>_<Where>,Writing_<Room>}`, `Signs/<text>`.
+  `workspace.TapeSet` (`Set/`, `Live/`) is built at runtime by `Tape.luau`, not by `build_place.py`.
   Renaming a part in `build_place.py` means updating the matching Luau.
 - All floors are at y = 0; the ghost assumes one floor (`Ghost.toGround`).
-- Server owns state; clients read `ReplicatedStorage.GameState` attributes and player attributes
-  (`TorchOn`, `Downed`, `Hidden`, `HideSpot`, `GraceUntil`). RemoteEvents live in `ReplicatedStorage.Remotes`.
+- Server owns state; clients read `ReplicatedStorage.GameState` attributes
+  (`Phase`, `Night`, `Clock`, `Objective`, `Items`, `Title`, `Subtitle`, `TVDone`, `LockedIn`, `FlatPower`, `Tape`, `TapeCard`, `Result`, `HuntWarningUntil`, `Hunting`, `HuntTarget`, `RunDir`)
+  and player attributes (`TorchOn`, `Downed` [means taken into the tape], `Hidden`, `HideSpot`, `GraceUntil`, `Carrying`, `BreathSearch`, `HandIn`, `Breath`, `TapeStation`, `TapeCups`, `TapeReady`).
+  RemoteEvents live in `ReplicatedStorage.Remotes` (`TorchToggle`, `Notify`, `Caught`, `Revived`, `Scare`, `Breath`, `Stared`, `Pour`, `LookedBack`).
 - Anything tagged `CameraOnly` (ghost parts, wall writing SurfaceGuis) is shown by `Effects.luau` only while the phone camera is up
   or the ghost model has attribute `Manifest = true`.
 - Front of a part = its -Z face; `build_place.py` `FACE` gives the yaw so the Front face points N/S/E/W.
