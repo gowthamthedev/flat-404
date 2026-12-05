@@ -39,7 +39,8 @@ local function torchOn(): boolean
 end
 
 local function canUsePhone(): boolean
-	return not player:GetAttribute("Downed")
+	-- No phone while taken, or while both hands carry the oil tin
+	return not player:GetAttribute("Downed") and not player:GetAttribute("Carrying")
 end
 
 function Phone.isCameraUp(): boolean
@@ -189,6 +190,12 @@ function Phone.init(hudModule: any)
 	player:GetAttributeChangedSignal("Downed"):Connect(function()
 		if player:GetAttribute("Downed") then
 			setCamera(false)
+		end
+	end)
+	player:GetAttributeChangedSignal("Carrying"):Connect(function()
+		if player:GetAttribute("Carrying") then
+			setCamera(false)
+			hud.notify("Both hands on the tin. No phone, no running.", "warn")
 		end
 	end)
 	player.CharacterAdded:Connect(function()

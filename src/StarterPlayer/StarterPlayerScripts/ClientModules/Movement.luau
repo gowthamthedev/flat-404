@@ -38,7 +38,8 @@ function Movement.init(hud: any, phone: any)
 		end
 
 		local moving = humanoid.MoveDirection.Magnitude > 0.1
-		local sprinting = wantsSprint and moving and not exhausted and not phone.isCameraUp()
+		local carrying = player:GetAttribute("Carrying") ~= nil
+		local sprinting = wantsSprint and moving and not exhausted and not phone.isCameraUp() and not carrying
 
 		if sprinting then
 			stamina = math.max(0, stamina - dt)
@@ -53,7 +54,9 @@ function Movement.init(hud: any, phone: any)
 		end
 
 		local speed = cfg.WalkSpeed
-		if phone.isCameraUp() then
+		if carrying then
+			speed = Config.Carry.WalkSpeed
+		elseif phone.isCameraUp() then
 			speed = cfg.CameraWalkSpeed
 		elseif sprinting then
 			speed = cfg.SprintSpeed

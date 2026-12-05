@@ -318,6 +318,8 @@ def build_map():
     D.add(part("Antenna", (0.1, 2, 0.1), (-13.4, 6.5, -21), (60, 60, 60), rot=(25, 0, 0)))
     D.add(part("Antenna", (0.1, 2, 0.1), (-13.4, 6.5, -19), (60, 60, 60), rot=(-25, 0, 0)))
     I.add(part("WallClock", (0.3, 1.8, 1.8), (-14.35, 8.6, -20), (240, 235, 220), shape="Block"))
+    # Intercom by the front door (Intercom.luau buzzes it; the old neighbour talks)
+    I.add(part("Intercom", (0.9, 1.3, 0.25), (4.2, 5, -26.85), (60, 58, 54), "SmoothPlastic"))
     # sofa facing the TV
     D.add(part("SofaSeat", (3, 1.6, 7.5), (2, 0.8, -20), (110, 30, 35), "Fabric"))
     D.add(part("SofaBack", (1, 3, 7.5), (3.6, 1.5, -20), (110, 30, 35), "Fabric"))

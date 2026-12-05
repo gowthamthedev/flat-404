@@ -19,14 +19,15 @@ local staticSound: Sound? = nil
 
 -- Night 1 episode of the cursed serial "Pudhu Veedu" (The New House).
 TV.NIGHT1_SLIDES = {
-	"CHANNEL 13 PRESENTS\n\n'PUDHU VEEDU'\nEpisode 1",
-	"A new family moved into Flat 404.",
-	"They never lit the lamp\nin the pooja room.",
-	"At nine o'clock...\nshe came home.",
-	"The pooja room is locked.\nThe key is kept where\nthe milk turns sour.",
-	"Oil. Fire. Light the lamp\nbefore midnight...",
-	"...or the family becomes\npart of the serial.",
-	"She is home now.",
+	"CHANNEL 13 PRESENTS\n\n'PUDHU VEEDU'\nEpisode 1 — 9:00 PM",
+	"A new family moved into\nFlat 404 tonight.",
+	"Before them lived Valli.\nShe waited every Amavasai\nwith an unlit lamp.",
+	"At 1:30 AM the lift stopped\non a floor that shouldn't exist.\nNobody opened 401, 402, or 403.",
+	"The power is out.\nYet you are watching\nyour own living room.",
+	"The pooja door is locked.\nThe key freezes where\nthe milk turned sour.",
+	"Find the oil and fire.\nLight the kuthu vilakku\nbefore midnight...",
+	"...or Flat 404 keeps you\nfor Episode 2.",
+	"She is standing inside your flat.\n\nTURN AROUND.",
 }
 
 local function setState(state: string, text: string?)

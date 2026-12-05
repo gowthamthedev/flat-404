@@ -27,6 +27,9 @@ local downedOverlay: Frame
 local hiddenOverlay: Frame
 local vignette: Frame
 
+local tapeLabel: TextLabel
+local clockOverride: string? = nil
+
 local messageToken = 0
 local messageTween: Tween? = nil
 
@@ -45,7 +48,7 @@ local function corner(parent: Instance, radius: number)
 	make("UICorner", { CornerRadius = UDim.new(0, radius) }, parent)
 end
 
-local function formatClock(minutes: number): string
+function HUD.formatClock(minutes: number): string
 	local h24 = math.floor(minutes / 60) % 24
 	local m = minutes % 60
 	local suffix = if h24 >= 12 then "PM" else "AM"
@@ -57,6 +60,14 @@ local function formatClock(minutes: number): string
 end
 
 -- PUBLIC -----------------------------------------------------------------
+
+-- While set, the clock shows this text instead of the real time (the clocks
+-- run backwards before a hunt). nil = back to normal.
+function HUD.setClockOverride(text: string?)
+	clockOverride = text
+	clockLabel.Text = text or HUD.formatClock(gameState:GetAttribute("Clock") or 0)
+	clockLabel.TextColor3 = if text then Color3.fromRGB(255, 90, 90) else Color3.fromRGB(240, 240, 245)
+end
 
 function HUD.getGui(): ScreenGui
 	return gui
@@ -164,19 +175,19 @@ local function build()
 		TextColor3 = Color3.fromRGB(240, 240, 245),
 		Text = "8:45 PM",
 	}, clockBox)
-	make("TextLabel", {
+	tapeLabel = make("TextLabel", {
 		Size = UDim2.new(1, 0, 0, 20),
 		Position = UDim2.fromOffset(0, 40),
 		BackgroundTransparency = 1,
 		Font = Enum.Font.GothamBold,
 		TextSize = 12,
 		TextColor3 = Color3.fromRGB(200, 80, 80),
-		Text = "NIGHT 1 - AMAVASAI",
+		Text = "TAPE 1 - HER EVENING",
 	}, clockBox)
 
 	-- Objectives (top left)
 	local objBox = make("Frame", {
-		Size = UDim2.fromOffset(340, 170),
+		Size = UDim2.fromOffset(340, 215),
 		Position = UDim2.fromOffset(20, 50),
 		BackgroundColor3 = Color3.fromRGB(10, 10, 14),
 		BackgroundTransparency = 0.35,
@@ -269,7 +280,7 @@ local function build()
 		TextSize = 13,
 		TextColor3 = Color3.fromRGB(170, 170, 180),
 		TextXAlignment = Enum.TextXAlignment.Right,
-		Text = "F torch   C phone camera   Shift run   E interact",
+		Text = "F torch   C phone camera   Shift run   E interact   Space hold breath",
 	}, gui)
 
 	-- Centre message
@@ -318,22 +329,23 @@ local function build()
 		ZIndex = 9,
 	}, titleBackdrop)
 
-	-- Caught overlay
+	-- Taken overlay: a banner only, the pour minigame (Pour.luau) needs the screen
 	downedOverlay = make("Frame", {
-		Size = UDim2.fromScale(1, 1),
-		BackgroundColor3 = Color3.fromRGB(70, 0, 0),
-		BackgroundTransparency = 0.45,
+		Size = UDim2.new(1, 0, 0, 70),
+		Position = UDim2.fromScale(0, 0.12),
+		BackgroundColor3 = Color3.new(0, 0, 0),
+		BackgroundTransparency = 0.5,
+		BorderSizePixel = 0,
 		Visible = false,
 		ZIndex = 6,
 	}, gui)
 	make("TextLabel", {
-		Size = UDim2.new(1, 0, 0, 80),
-		Position = UDim2.fromScale(0, 0.4),
+		Size = UDim2.fromScale(1, 1),
 		BackgroundTransparency = 1,
 		Font = Enum.Font.SpecialElite,
-		TextSize = 28,
-		TextColor3 = Color3.fromRGB(255, 220, 220),
-		Text = "She took you...\nA friend can hold E on you to bring you back.",
+		TextSize = 24,
+		TextColor3 = Color3.fromRGB(235, 235, 235),
+		Text = "You are inside the tape.\nA friend can REWIND you at the Hall TV.",
 		ZIndex = 7,
 	}, downedOverlay)
 
@@ -352,7 +364,7 @@ local function build()
 		Font = Enum.Font.SpecialElite,
 		TextSize = 22,
 		TextColor3 = Color3.fromRGB(210, 210, 215),
-		Text = "Hiding. Don't breathe.\nPress E to come out.",
+		Text = "Hiding. If her hand comes in, HOLD YOUR BREATH.\nPress E to come out.",
 		ZIndex = 7,
 	}, hiddenOverlay)
 end
@@ -360,7 +372,12 @@ end
 -- REACT TO STATE -------------------------------------------------------------
 
 local function refreshAll()
-	clockLabel.Text = formatClock(gameState:GetAttribute("Clock") or 0)
+	if not clockOverride then
+		clockLabel.Text = HUD.formatClock(gameState:GetAttribute("Clock") or 0)
+	end
+	local tape = gameState:GetAttribute("Tape") or 1
+	local names = { "HER EVENING", "THE NEIGHBOURS", "LAST TAPE" }
+	tapeLabel.Text = "TAPE " .. tape .. " - " .. (names[tape] or "")
 	objectiveLabel.Text = gameState:GetAttribute("Objective") or ""
 	local items = gameState:GetAttribute("Items") or ""
 	itemsLabel.Text = if items ~= "" then "TEAM ITEMS: " .. items else ""

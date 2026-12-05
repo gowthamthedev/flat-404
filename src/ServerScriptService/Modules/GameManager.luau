@@ -27,6 +27,8 @@ local Items = require(Modules:WaitForChild("Items"))
 local TV = require(Modules:WaitForChild("TV"))
 local PlayerService = require(Modules:WaitForChild("PlayerService"))
 local Ghost = require(Modules:WaitForChild("Ghost"))
+local Tape = require(Modules:WaitForChild("Tape"))
+local Intercom = require(Modules:WaitForChild("Intercom"))
 
 local GameManager = {}
 
@@ -96,7 +98,14 @@ end
 local function setupFlavour()
 	setupSigns()
 	local interact = map:WaitForChild("Interact")
-	local function addPrompt(partName: string, action: string, object: string, lines: { string }, noise: number?)
+	local function addPrompt(
+		partName: string,
+		action: string,
+		object: string,
+		lines: { string },
+		noise: number?,
+		onTrigger: ((Player) -> ())?
+	)
 		local part = interact:FindFirstChild(partName) :: BasePart?
 		if not part then
 			return
@@ -117,23 +126,67 @@ local function setupFlavour()
 			if noise then
 				Noise.emit(part.Position, noise)
 			end
+			if onTrigger then
+				onTrigger(player)
+			end
 		end)
 	end
 
-	local knockLines = {
-		"Nobody answers.",
-		"You hear a TV inside... playing the same serial.",
-		"A voice whispers through the door: \"Don't stay in 404 after nine.\"",
-		"Silence. Then something scratches the other side of the door.",
-	}
-	addPrompt("NeighbourDoor_401", "Knock", "Flat 401", knockLines, Config.Noise.Knock)
-	addPrompt("NeighbourDoor_402", "Knock", "Flat 402", knockLines, Config.Noise.Knock)
-	addPrompt("NeighbourDoor_403", "Knock", "Flat 403", knockLines, Config.Noise.Knock)
+	addPrompt("NeighbourDoor_401", "Knock", "Flat 401", {
+		"An old voice trembles behind the chain lock: \"Light the kuthu vilakku before midnight...\"",
+		"\"We moved in before you. Every Amavasai at 1:30, her anklets walk the hall.\"",
+		"Nobody answers. Only the smell of wet jasmine drifts under the door.",
+	}, Config.Noise.Knock)
+	addPrompt("NeighbourDoor_402", "Knock", "Flat 402", {
+		"You hear a TV inside... playing 'Pudhu Veedu' on Channel 13.",
+		"Heavy footsteps rush away from the peephole. Then dead silence.",
+		"A cold whisper through the keyhole: \"Don't look at the hall wall without your phone.\"",
+	}, Config.Noise.Knock)
+	addPrompt("NeighbourDoor_403", "Knock", "Flat 403", {
+		"\"Sorry!\" a voice panics inside. \"When Valli knocked at 1:30, we bolted the door and turned up the TV!\"",
+		"Fingernails scrape softly against the wood from inside.",
+		"Nobody opens 403. Not then. Not tonight.",
+	}, Config.Noise.Knock)
 	addPrompt("LiftDoor", "Call lift", "Lift", {
-		"The display says 13. There is no 13th floor.",
-		"The lift doesn't come. You hear a woman humming inside the shaft.",
-	})
-	addPrompt("WallClock", "Look", "Wall clock", { "The clock is stopped at 1:30." })
+		"The display flickers: 13... 4... 13. There is no 13th floor.",
+		"From deep inside the pitch-black shaft, kolusu anklets jingle — coming UP.",
+		"In the dim steel reflection, someone in a white saree is standing right behind you.",
+	}, nil, function(player)
+		if tvStarted and math.random() < 0.35 then
+			State.scare(player, "phantom")
+		end
+	end)
+	addPrompt("WallClock", "Look", "Wall clock", {
+		"The clock is stopped at 1:30 AM. The glass is fogged from the inside.",
+		"1:30 AM — the exact minute Flat 404 went silent.",
+	}, nil, function(player)
+		if tvStarted and math.random() < 0.35 then
+			State.scare(player, "spotted")
+		end
+	end)
+end
+
+-- The one place a round result is decided. The first result wins, so a
+-- late midnight tick can't overwrite a lamp that was just lit.
+local function finishRound(result: string)
+	if roundOver then
+		return
+	end
+	roundResult = result
+	roundOver = true
+end
+
+-- True if `player` is standing inside the pooja room (on Floor_Pooja).
+local function inPoojaRoom(player: Player): boolean
+	local structure = map:FindFirstChild("Structure")
+	local floor = structure and structure:FindFirstChild("Floor_Pooja") :: BasePart?
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if not floor or not root then
+		return false
+	end
+	local localPos = floor.CFrame:PointToObjectSpace(root.Position)
+	return math.abs(localPos.X) <= floor.Size.X / 2 and math.abs(localPos.Z) <= floor.Size.Z / 2
 end
 
 -- The pooja lamp: hold E for a few seconds. Holding it is LOUD.
@@ -142,42 +195,88 @@ local function setupLamp()
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.ActionText = "Light the lamp"
 	prompt.ObjectText = "Kuthu vilakku"
-	prompt.HoldDuration = 4
+	prompt.HoldDuration = Config.Lamp.HoldSeconds
 	prompt.MaxActivationDistance = 7
 	prompt.RequiresLineOfSight = false
 	prompt.Parent = lamp
 
-	prompt.PromptButtonHoldBegan:Connect(function(player)
-		if
-			State.get("Phase") == "Playing"
-			and tvStarted
+	-- The server times each hold itself, so a modified client can't skip it.
+	local holdStart: { [Player]: number } = {}
+	local lastAlarm: { [Player]: number } = {}
+
+	-- Everything a lamp attempt needs, checked on the server.
+	local function canLight(player: Player): boolean
+		return State.get("Phase") == "Playing"
+			and not roundOver
 			and not lampLit
+			and State.get("TVDone") == true
 			and not player:GetAttribute("Downed")
 			and not player:GetAttribute("Hidden")
 			and Items.hasAll()
-		then
+			and inPoojaRoom(player)
+	end
+
+	prompt.PromptButtonHoldBegan:Connect(function(player)
+		holdStart[player] = os.clock()
+		local now = os.clock()
+		if canLight(player) and now - (lastAlarm[player] or 0) >= Config.Lamp.AlarmCooldownSeconds then
+			lastAlarm[player] = now
 			Noise.emit(lamp.Position, Config.Noise.Lamp)
 			State.notifyAll("Someone is lighting the lamp... she can hear it!", "warn")
 		end
 	end)
+	Players.PlayerRemoving:Connect(function(player)
+		holdStart[player] = nil
+		lastAlarm[player] = nil
+	end)
+
+	-- Pouring the carried oil tin into the lamp
+	local oilPrompt = Instance.new("ProximityPrompt")
+	oilPrompt.Name = "OilPrompt"
+	oilPrompt.ActionText = "Pour the oil"
+	oilPrompt.ObjectText = "Kuthu vilakku"
+	oilPrompt.HoldDuration = 1.5
+	oilPrompt.MaxActivationDistance = 7
+	oilPrompt.RequiresLineOfSight = false
+	oilPrompt.UIOffset = Vector2.new(0, 90) -- don't sit on top of the lamp prompt
+	oilPrompt.Parent = lamp
+	oilPrompt.Triggered:Connect(function(player)
+		if State.get("Phase") ~= "Playing" or roundOver or player:GetAttribute("Downed") then
+			return
+		end
+		if not Items.isCarrying(player) then
+			State.notify(player, "Bring the oil tin here.", "info")
+		elseif not inPoojaRoom(player) then
+			State.notify(player, "Get closer to the lamp.", "info")
+		elseif Items.depositOil(player) then
+			SoundUtil.playOnce(lamp, "Pickup", { Volume = 0.8 })
+		end
+	end)
 
 	prompt.Triggered:Connect(function(player)
-		if State.get("Phase") ~= "Playing" or lampLit or player:GetAttribute("Downed") then
+		local started = holdStart[player]
+		holdStart[player] = nil
+		if State.get("Phase") ~= "Playing" or roundOver or lampLit or player:GetAttribute("Downed") then
 			return
 		end
-		if not tvStarted then
-			State.notify(player, "An old brass lamp. Paati said to light it every evening...", "info")
+		if State.get("TVDone") ~= true then
+			State.notify(player, "An old brass kuthu vilakku. Dried jasmine petals ring its base. Paati said never leave it unlit on Amavasai.", "info")
 			return
 		end
-		if not Items.has("Oil") or not Items.has("Matches") then
-			State.notify(player, "The lamp is dry. You need lamp OIL and a MATCHBOX.", "warn")
+		if not Items.hasAll() then
+			State.notify(player, "The lamp is dry. Pour in the OIL and bring a MATCHBOX.", "warn")
+			return
+		end
+		if not started or os.clock() - started < prompt.HoldDuration - Config.Lamp.HoldToleranceSeconds then
+			return
+		end
+		if not canLight(player) then
 			return
 		end
 		lampLit = true
 		Lights.setPoojaLamp(true)
 		SoundUtil.playOnce(lamp, "LampLight", { Volume = 1 })
-		roundResult = "win"
-		roundOver = true
+		finishRound("win")
 	end)
 end
 
@@ -185,6 +284,15 @@ end
 
 local function box(done: boolean): string
 	return if done then "[x] " else "[  ] "
+end
+
+local function oilCarrier(): Player?
+	for _, p in Players:GetPlayers() do
+		if p:GetAttribute("Carrying") == "Oil" then
+			return p
+		end
+	end
+	return nil
 end
 
 local function updateObjectives()
@@ -195,14 +303,31 @@ local function updateObjectives()
 		)
 		return
 	end
+	local found = (if Items.has("Key") then 1 else 0) + (if Items.has("Oil") then 1 else 0) + (if Items.has("Matches") then 1 else 0)
+	local carrier = oilCarrier()
+	local oilLine = if Items.has("Oil")
+		then box(true) .. "Lamp oil"
+		elseif carrier then "[..] Oil: " .. carrier.DisplayName .. " carrying"
+		else box(false) .. "Lamp oil (both hands)"
 	local lines = {
-		box(Items.has("Key")) .. "Find the pooja room key",
-		box(Items.has("Oil")) .. "Find lamp oil",
-		box(Items.has("Matches")) .. "Find a matchbox",
-		box(lampLit) .. "Light the pooja lamp before 12:00 AM",
-		"",
-		"C: phone camera sees what eyes can't.",
+		string.format("LAMP THINGS  %d/3", found),
+		box(Items.has("Key")) .. "Pooja key",
+		oilLine,
+		box(Items.has("Matches")) .. "Matchbox",
+		box(lampLit) .. "Light the lamp",
 	}
+	local taken = 0
+	for _, p in Players:GetPlayers() do
+		if p:GetAttribute("Downed") then
+			taken += 1
+		end
+	end
+	if taken > 0 then
+		table.insert(lines, "")
+		table.insert(lines, string.format("TAKEN  %d  - rewind at the TV", taken))
+	end
+	table.insert(lines, "")
+	table.insert(lines, "C: camera sees her. Don't stare.")
 	State.set("Objective", table.concat(lines, "\n"))
 end
 
@@ -229,6 +354,10 @@ local function resetWorld()
 	Lights.setPoojaLamp(false)
 	TV.off()
 	Noise.clear()
+	Tape.releaseAll()
+	Intercom.stop()
+	State.set("RunDir", nil)
+	State.set("Result", "")
 	Items.spawnRound(roundFolder)
 	lampLit = false
 	tvStarted = false
@@ -270,8 +399,10 @@ local function runTVEvent()
 	end
 	TV.static()
 	State.set("TVDone", true)
+	State.scareAll("tv_end")
 	Ghost.activate()
-	State.notifyAll("You hear anklets... kolusu. She is inside the flat.", "scare")
+	Intercom.start()
+	State.notifyAll("You hear anklets... kolusu. Valli is inside the flat.", "scare")
 	task.delay(4, function()
 		if not roundOver then
 			State.notifyAll("Tip: press C to raise your phone camera. It sees what your eyes can't.", "info")
@@ -287,11 +418,21 @@ local function playNight()
 	State.set("Clock", Config.Night.StartMinutes)
 	PlayerService.respawnAll()
 	updateObjectives()
-	State.notifyAll("Night 1. Your family's new flat: 404. The power is out.", "info")
+	local tapeNumber = Config.Tape.Number
+	State.set("Tape", tapeNumber)
+	State.set("TapeCard", "TAPE " .. tapeNumber .. "|" .. (Config.Tape.Names[tapeNumber] or ""))
+	task.delay(Config.Tape.CardSeconds, function()
+		State.set("TapeCard", "")
+		if not roundOver then
+			State.notifyAll("Tape " .. tapeNumber .. ". Your new flat: 404. The power is out.", "info")
+		end
+	end)
 
 	local clock = Config.Night.StartMinutes
 	local acc = 0
 	local last = os.clock()
+	local beat10, beat11, beat1130 = false, false, false
+	local nextPhantomAt = math.huge
 	while not roundOver do
 		task.wait(0.2)
 		local now = os.clock()
@@ -302,30 +443,62 @@ local function playNight()
 			clock += 1
 			State.set("Clock", clock)
 		end
-		if not tvStarted and clock >= Config.Night.TVMinutes then
+		if not tvStarted and not roundOver and clock >= Config.Night.TVMinutes then
 			tvThread = task.spawn(runTVEvent)
+			nextPhantomAt = now + math.random(Config.Scares.MinPhantomSeconds, Config.Scares.MaxPhantomSeconds)
+		end
+		if tvStarted and not roundOver and now >= nextPhantomAt then
+			nextPhantomAt = now + math.random(Config.Scares.MinPhantomSeconds, Config.Scares.MaxPhantomSeconds)
+			local candidates: { Player } = {}
+			for _, p in Players:GetPlayers() do
+				local root = p.Character and p.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+				if root and not p:GetAttribute("Downed") and not p:GetAttribute("Hidden") and isInsideFlat(root.Position) then
+					table.insert(candidates, p)
+				end
+			end
+			if #candidates > 0 then
+				State.scare(candidates[math.random(1, #candidates)], "phantom")
+			end
+		end
+		if not beat10 and clock >= 22 * 60 then
+			beat10 = true
+			State.notifyAll("10:00 PM — The flat turns ice cold. Your breath fogs in the dark.", "scare")
+		elseif not beat11 and clock >= 23 * 60 then
+			beat11 = true
+			State.notifyAll("11:00 PM — Channel 13 static swells. She is getting desperate.", "scare")
+		elseif not beat1130 and clock >= 23 * 60 + 30 then
+			beat1130 = true
+			State.notifyAll("11:30 PM — Thirty minutes until midnight. Light the kuthu vilakku!", "warn")
 		end
 		if clock >= Config.Night.EndMinutes then
-			roundResult = "midnight"
-			roundOver = true
+			finishRound("midnight")
 		end
 		if #Players:GetPlayers() == 0 then
-			roundResult = "empty"
-			roundOver = true
+			finishRound("empty")
+		end
+		if tvStarted then
+			updateObjectives() -- cheap: the attribute only replicates when the text changes
 		end
 	end
 end
 
 local function endNight()
 	cancelTV()
+	Intercom.stop()
+	State.set("RunDir", nil)
+	if roundResult ~= "win" then
+		-- Stop her hunting during the end screen (banish handles the win).
+		Ghost.freeze()
+	end
 	Hide.resetAll()
+	State.set("Result", roundResult) -- before Phase: the dawn photo reads it
 	State.set("Phase", "Ended")
 	updateObjectives()
 	if roundResult == "win" then
 		Ghost.banish()
 		Lights.setFlatPower(true)
 		TV.off()
-		State.set("Title", "NIGHT 1 SURVIVED")
+		State.set("Title", "TAPE " .. Config.Tape.Number .. " SURVIVED")
 		State.set("Subtitle", "The lamp burns. She is gone... for tonight.\nThe serial continues tomorrow at nine.")
 	elseif roundResult == "midnight" then
 		State.set("Title", "MIDNIGHT")
@@ -355,12 +528,22 @@ local function intermission()
 	Lights.setFlatPower(false)
 	State.set("Objective", "")
 	State.set("Title", "FLAT 404")
+	State.set("Result", "")
+	-- Anyone still inside the tape comes back to the corridor
+	Tape.releaseAll()
+	for _, player in Players:GetPlayers() do
+		if player:GetAttribute("Downed") then
+			task.spawn(function()
+				player:LoadCharacter()
+			end)
+		end
+	end
 	while #Players:GetPlayers() == 0 do
 		State.set("Subtitle", "Waiting for players...")
 		task.wait(1)
 	end
 	for i = Config.Night.IntermissionSeconds, 1, -1 do
-		State.set("Subtitle", "Night 1 begins in " .. i .. "...")
+		State.set("Subtitle", "Tape " .. Config.Tape.Number .. " begins in " .. i .. "...")
 		task.wait(1)
 	end
 end
@@ -381,15 +564,56 @@ function GameManager.start()
 	Hide.init(map)
 	Items.init(map)
 	TV.init(map)
+	Tape.init()
 	PlayerService.init(map)
 	Ghost.init(map)
+	Intercom.init(map)
 	setupFlavour()
 	setupLamp()
 
-	Items.Collected.Event:Connect(function(name)
+	-- Taken or hiding: the oil tin drops
+	PlayerService.DownedChanged.Event:Connect(function(player, isDowned)
+		if isDowned then
+			Items.dropCarried(player)
+		end
+	end)
+	Hide.Entered.Event:Connect(function(player)
+		Items.dropCarried(player, Hide.getExitPosition(player))
+	end)
+
+	-- Stared at her through the camera for too long (the client measures it)
+	local lastStare: { [Player]: number } = {}
+	State.Remotes.Stared.OnServerEvent:Connect(function(player)
+		local now = os.clock()
+		if State.get("Phase") ~= "Playing" or now - (lastStare[player] or 0) < Config.Stare.CooldownSeconds then
+			return
+		end
+		lastStare[player] = now
+		Ghost.onStared(player)
+	end)
+
+	-- No-look-back run (Tape 3): the client says "I looked back"; only counts while it is on
+	State.Remotes.LookedBack.OnServerEvent:Connect(function(player)
+		if State.get("RunDir") == nil or State.get("Phase") ~= "Playing" or roundOver then
+			return
+		end
+		if not player:GetAttribute("Downed") then
+			PlayerService.down(player, Ghost.getModel())
+		end
+	end)
+	Players.PlayerRemoving:Connect(function(player)
+		lastStare[player] = nil
+	end)
+
+	Items.Collected.Event:Connect(function(name, player)
 		updateObjectives()
-		if name == "Key" then
+		if Items.hasAll() then
+			State.scareAll("pickup_all")
+			State.notifyAll("You have the key, oil, and matches! Light the kuthu vilakku — she is coming!", "scare")
+		elseif name == "Key" then
 			State.notifyAll("The pooja room door can be opened now.", "info")
+		elseif name == "Oil" then
+			State.notifyAll(player.DisplayName .. " poured the oil into the lamp.", "info")
 		end
 	end)
 
@@ -400,8 +624,7 @@ function GameManager.start()
 		task.defer(function()
 			local standing, total = PlayerService.countStanding()
 			if total > 0 and standing == 0 then
-				roundResult = "caught"
-				roundOver = true
+				finishRound("caught")
 			end
 		end)
 	end)
