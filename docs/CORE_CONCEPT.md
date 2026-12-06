@@ -12,7 +12,7 @@ with the locked version.
   she grows from watching to hunting → the pooja lamp finale before midnight. Night 2 waits until the owner says Night 1 is done.
 - She must not kill instantly: a wind-up before a grab; before 10 PM her grabs only warn; from 10 PM the first grab is a struggle.
 - The TV serial should become a short animated film on the TV (no text slides), and what it shows comes true in the flat.
-- Show, don't tell: players should feel the story through sound, light, objects and the phone camera, not read explanations.
+- Show, don't tell: players should feel the story through sound, light, objects and the torch beam, not read explanations (no phone camera, see below).
 - Sounds: Roblox licensed library for general sounds, outside CC0/CC-BY/Pixabay sounds for Indian-specific ones (owner approves downloads).
 - Money: free teammate revive plus a paid instant revive (Developer Product); no pay-to-win.
 
