@@ -29,7 +29,7 @@ Welcome to **Flat 404**! This is a 1–4 player co-op horror game inspired by th
 *(First-person camera is locked. Touch buttons on mobile and controller bindings are built in.)*
 
 - **Hiding Spots:** Under the cot, inside the *beero* (steel cupboard), behind the store-room chest, and behind the black Sintex tank/drum in the bathroom. If she **sees** you hide nearby, she will drag you out!
-- **Scary moments around the flat:** about a minute after the TV serial, and then every 45–80 s, one player gets a small scare that never hurts: an open door near you slowly creaks shut, wet bare footprints walk up to your feet and dry away, her anklets jingle past in the next room, her face shows in a mirror you look into, or a whisper comes from right behind your head. Nothing happens while she is chasing, dragging or searching someone. Tune it in `Config.WorldScares` (code: `ServerScriptService > Modules > Scares` and `StarterPlayer > StarterPlayerScripts > ClientModules > Scares`).
+- **Scary moments around the flat:** about a minute after the TV serial, and then every 45–80 s, one player gets a small scare that never hurts: an open door near you slowly creaks shut, wet bare footprints walk up to your feet and dry away, her anklets jingle past in the next room, her face shows in a mirror you look into, a whisper comes from right behind your head, or (the quiet one) she is just standing in a room you walk toward, at the edge of your view, doing nothing: look straight at her or walk up and she is gone. Nothing happens while she is chasing, dragging or searching someone. Tune it in `Config.WorldScares` (code: `ServerScriptService > Modules > Scares` and `StarterPlayer > StarterPlayerScripts > ClientModules > Scares`).
 - **Ghost AI States:** `Idle` (before 9 PM), `Wander`, `Investigate` (heard a noise), `Chase` (sees you), `Extract` (drags you out of hiding), and `Vanished` (pauses briefly after catching someone). Tunables live in `src/ReplicatedStorage/Shared/Config.luau`.
 
 ---
@@ -147,6 +147,6 @@ Open `ReplicatedStorage > Shared > Config` (in Studio) or `src/ReplicatedStorage
 In Studio (and for the user ids in `Config.Admin.UserIds` in live games) you get a small **ADMIN** button at the top left; **F2** also opens it.
 - **TIME:** +10 / +30 / +60 minutes, Skip TV serial (wakes her up straight away).
 - **GHOST:** Come to me (if you are hiding she walks to your spot and searches it), Search my spot now, Send her away, Freeze ghost, God mode (she ignores you).
-- **SCARES:** Door, Footprints, Anklets, Mirror, Whisper — does that scare on you right now (Door needs an open door 6–25 studs away; Mirror needs a mirror nearby, then look into it).
+- **SCARES:** Door, Footprints, Anklets, Mirror, Whisper, Glimpse — does that scare on you right now (Door needs an open door 6–25 studs away; Mirror needs a mirror nearby, then look into it; Glimpse waits until you face a room 9–24 studs away).
 - **TEAM:** Give lamp items, Finish all routines.  **ME:** Kill me, Revive me.  **TELEPORT:** hall and every hiding spot.  **NIGHT:** Win / Lose.
 Scripts: `ServerScriptService/Modules/Admin.luau` (every command is checked on the server) and `ClientModules/AdminPanel.luau`.

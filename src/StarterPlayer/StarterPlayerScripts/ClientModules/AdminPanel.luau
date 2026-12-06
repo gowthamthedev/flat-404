@@ -293,7 +293,7 @@ local function build()
 
 	-- SCARES (the small world scares, on you, right now)
 	addHeader("SCARES")
-	for _, kind in { "Door", "Footprints", "Anklets", "Mirror", "Whisper" } do
+	for _, kind in { "Door", "Footprints", "Anklets", "Mirror", "Whisper", "Glimpse" } do
 		addButton(kind, function()
 			fire("scareNow", kind)
 		end)

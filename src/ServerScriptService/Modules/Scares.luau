@@ -5,8 +5,9 @@
 --   Anklets    her anklets (kolusu) jingle past in the next room, then stop
 --   Mirror     look into a nearby mirror and her face is in it for a moment (client: ClientModules/Scares)
 --   Whisper    a whisper right behind your head (client)
+--   Glimpse    she just stands in a room you walk toward and does nothing; look at her and she is gone (client)
 -- Door, Footprints and Anklets happen in the world (everyone nearby sees / hears them);
--- Mirror and Whisper are sent only to that player with the "WorldScare" remote.
+-- Mirror, Whisper and Glimpse are sent only to that player with the "WorldScare" remote.
 -- Nothing happens while she is chasing, taking, or searching someone.
 
 local Players = game:GetService("Players")
@@ -267,12 +268,18 @@ local function scareWhisper(player: Player): boolean
 	return true
 end
 
+local function scareGlimpse(player: Player): boolean
+	State.Remotes.WorldScare:FireClient(player, "Glimpse")
+	return true
+end
+
 local KINDS: { [string]: (Player) -> boolean } = {
 	Door = scareDoor,
 	Footprints = scareFootprints,
 	Anklets = scareAnklets,
 	Mirror = scareMirror,
 	Whisper = scareWhisper,
+	Glimpse = scareGlimpse,
 }
 
 -- Try one scare on this player. kind = nil: a random one (weighted, never the same twice in a row).

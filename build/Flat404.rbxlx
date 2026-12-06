@@ -8210,7 +8210,7 @@ Config.WorldScares = {
 	MaxGap = 80,
 	RetrySeconds = 8, -- she was busy, or nothing could happen: try again this soon
 	-- how often each kind is picked (0 = never). The same kind never happens twice in a row.
-	Weights = { Door = 3, Footprints = 3, Anklets = 2, Mirror = 2, Whisper = 2 },
+	Weights = { Door = 3, Footprints = 3, Anklets = 2, Mirror = 2, Whisper = 2, Glimpse = 3 },
 	Door = {
 		MinDistance = 6, -- an OPEN door this far from you (studs) slowly creaks shut
 		MaxDistance = 25,
@@ -8253,6 +8253,23 @@ Config.WorldScares = {
 	},
 	Whisper = {
 		Volume = 1,
+	},
+	Glimpse = {
+		-- she just stands in a room you walk toward (a ghost waypoint, or beside a hiding place) and does nothing
+		WaitSeconds = 30, -- waits this long for you to head toward such a spot, else nothing happens
+		MinDistance = 9, -- studs from you
+		MaxDistance = 24,
+		MinDot = 0.55, -- she shows inside your view...
+		MaxDot = 0.93, -- ...but not dead centre: you catch her from the corner of your eye
+		LookDot = 0.97, -- look straight at her...
+		LookSeconds = 0.25, -- ...for this long and she is gone
+		VanishDistance = 6, -- or come this close
+		MaxSeconds = 4, -- or she is gone after this long anyway
+		AwayFromGhost = 12, -- never this close to where the real ghost is
+		FaceAwayChance = 0.3, -- sometimes she stands facing the wall
+		Hover = 0.8, -- like the real ghost: her model floats this high (Config.Ghost.HoverHeight)
+		LightBrightness = 0.6, -- a faint cold light on her face, so she is just visible in the dark
+		LightRange = 7,
 	},
 	-- mirror glass parts in the map (see-through ones are skipped)
 	MirrorNames = { "Mirror", "SilveredGlass", "ExposedGlass", "SteelBeero_Mirror", "DressingTable_Mirror" },
@@ -8632,11 +8649,13 @@ local function handleCommand(player: Player, name: any, arg: any)
 		character:PivotTo(marker.CFrame + Vector3.new(0, 3, 0))
 		State.notify(player, "Teleported to " .. arg .. ".", "info")
 	elseif name == "scareNow" then
-		-- arg = "Door" | "Footprints" | "Anklets" | "Mirror" | "Whisper", or nil for a random one
+		-- arg = "Door" | "Footprints" | "Anklets" | "Mirror" | "Whisper" | "Glimpse", or nil for a random one
 		local kind = if typeof(arg) == "string" then arg else nil
 		local done = Scares.trigger(player, kind)
 		if done == "Mirror" then
 			State.notify(player, "Mirror scare armed: look into the nearest mirror.", "info")
+		elseif done == "Glimpse" then
+			State.notify(player, "Glimpse armed: walk toward a room. Look at her and she is gone.", "info")
 		elseif not done then
 			State.notify(player, "Couldn't do that scare here (no open door / mirror / room nearby).", "info")
 		end
@@ -15250,8 +15269,9 @@ return Windows
 --   Anklets    her anklets (kolusu) jingle past in the next room, then stop
 --   Mirror     look into a nearby mirror and her face is in it for a moment (client: ClientModules/Scares)
 --   Whisper    a whisper right behind your head (client)
+--   Glimpse    she just stands in a room you walk toward and does nothing; look at her and she is gone (client)
 -- Door, Footprints and Anklets happen in the world (everyone nearby sees / hears them);
--- Mirror and Whisper are sent only to that player with the "WorldScare" remote.
+-- Mirror, Whisper and Glimpse are sent only to that player with the "WorldScare" remote.
 -- Nothing happens while she is chasing, taking, or searching someone.
 
 local Players = game:GetService("Players")
@@ -15512,12 +15532,18 @@ local function scareWhisper(player: Player): boolean
 	return true
 end
 
+local function scareGlimpse(player: Player): boolean
+	State.Remotes.WorldScare:FireClient(player, "Glimpse")
+	return true
+end
+
 local KINDS: { [string]: (Player) -> boolean } = {
 	Door = scareDoor,
 	Footprints = scareFootprints,
 	Anklets = scareAnklets,
 	Mirror = scareMirror,
 	Whisper = scareWhisper,
+	Glimpse = scareGlimpse,
 }
 
 -- Try one scare on this player. kind = nil: a random one (weighted, never the same twice in a row).
@@ -16615,7 +16641,7 @@ local function build()
 
 	-- SCARES (the small world scares, on you, right now)
 	addHeader("SCARES")
-	for _, kind in { "Door", "Footprints", "Anklets", "Mirror", "Whisper" } do
+	for _, kind in { "Door", "Footprints", "Anklets", "Mirror", "Whisper", "Glimpse" } do
 		addButton(kind, function()
 			fire("scareNow", kind)
 		end)
@@ -21294,6 +21320,8 @@ return PropMotion
             <ProtectedString name="Source"><![CDATA[-- Scares (client): the two world scares only YOU get (the server picks them, see ServerScriptService/Modules/Scares).
 --   Mirror  : the server names a mirror near you. When you look into it, her face is in the glass for a moment.
 --   Whisper : a whisper right behind your head.
+--   Glimpse : she is just standing in a room you walk toward, at the edge of your view. She does nothing.
+--             Look straight at her, or walk up to her, and she is gone.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -21311,6 +21339,7 @@ local cfg = Config.WorldScares
 local Scares = {}
 
 local mirrorBusy = false
+local glimpseBusy = false
 
 -- The side of the mirror's glass that faces the camera (the glass is the part's thinnest side).
 local function faceTowardCamera(mirror: BasePart, cameraPos: Vector3): (Enum.NormalId, Vector2)
@@ -21439,6 +21468,137 @@ local function whisperScare()
 	Debris:AddItem(spot, 12)
 end
 
+-- Can the camera see this point? (nothing solid in between, ignoring you and her)
+local function clearView(from: Vector3, to: Vector3, ignore: { Instance }): boolean
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = ignore
+	params.RespectCanCollide = true
+	return workspace:Raycast(from, to - from, params) == nil
+end
+
+-- A spot in front of you (not dead centre) where she could stand and be seen: a room's ghost waypoint
+-- or the spot beside a hiding place. Nil if there is none right now.
+local function findGlimpseSpot(height: number): Vector3?
+	local c = cfg.Glimpse
+	local camera = workspace.CurrentCamera
+	local camPos = camera.CFrame.Position
+	local look = camera.CFrame.LookVector
+	local markers = workspace:FindFirstChild("Map") and workspace.Map:FindFirstChild("Markers")
+	if not markers then
+		return nil
+	end
+	local ghost = workspace:FindFirstChild("Mohini", true) -- the real ghost: never right next to her
+	local ghostPos = if ghost and ghost:IsA("Model") then ghost:GetPivot().Position else nil
+	local ignore: { Instance } = { player.Character :: Instance }
+	local options = {}
+	for _, marker in markers:GetChildren() do
+		if marker:IsA("BasePart") and (marker.Name:match("^GhostWP_") or marker.Name:match("^HideExit_")) then
+			local feet = Vector3.new(marker.Position.X, 0, marker.Position.Z)
+			local head = feet + Vector3.new(0, height, 0)
+			local toHead = head - camPos
+			local d = Vector3.new(toHead.X, 0, toHead.Z).Magnitude
+			local dot = look:Dot(toHead.Unit)
+			if d >= c.MinDistance and d <= c.MaxDistance and dot >= c.MinDot and dot <= c.MaxDot
+				and (not ghostPos or (ghostPos - feet).Magnitude > c.AwayFromGhost)
+				and clearView(camPos, head, ignore) and clearView(camPos, feet + Vector3.new(0, height * 0.45, 0), ignore) then
+				table.insert(options, feet)
+			end
+		end
+	end
+	return if #options > 0 then options[math.random(1, #options)] else nil
+end
+
+local function glimpseScare()
+	if glimpseBusy then
+		return
+	end
+	local assets = ReplicatedStorage:FindFirstChild("Assets")
+	local props = assets and assets:FindFirstChild("Props")
+	local prefab = props and props:FindFirstChild("Mohini")
+	local anchor = prefab and prefab:GetAttribute("Anchor_head")
+	if not prefab or not prefab:IsA("Model") or typeof(anchor) ~= "Vector3" then
+		return
+	end
+	glimpseBusy = true
+	local c = cfg.Glimpse
+	local headHeight = c.Hover + anchor.Y
+	-- wait until you walk toward a spot where she could be standing
+	local spot: Vector3? = nil
+	local untilTime = os.clock() + c.WaitSeconds
+	while not spot and os.clock() < untilTime do
+		task.wait(0.25)
+		if player:GetAttribute("Hidden") ~= true and player:GetAttribute("Downed") ~= true then
+			spot = findGlimpseSpot(headHeight)
+		end
+	end
+	if not spot then
+		glimpseBusy = false
+		return
+	end
+
+	-- there she is: standing still, facing you (or the wall), lit by a faint cold light
+	local her = prefab:Clone()
+	her.Name = "Glimpse"
+	for _, d in her:GetDescendants() do
+		if d:IsA("BasePart") then
+			d.Anchored = true
+			d.CanCollide = false
+			d.CanQuery = false
+			d.CanTouch = false
+			d.CastShadow = false
+		end
+	end
+	local camPos = workspace.CurrentCamera.CFrame.Position
+	local root = (spot :: Vector3) + Vector3.new(0, c.Hover, 0)
+	local toYou = Vector3.new(camPos.X, root.Y, camPos.Z) - root
+	local facing = if math.random() < c.FaceAwayChance then -toYou else toYou
+	her:PivotTo(CFrame.lookAt(root, root + facing))
+	local glow = Instance.new("Attachment")
+	glow.Position = anchor + Vector3.new(0, 0, -1.2)
+	local light = Instance.new("PointLight")
+	light.Color = Color3.fromRGB(170, 190, 255)
+	light.Brightness = c.LightBrightness
+	light.Range = c.LightRange
+	light.Shadows = false
+	light.Parent = glow
+	local holder = her.PrimaryPart or her:FindFirstChildWhichIsA("BasePart", true)
+	if holder then
+		glow.Parent = holder
+		glow.WorldPosition = her:GetPivot():PointToWorldSpace(anchor + Vector3.new(0, 0, -1.2))
+	end
+	her.Parent = workspace.CurrentCamera -- only you see her
+
+	-- she is gone the moment you look straight at her, come close, lose sight of her, or after a few seconds
+	local head = root + Vector3.new(0, anchor.Y, 0)
+	local shown = os.clock()
+	local lookedFor, hiddenFor = 0, 0
+	local last = os.clock()
+	while true do
+		task.wait()
+		local now = os.clock()
+		local dt = now - last
+		last = now
+		local camera = workspace.CurrentCamera
+		local cp = camera.CFrame.Position
+		local toHead = head - cp
+		if camera.CFrame.LookVector:Dot(toHead.Unit) >= c.LookDot then
+			lookedFor += dt
+		end
+		if clearView(cp, head, { player.Character :: Instance, her }) then
+			hiddenFor = 0
+		else
+			hiddenFor += dt
+		end
+		if lookedFor >= c.LookSeconds or Vector3.new(toHead.X, 0, toHead.Z).Magnitude < c.VanishDistance
+			or hiddenFor > 0.5 or now - shown > c.MaxSeconds or player:GetAttribute("Downed") == true then
+			break
+		end
+	end
+	her:Destroy() -- gone, without a sound
+	glimpseBusy = false
+end
+
 function Scares.init()
 	local remote = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("WorldScare")
 	remote.OnClientEvent:Connect(function(kind: string, payload: any)
@@ -21446,6 +21606,8 @@ function Scares.init()
 			task.spawn(mirrorScare, payload)
 		elseif kind == "Whisper" then
 			whisperScare()
+		elseif kind == "Glimpse" then
+			task.spawn(glimpseScare)
 		end
 	end)
 end

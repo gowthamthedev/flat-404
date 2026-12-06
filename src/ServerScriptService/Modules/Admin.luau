@@ -161,11 +161,13 @@ local function handleCommand(player: Player, name: any, arg: any)
 		character:PivotTo(marker.CFrame + Vector3.new(0, 3, 0))
 		State.notify(player, "Teleported to " .. arg .. ".", "info")
 	elseif name == "scareNow" then
-		-- arg = "Door" | "Footprints" | "Anklets" | "Mirror" | "Whisper", or nil for a random one
+		-- arg = "Door" | "Footprints" | "Anklets" | "Mirror" | "Whisper" | "Glimpse", or nil for a random one
 		local kind = if typeof(arg) == "string" then arg else nil
 		local done = Scares.trigger(player, kind)
 		if done == "Mirror" then
 			State.notify(player, "Mirror scare armed: look into the nearest mirror.", "info")
+		elseif done == "Glimpse" then
+			State.notify(player, "Glimpse armed: walk toward a room. Look at her and she is gone.", "info")
 		elseif not done then
 			State.notify(player, "Couldn't do that scare here (no open door / mirror / room nearby).", "info")
 		end
