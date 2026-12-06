@@ -157,6 +157,8 @@ local function handleCommand(player: Player, name: any, arg: any)
 		end
 		if Hide.isHidden(player) then
 			Hide.leave(player)
+		else
+			Hide.release(player)
 		end
 		character:PivotTo(marker.CFrame + Vector3.new(0, 3, 0))
 		State.notify(player, "Teleported to " .. arg .. ".", "info")

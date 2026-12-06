@@ -63,6 +63,7 @@ local groundPos = Vector3.zero
 local facing = Vector3.new(0, 0, -1)
 local heartbeatConn: RBXScriptConnection? = nil
 local generation = 0 -- bumps on every spawn/despawn so old threads stop
+local searchToken = 0 -- bumps on every search start/cancel so old search threads cannot collide
 local debugFrozen = false
 local lastSpottedScare: { [Player]: number } = {}
 -- Her head (the Mohini model's "Head" meshes): turned about the neck for sudden twitches.
@@ -298,6 +299,9 @@ end
 -- HELPERS ----------------------------------------------------------------
 
 local function setBrain(newState: string)
+	if brainState == "Search" and newState ~= "Search" then
+		searchToken += 1
+	end
 	-- Leaving her walk-up / search: the hidden player stops seeing her body
 	if searchVictim and newState ~= "Approach" and newState ~= "Extract" and newState ~= "Search" then
 		searchVictim:SetAttribute("SearchIncoming", nil)
@@ -525,9 +529,13 @@ end
 -- CATCHING -------------------------------------------------------------------
 
 local function catch(player: Player)
+	if player:GetAttribute("AdminGod") == true then
+		return
+	end
 	if brainState == "Vanished" or not model then
 		return
 	end
+	searchToken += 1
 	local myGeneration = generation
 	setBrain("Vanished")
 	target = nil
@@ -577,11 +585,16 @@ end
 
 -- She stands at `victim`'s hiding spot and reaches in (Hide.search, which yields).
 -- noAbort = true: she SAW you hide, so a noise somewhere else won't distract her.
-local function startSearch(victim: Player, reaches: number, noAbort: boolean)
+local function startSearch(victim: Player, reaches: number, noAbort: boolean): boolean
+	if victim:GetAttribute("Hidden") ~= true then
+		return false
+	end
 	local spotPos = Hide.getSpotPosition(victim)
 	if not spotPos then
-		return
+		return false
 	end
+	searchToken += 1
+	local mySearch = searchToken
 	setBrain("Search")
 	target = victim
 	waypoints = {}
@@ -594,26 +607,55 @@ local function startSearch(victim: Player, reaches: number, noAbort: boolean)
 	local myGeneration = generation
 	local since = os.clock()
 	task.spawn(function()
-		-- She stands right outside first: the hidden player sees her feet and hears her kolusu stop
-		task.wait(Config.Breath.StandSeconds)
-		if generation ~= myGeneration or not active or brainState ~= "Search" or not victim:GetAttribute("Hidden") then
-			if brainState == "Search" and generation == myGeneration then
+		local function searchStillActive(): boolean
+			return generation == myGeneration and searchToken == mySearch and active and brainState == "Search"
+		end
+
+		local ok, found = pcall(function(): boolean
+			-- She stands right outside first: the hidden player sees her feet and hears her kolusu stop
+			task.wait(Config.Breath.StandSeconds or 1.6)
+			if not searchStillActive() or not victim.Parent or not victim:GetAttribute("Hidden") then
+				return false
+			end
+			return Hide.search(victim, reaches, function()
+				return not noAbort and Noise.heardBy(groundPos, since) ~= nil
+			end, function()
+				-- she caught somebody who walked into her meanwhile, or the night ended: her hand is gone
+				return not searchStillActive()
+			end)
+		end)
+
+		if not ok then
+			warn("[Ghost] search error:", found)
+			Hide.abortSearch(victim)
+			if searchStillActive() then
 				target = nil
 				setBrain("Investigate")
 				lingerUntil = 0
+				lastSearchAt = os.clock()
 			end
 			return
 		end
-		local found = Hide.search(victim, reaches, function()
-			return not noAbort and Noise.heardBy(groundPos, since) ~= nil
-		end, function()
-			-- she caught somebody who walked into her meanwhile, or the night ended: her hand is gone
-			return generation ~= myGeneration or not active or brainState ~= "Search"
-		end)
-		if generation ~= myGeneration or not active or brainState ~= "Search" then
-			return -- the night ended or she was despawned meanwhile
+
+		if not searchStillActive() then
+			return -- the night ended, she vanished, or another command took over meanwhile
+		end
+
+		lastSearchAt = os.clock()
+		if not victim.Parent or not victim:GetAttribute("Hidden") then
+			target = nil
+			setBrain("Investigate")
+			lingerUntil = 0
+			return
 		end
 		if found then
+			if victim:GetAttribute("AdminGod") == true then
+				State.notify(victim, "Valli found you (God Mode ON).", "info")
+				target = nil
+				setBrain("Investigate")
+				lingerUntil = 0
+				return
+			end
 			Hide.leave(victim)
 			catch(victim)
 			return
@@ -624,16 +666,28 @@ local function startSearch(victim: Player, reaches: number, noAbort: boolean)
 		lingerUntil = 0
 		goTo(Noise.heardBy(groundPos, since) or groundPos, true)
 	end)
+	return true
 end
 
 -- BRAIN (runs every ThinkInterval) ------------------------------------------
 
 local function think()
-	if debugFrozen or not active or brainState == "Vanished" or not model then
+	if debugFrozen or not active or brainState == "Vanished" or brainState == "Idle" or not model then
 		return
 	end
 	if brainState == "Search" then
 		return -- Hide.search is running: she just stands there, reaching in
+	end
+	local myGeneration, mySearch = generation, searchToken
+	local function thinkInterrupted(): boolean
+		return debugFrozen
+			or not active
+			or not model
+			or generation ~= myGeneration
+			or searchToken ~= mySearch
+			or brainState == "Vanished"
+			or brainState == "Search"
+			or brainState == "Idle"
 	end
 	local now = os.clock()
 	local eye = eyePos()
@@ -690,6 +744,10 @@ local function think()
 		end
 	end
 
+	if thinkInterrupted() then
+		return
+	end
+
 	-- 2) Can she HEAR anything? (only if she isn't busy hunting)
 	if brainState ~= "Chase" and brainState ~= "Extract" and brainState ~= "Approach" then
 		local heard = Noise.heardBy(groundPos, lastNoiseCheck)
@@ -700,6 +758,10 @@ local function think()
 		end
 	end
 	lastNoiseCheck = now
+
+	if thinkInterrupted() then
+		return
+	end
 
 	-- 3) Act on the current state
 	if brainState == "Chase" and target then
@@ -718,7 +780,11 @@ local function think()
 		elseif not target:GetAttribute("Hidden") then
 			setBrain("Chase") -- they came out on their own
 		elseif reachedGoal(4) then
-			startSearch(target, Config.Breath.ExtractReaches, true)
+			if not startSearch(target, Config.Breath.ExtractReaches or 3, true) then
+				target = nil
+				setBrain("Investigate")
+				lingerUntil = 0
+			end
 			return
 		elseif #waypoints == 0 then
 			target = nil -- can't reach the hiding spot; give up
@@ -731,7 +797,11 @@ local function think()
 			setBrain("Investigate")
 			lingerUntil = 0
 		elseif reachedGoal(3) then
-			startSearch(target, approachReaches, false)
+			if not startSearch(target, approachReaches, false) then
+				target = nil
+				setBrain("Investigate")
+				lingerUntil = 0
+			end
 			return
 		elseif #waypoints == 0 then
 			target = nil -- can't reach the spot; give up
@@ -743,18 +813,19 @@ local function think()
 			if lingerUntil == 0 then
 				lingerUntil = now + 2.5 -- look around for a moment
 				-- Someone hiding right here? Sometimes she checks.
-				local hidden = Hide.occupantNear(groundPos, Config.Breath.SearchRadius)
+				local hidden = Hide.occupantNear(groundPos, Config.Breath.SearchRadius or 9)
 				if
 					hidden
-					and now - lastSearchAt > Config.Breath.SearchCooldownSeconds
-					and math.random() < Config.Breath.SearchChance
+					and hidden:GetAttribute("AdminGod") ~= true
+					and now - lastSearchAt > (Config.Breath.SearchCooldownSeconds or 15)
+					and math.random() < (Config.Breath.SearchChance or 0.5)
 				then
 					local exitPos = Hide.getExitPosition(hidden)
 					if exitPos then
 						-- She walks up slowly (no teleport) so the hidden player watches her come
 						setBrain("Approach")
 						target = hidden
-						approachReaches = Config.Breath.Reaches
+						approachReaches = Config.Breath.Reaches or 2
 						searchVictim = hidden
 						hidden:SetAttribute("SearchIncoming", true)
 						goTo(exitPos, true)
@@ -776,8 +847,8 @@ local function think()
 		end
 	end
 
-	-- 4) Spooky side effects (skip if she vanished while we were pathing)
-	if not active or brainState == "Vanished" then
+	-- 4) Spooky side effects (skip if she vanished or started searching while we were pathing)
+	if thinkInterrupted() then
 		return
 	end
 	Doors.openNear(groundPos, 6)
@@ -928,6 +999,7 @@ function Ghost.freeze()
 		searchVictim = nil
 	end
 	generation += 1
+	searchToken += 1
 	active = false
 	target = nil
 	waypoints = {}
@@ -944,6 +1016,7 @@ function Ghost.despawn()
 		searchVictim = nil
 	end
 	generation += 1
+	searchToken += 1
 	active = false
 	target = nil
 	waypoints = {}
@@ -971,12 +1044,18 @@ function Ghost.debugComeTo(player: Player): (boolean, string)
 	if not active or not model then
 		return false, "She is not awake yet. Use Skip TV first."
 	end
+	if debugFrozen then
+		return false, "Valli is frozen. Unfreeze her first."
+	end
 	if brainState == "Vanished" then
 		return false, "She is vanished right now. Try again in a moment."
 	end
+	if brainState == "Search" then
+		return false, "She is already searching right now."
+	end
 	if player:GetAttribute("Hidden") == true then
 		local exitPos = Hide.getExitPosition(player)
-		if not exitPos then
+		if not exitPos or not Hide.getSpotPosition(player) then
 			return false, "Could not find your hiding spot exit."
 		end
 		if searchVictim and searchVictim ~= player then
@@ -984,7 +1063,7 @@ function Ghost.debugComeTo(player: Player): (boolean, string)
 		end
 		setBrain("Approach")
 		target = player
-		approachReaches = Config.Breath.Reaches
+		approachReaches = Config.Breath.Reaches or 2
 		searchVictim = player
 		player:SetAttribute("SearchIncoming", true)
 		lingerUntil = 0
@@ -1012,17 +1091,23 @@ function Ghost.debugSearchNow(player: Player): (boolean, string)
 	if brainState == "Vanished" then
 		return false, "She is vanished right now. Try again in a moment."
 	end
+	if brainState == "Search" then
+		return false, "She is already searching right now."
+	end
 	local exitPos = Hide.getExitPosition(player)
-	if not exitPos then
+	if not exitPos or not Hide.getSpotPosition(player) then
 		return false, "Hide first"
 	end
 	teleportTo(exitPos)
+	lingerUntil = 0
+	lastSeen = 0
+	lastSeenPos = nil
 	if searchVictim and searchVictim ~= player then
 		searchVictim:SetAttribute("SearchIncoming", nil)
 	end
 	searchVictim = player
 	player:SetAttribute("SearchIncoming", true)
-	startSearch(player, Config.Breath.Reaches, true)
+	startSearch(player, Config.Breath.Reaches or 2, true)
 	return true, "Valli is searching your hiding spot now."
 end
 
@@ -1054,7 +1139,15 @@ function Ghost.debugSendAway(): (boolean, string)
 			best = wp
 		end
 	end
+	searchToken += 1
 	target = nil
+	lingerUntil = 0
+	lastSeen = 0
+	lastSeenPos = nil
+	lastNoiseCheck = os.clock()
+	if model then
+		model:SetAttribute("ReachAt", nil)
+	end
 	setBrain("Wander")
 	teleportTo(best)
 	return true, "Sent Valli to the farthest waypoint."

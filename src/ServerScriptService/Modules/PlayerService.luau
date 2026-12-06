@@ -164,9 +164,8 @@ end
 local function resetAttributes(player: Player)
 	player:SetAttribute("TorchOn", false)
 	player:SetAttribute("Downed", false)
-	player:SetAttribute("Hidden", false)
-	player:SetAttribute("HideSpot", nil)
 	player:SetAttribute("GraceUntil", 0)
+	Hide.release(player)
 end
 
 local function setPlayerGroup(inst: Instance)

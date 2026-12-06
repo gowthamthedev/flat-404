@@ -8650,6 +8650,8 @@ local function handleCommand(player: Player, name: any, arg: any)
 		end
 		if Hide.isHidden(player) then
 			Hide.leave(player)
+		else
+			Hide.release(player)
 		end
 		character:PivotTo(marker.CFrame + Vector3.new(0, 3, 0))
 		State.notify(player, "Teleported to " .. arg .. ".", "info")
@@ -9668,6 +9670,7 @@ local groundPos = Vector3.zero
 local facing = Vector3.new(0, 0, -1)
 local heartbeatConn: RBXScriptConnection? = nil
 local generation = 0 -- bumps on every spawn/despawn so old threads stop
+local searchToken = 0 -- bumps on every search start/cancel so old search threads cannot collide
 local debugFrozen = false
 local lastSpottedScare: { [Player]: number } = {}
 -- Her head (the Mohini model's "Head" meshes): turned about the neck for sudden twitches.
@@ -9903,6 +9906,9 @@ end
 -- HELPERS ----------------------------------------------------------------
 
 local function setBrain(newState: string)
+	if brainState == "Search" and newState ~= "Search" then
+		searchToken += 1
+	end
 	-- Leaving her walk-up / search: the hidden player stops seeing her body
 	if searchVictim and newState ~= "Approach" and newState ~= "Extract" and newState ~= "Search" then
 		searchVictim:SetAttribute("SearchIncoming", nil)
@@ -10130,9 +10136,13 @@ end
 -- CATCHING -------------------------------------------------------------------
 
 local function catch(player: Player)
+	if player:GetAttribute("AdminGod") == true then
+		return
+	end
 	if brainState == "Vanished" or not model then
 		return
 	end
+	searchToken += 1
 	local myGeneration = generation
 	setBrain("Vanished")
 	target = nil
@@ -10182,11 +10192,16 @@ end
 
 -- She stands at `victim`'s hiding spot and reaches in (Hide.search, which yields).
 -- noAbort = true: she SAW you hide, so a noise somewhere else won't distract her.
-local function startSearch(victim: Player, reaches: number, noAbort: boolean)
+local function startSearch(victim: Player, reaches: number, noAbort: boolean): boolean
+	if victim:GetAttribute("Hidden") ~= true then
+		return false
+	end
 	local spotPos = Hide.getSpotPosition(victim)
 	if not spotPos then
-		return
+		return false
 	end
+	searchToken += 1
+	local mySearch = searchToken
 	setBrain("Search")
 	target = victim
 	waypoints = {}
@@ -10199,26 +10214,55 @@ local function startSearch(victim: Player, reaches: number, noAbort: boolean)
 	local myGeneration = generation
 	local since = os.clock()
 	task.spawn(function()
-		-- She stands right outside first: the hidden player sees her feet and hears her kolusu stop
-		task.wait(Config.Breath.StandSeconds)
-		if generation ~= myGeneration or not active or brainState ~= "Search" or not victim:GetAttribute("Hidden") then
-			if brainState == "Search" and generation == myGeneration then
+		local function searchStillActive(): boolean
+			return generation == myGeneration and searchToken == mySearch and active and brainState == "Search"
+		end
+
+		local ok, found = pcall(function(): boolean
+			-- She stands right outside first: the hidden player sees her feet and hears her kolusu stop
+			task.wait(Config.Breath.StandSeconds or 1.6)
+			if not searchStillActive() or not victim.Parent or not victim:GetAttribute("Hidden") then
+				return false
+			end
+			return Hide.search(victim, reaches, function()
+				return not noAbort and Noise.heardBy(groundPos, since) ~= nil
+			end, function()
+				-- she caught somebody who walked into her meanwhile, or the night ended: her hand is gone
+				return not searchStillActive()
+			end)
+		end)
+
+		if not ok then
+			warn("[Ghost] search error:", found)
+			Hide.abortSearch(victim)
+			if searchStillActive() then
 				target = nil
 				setBrain("Investigate")
 				lingerUntil = 0
+				lastSearchAt = os.clock()
 			end
 			return
 		end
-		local found = Hide.search(victim, reaches, function()
-			return not noAbort and Noise.heardBy(groundPos, since) ~= nil
-		end, function()
-			-- she caught somebody who walked into her meanwhile, or the night ended: her hand is gone
-			return generation ~= myGeneration or not active or brainState ~= "Search"
-		end)
-		if generation ~= myGeneration or not active or brainState ~= "Search" then
-			return -- the night ended or she was despawned meanwhile
+
+		if not searchStillActive() then
+			return -- the night ended, she vanished, or another command took over meanwhile
+		end
+
+		lastSearchAt = os.clock()
+		if not victim.Parent or not victim:GetAttribute("Hidden") then
+			target = nil
+			setBrain("Investigate")
+			lingerUntil = 0
+			return
 		end
 		if found then
+			if victim:GetAttribute("AdminGod") == true then
+				State.notify(victim, "Valli found you (God Mode ON).", "info")
+				target = nil
+				setBrain("Investigate")
+				lingerUntil = 0
+				return
+			end
 			Hide.leave(victim)
 			catch(victim)
 			return
@@ -10229,16 +10273,28 @@ local function startSearch(victim: Player, reaches: number, noAbort: boolean)
 		lingerUntil = 0
 		goTo(Noise.heardBy(groundPos, since) or groundPos, true)
 	end)
+	return true
 end
 
 -- BRAIN (runs every ThinkInterval) ------------------------------------------
 
 local function think()
-	if debugFrozen or not active or brainState == "Vanished" or not model then
+	if debugFrozen or not active or brainState == "Vanished" or brainState == "Idle" or not model then
 		return
 	end
 	if brainState == "Search" then
 		return -- Hide.search is running: she just stands there, reaching in
+	end
+	local myGeneration, mySearch = generation, searchToken
+	local function thinkInterrupted(): boolean
+		return debugFrozen
+			or not active
+			or not model
+			or generation ~= myGeneration
+			or searchToken ~= mySearch
+			or brainState == "Vanished"
+			or brainState == "Search"
+			or brainState == "Idle"
 	end
 	local now = os.clock()
 	local eye = eyePos()
@@ -10295,6 +10351,10 @@ local function think()
 		end
 	end
 
+	if thinkInterrupted() then
+		return
+	end
+
 	-- 2) Can she HEAR anything? (only if she isn't busy hunting)
 	if brainState ~= "Chase" and brainState ~= "Extract" and brainState ~= "Approach" then
 		local heard = Noise.heardBy(groundPos, lastNoiseCheck)
@@ -10305,6 +10365,10 @@ local function think()
 		end
 	end
 	lastNoiseCheck = now
+
+	if thinkInterrupted() then
+		return
+	end
 
 	-- 3) Act on the current state
 	if brainState == "Chase" and target then
@@ -10323,7 +10387,11 @@ local function think()
 		elseif not target:GetAttribute("Hidden") then
 			setBrain("Chase") -- they came out on their own
 		elseif reachedGoal(4) then
-			startSearch(target, Config.Breath.ExtractReaches, true)
+			if not startSearch(target, Config.Breath.ExtractReaches or 3, true) then
+				target = nil
+				setBrain("Investigate")
+				lingerUntil = 0
+			end
 			return
 		elseif #waypoints == 0 then
 			target = nil -- can't reach the hiding spot; give up
@@ -10336,7 +10404,11 @@ local function think()
 			setBrain("Investigate")
 			lingerUntil = 0
 		elseif reachedGoal(3) then
-			startSearch(target, approachReaches, false)
+			if not startSearch(target, approachReaches, false) then
+				target = nil
+				setBrain("Investigate")
+				lingerUntil = 0
+			end
 			return
 		elseif #waypoints == 0 then
 			target = nil -- can't reach the spot; give up
@@ -10348,18 +10420,19 @@ local function think()
 			if lingerUntil == 0 then
 				lingerUntil = now + 2.5 -- look around for a moment
 				-- Someone hiding right here? Sometimes she checks.
-				local hidden = Hide.occupantNear(groundPos, Config.Breath.SearchRadius)
+				local hidden = Hide.occupantNear(groundPos, Config.Breath.SearchRadius or 9)
 				if
 					hidden
-					and now - lastSearchAt > Config.Breath.SearchCooldownSeconds
-					and math.random() < Config.Breath.SearchChance
+					and hidden:GetAttribute("AdminGod") ~= true
+					and now - lastSearchAt > (Config.Breath.SearchCooldownSeconds or 15)
+					and math.random() < (Config.Breath.SearchChance or 0.5)
 				then
 					local exitPos = Hide.getExitPosition(hidden)
 					if exitPos then
 						-- She walks up slowly (no teleport) so the hidden player watches her come
 						setBrain("Approach")
 						target = hidden
-						approachReaches = Config.Breath.Reaches
+						approachReaches = Config.Breath.Reaches or 2
 						searchVictim = hidden
 						hidden:SetAttribute("SearchIncoming", true)
 						goTo(exitPos, true)
@@ -10381,8 +10454,8 @@ local function think()
 		end
 	end
 
-	-- 4) Spooky side effects (skip if she vanished while we were pathing)
-	if not active or brainState == "Vanished" then
+	-- 4) Spooky side effects (skip if she vanished or started searching while we were pathing)
+	if thinkInterrupted() then
 		return
 	end
 	Doors.openNear(groundPos, 6)
@@ -10533,6 +10606,7 @@ function Ghost.freeze()
 		searchVictim = nil
 	end
 	generation += 1
+	searchToken += 1
 	active = false
 	target = nil
 	waypoints = {}
@@ -10549,6 +10623,7 @@ function Ghost.despawn()
 		searchVictim = nil
 	end
 	generation += 1
+	searchToken += 1
 	active = false
 	target = nil
 	waypoints = {}
@@ -10576,12 +10651,18 @@ function Ghost.debugComeTo(player: Player): (boolean, string)
 	if not active or not model then
 		return false, "She is not awake yet. Use Skip TV first."
 	end
+	if debugFrozen then
+		return false, "Valli is frozen. Unfreeze her first."
+	end
 	if brainState == "Vanished" then
 		return false, "She is vanished right now. Try again in a moment."
 	end
+	if brainState == "Search" then
+		return false, "She is already searching right now."
+	end
 	if player:GetAttribute("Hidden") == true then
 		local exitPos = Hide.getExitPosition(player)
-		if not exitPos then
+		if not exitPos or not Hide.getSpotPosition(player) then
 			return false, "Could not find your hiding spot exit."
 		end
 		if searchVictim and searchVictim ~= player then
@@ -10589,7 +10670,7 @@ function Ghost.debugComeTo(player: Player): (boolean, string)
 		end
 		setBrain("Approach")
 		target = player
-		approachReaches = Config.Breath.Reaches
+		approachReaches = Config.Breath.Reaches or 2
 		searchVictim = player
 		player:SetAttribute("SearchIncoming", true)
 		lingerUntil = 0
@@ -10617,17 +10698,23 @@ function Ghost.debugSearchNow(player: Player): (boolean, string)
 	if brainState == "Vanished" then
 		return false, "She is vanished right now. Try again in a moment."
 	end
+	if brainState == "Search" then
+		return false, "She is already searching right now."
+	end
 	local exitPos = Hide.getExitPosition(player)
-	if not exitPos then
+	if not exitPos or not Hide.getSpotPosition(player) then
 		return false, "Hide first"
 	end
 	teleportTo(exitPos)
+	lingerUntil = 0
+	lastSeen = 0
+	lastSeenPos = nil
 	if searchVictim and searchVictim ~= player then
 		searchVictim:SetAttribute("SearchIncoming", nil)
 	end
 	searchVictim = player
 	player:SetAttribute("SearchIncoming", true)
-	startSearch(player, Config.Breath.Reaches, true)
+	startSearch(player, Config.Breath.Reaches or 2, true)
 	return true, "Valli is searching your hiding spot now."
 end
 
@@ -10659,7 +10746,15 @@ function Ghost.debugSendAway(): (boolean, string)
 			best = wp
 		end
 	end
+	searchToken += 1
 	target = nil
+	lingerUntil = 0
+	lastSeen = 0
+	lastSeenPos = nil
+	lastNoiseCheck = os.clock()
+	if model then
+		model:SetAttribute("ReachAt", nil)
+	end
 	setBrain("Wander")
 	teleportTo(best)
 	return true, "Sent Valli to the farthest waypoint."
@@ -10721,6 +10816,7 @@ local SPOT_DEFS = {
 
 local spots: { [string]: Spot } = {}
 local holding: { [Player]: boolean } = {} -- is this player holding their breath (client says)
+local activeSearch: { [Player]: number } = {} -- token per active Hide.search so stale calls cannot clear newer ones
 
 local function getRoot(player: Player): BasePart?
 	local character = player.Character
@@ -10745,13 +10841,22 @@ end
 function Hide.getExitPosition(player: Player): Vector3?
 	local name = player:GetAttribute("HideSpot")
 	local spot = name and spots[name]
-	return spot and spot.exit.Position or nil
+	return if spot and spot.occupant == player then spot.exit.Position else nil
 end
 
 local function clearSearch(player: Player)
 	player:SetAttribute("BreathSearch", false)
 	player:SetAttribute("HandIn", false)
 	player:SetAttribute("Breath", nil)
+end
+
+-- Clear an aborted or errored search cleanly without moving the player.
+function Hide.abortSearch(player: Player)
+	activeSearch[player] = nil
+	holding[player] = nil
+	if player.Parent then
+		clearSearch(player)
+	end
 end
 
 -- The player hiding nearest to `pos` (their spot's exit within `radius` studs), or nil.
@@ -10772,7 +10877,7 @@ end
 function Hide.getSpotPosition(player: Player): Vector3?
 	local name = player:GetAttribute("HideSpot")
 	local spot = name and spots[name]
-	return spot and spot.furniture.Position or nil
+	return if spot and spot.occupant == player then spot.furniture.Position else nil
 end
 
 -- She searches `player`'s hiding spot: `reaches` times her hand comes in.
@@ -10788,7 +10893,17 @@ function Hide.search(player: Player, reaches: number, shouldStop: (() -> boolean
 	if not spot or spot.occupant ~= player then
 		return false
 	end
-	local breath = cfg.MaxSeconds
+	local token = (activeSearch[player] or 0) + 1
+	activeSearch[player] = token
+
+	local maxSeconds = cfg.MaxSeconds or 5
+	local recoverPerSecond = cfg.RecoverPerSecond or 2
+	local reachSeconds = cfg.ReachSeconds or 3
+	local gapSeconds = cfg.GapSeconds or 1.3
+	local reactSeconds = cfg.ReactSeconds or 0.6
+	local totalReaches = math.max(1, reaches or cfg.Reaches or 2)
+
+	local breath = maxSeconds
 	local found = false
 	holding[player] = nil -- a stale "holding" from the last search must not drain this one
 	player:SetAttribute("BreathSearch", true)
@@ -10796,11 +10911,18 @@ function Hide.search(player: Player, reaches: number, shouldStop: (() -> boolean
 	-- "Start holding within ReactSeconds" is measured here, but the player only sees her hand
 	-- after their network delay and answers after it again: give them that time back.
 	-- (the "or" values: Config is edited in Studio by more than one person; a missing key must not break her)
-	local react = cfg.ReactSeconds + math.clamp(player:GetNetworkPing(), 0, cfg.PingSlackMaxSeconds or 0.4)
+	local ping = player:GetNetworkPing()
+	if ping ~= ping or ping < 0 then
+		ping = 0
+	end
+	local react = reactSeconds + math.clamp(ping, 0, cfg.PingSlackMaxSeconds or 0.4)
 	local warnSeconds = cfg.WarnSeconds or 1.2
 
 	local function stillHere(): boolean
-		return player.Parent ~= nil and spot.occupant == player and not (isGone ~= nil and isGone())
+		return activeSearch[player] == token
+			and player.Parent ~= nil
+			and spot.occupant == player
+			and not (isGone ~= nil and isGone())
 	end
 	-- One 0.1 s step of breathing. handInFor = seconds her hand has been in (nil = it is out).
 	local function step(handInFor: number?): number
@@ -10810,7 +10932,7 @@ function Hide.search(player: Player, reaches: number, shouldStop: (() -> boolean
 		if handInFor and holding[player] then
 			breath -= dt
 		elseif not handInFor then
-			breath = math.min(cfg.MaxSeconds, breath + cfg.RecoverPerSecond * dt)
+			breath = math.min(maxSeconds, breath + recoverPerSecond * dt)
 		end
 		if breath <= 0 then
 			found = true -- you gasped
@@ -10818,7 +10940,7 @@ function Hide.search(player: Player, reaches: number, shouldStop: (() -> boolean
 			found = true -- you breathed with her hand right there
 		end
 		if stillHere() then
-			player:SetAttribute("Breath", math.max(0, breath / cfg.MaxSeconds))
+			player:SetAttribute("Breath", math.max(0, breath / maxSeconds))
 		end
 		return dt
 	end
@@ -10830,24 +10952,24 @@ function Hide.search(player: Player, reaches: number, shouldStop: (() -> boolean
 		ready += step(nil)
 	end
 
-	for i = 1, reaches do
+	for i = 1, totalReaches do
 		if found or not stillHere() then
 			break
 		end
 		player:SetAttribute("HandIn", true)
 		SoundUtil.playOnce(spot.furniture, "HandReach", { Volume = 0.9, RollOffMaxDistance = 30 })
 		local t = 0
-		while t < cfg.ReachSeconds and not found and stillHere() do
+		while t < reachSeconds and not found and stillHere() do
 			t += step(t)
 		end
 		if stillHere() then
 			player:SetAttribute("HandIn", false)
 		end
-		if found or i == reaches or not stillHere() then
+		if found or i == totalReaches or not stillHere() then
 			break
 		end
 		t = 0
-		while t < cfg.GapSeconds and not found and stillHere() do
+		while t < gapSeconds and not found and stillHere() do
 			t += step(nil)
 		end
 		if found or (shouldStop and shouldStop()) then
@@ -10856,14 +10978,41 @@ function Hide.search(player: Player, reaches: number, shouldStop: (() -> boolean
 	end
 
 	local caught = found and stillHere()
-	if player.Parent then
-		clearSearch(player)
+	if activeSearch[player] == token then
+		activeSearch[player] = nil
+		holding[player] = nil
+		if player.Parent then
+			clearSearch(player)
+		end
 	end
-	holding[player] = nil
 	if caught then
 		SoundUtil.playOnce(spot.furniture, "Gasp", { Volume = 1, RollOffMaxDistance = 40 })
 	end
 	return caught
+end
+
+-- Clear hiding spot ownership and attributes without teleporting the character (for respawns / resets).
+function Hide.release(player: Player)
+	local hadSpot = false
+	for _, spot in spots do
+		if spot.occupant == player then
+			spot.occupant = nil
+			refresh(spot)
+			hadSpot = true
+		end
+	end
+	if hadSpot then
+		local root = getRoot(player)
+		if root and root.Anchored and not player:GetAttribute("Downed") then
+			root.Anchored = false
+		end
+	end
+	activeSearch[player] = nil
+	holding[player] = nil
+	player:SetAttribute("Hidden", false)
+	player:SetAttribute("HideSpot", nil)
+	player:SetAttribute("SearchIncoming", nil)
+	clearSearch(player)
 end
 
 function Hide.leave(player: Player)
@@ -10878,6 +11027,8 @@ function Hide.leave(player: Player)
 			end
 		end
 	end
+	activeSearch[player] = nil
+	holding[player] = nil
 	player:SetAttribute("Hidden", false)
 	player:SetAttribute("HideSpot", nil)
 	clearSearch(player)
@@ -10887,10 +11038,13 @@ function Hide.enter(player: Player, spot: Spot)
 	if spot.occupant or Hide.isHidden(player) or player:GetAttribute("Downed") then
 		return
 	end
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 	local root = getRoot(player)
-	if not root then
+	if not root or not humanoid or humanoid.Health <= 0 then
 		return
 	end
+	Hide.release(player)
 	spot.occupant = player
 	refresh(spot)
 	root.Anchored = true
@@ -10949,9 +11103,25 @@ function Hide.init(map: Instance)
 
 	local Players = game:GetService("Players")
 	local function watch(player: Player)
+		local function watchCharacter(character: Model)
+			local humanoid = character:FindFirstChildOfClass("Humanoid") or character:WaitForChild("Humanoid", 5) :: Humanoid?
+			if humanoid then
+				humanoid.Died:Connect(function()
+					if Hide.isHidden(player) then
+						Hide.leave(player)
+					end
+				end)
+			end
+		end
+		player.CharacterAdded:Connect(watchCharacter)
+		if player.Character then
+			task.spawn(watchCharacter, player.Character)
+		end
 		player.CharacterRemoving:Connect(function()
 			if Hide.isHidden(player) then
 				Hide.leave(player)
+			else
+				Hide.release(player)
 			end
 		end)
 	end
@@ -10967,6 +11137,7 @@ function Hide.init(map: Instance)
 	end)
 
 	Players.PlayerRemoving:Connect(function(player)
+		activeSearch[player] = nil
 		holding[player] = nil
 		for _, spot in spots do
 			if spot.occupant == player then
@@ -12543,9 +12714,8 @@ end
 local function resetAttributes(player: Player)
 	player:SetAttribute("TorchOn", false)
 	player:SetAttribute("Downed", false)
-	player:SetAttribute("Hidden", false)
-	player:SetAttribute("HideSpot", nil)
 	player:SetAttribute("GraceUntil", 0)
+	Hide.release(player)
 end
 
 local function setPlayerGroup(inst: Instance)
