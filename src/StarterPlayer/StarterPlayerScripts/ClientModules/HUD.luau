@@ -3,9 +3,13 @@
 -- and shows: clock, objectives, team items, messages, battery/stamina,
 -- big title screens, and the "caught" / "hiding" overlays.
 -- Style (from the reference video): no panels, just quiet text on the dark scene. One handwritten
--- objective line top middle (J / tap for the full list), subtitles bottom middle, a thin stamina line.
--- MENU (top right) holds "Reduce flashes" (the server keeps the choice: Settings.luau)
--- and "Back to lobby" (tap twice: back down to the lobby, Party.luau).
+-- objective line top middle with a thin hand-drawn rule under it (J / tap for the full list); a finished
+-- task gets a line drawn through it before the next one shows. Subtitles bottom middle on a soft dark
+-- band, with who is speaking (or "TIP", or the hour) small above the line. A thin stamina line.
+-- The phone's battery only shows while the torch is on or the battery runs low.
+-- The menu button (three lines, top right) holds "Reduce flashes" (the server keeps the choice:
+-- Settings.luau) and "Back to lobby" (tap twice: back down to the lobby, Party.luau).
+-- Prompt boxes and the white outline on usable things are PromptUI.luau.
 
 local GuiService = game:GetService("GuiService")
 local MarketplaceService = game:GetService("MarketplaceService")
@@ -27,9 +31,14 @@ local clockLabel: TextLabel
 local urgentObjectiveLabel: TextLabel
 local objectiveLabel: TextLabel
 local objectiveList: TextLabel
-local itemsLabel: TextLabel
+local objectiveRule: Frame
+local strikeLine: Frame
 local messageLabel: TextLabel
+local speakerLabel: TextLabel
+local messageShade: Frame
 local messageBox: CanvasGroup
+local phoneBars: Frame
+local leaveKey: Frame
 local controlsHint: TextLabel
 local titleLabel: TextLabel
 local subtitleLabel: TextLabel
@@ -62,7 +71,11 @@ local HINT_WIDTH = 520
 local MENU_WIDTH = 190
 local TOGGLE_HEIGHT = 40 -- tall enough to tap on a phone
 local HAND_FONT = Enum.Font.Kalam -- handwritten, like a note to yourself
-local MESSAGE_FONT, MESSAGE_TEXT_SIZE, MESSAGE_MAX_WIDTH = Enum.Font.GothamMedium, 17, 560
+local TYPE_FONT = Enum.Font.SpecialElite -- typewriter: the big words (titles, SHE TOOK YOU)
+local MESSAGE_FONT, MESSAGE_TEXT_SIZE, MESSAGE_MAX_WIDTH = Enum.Font.GothamMedium, 18, 600
+local SPEAKER_FONT, SPEAKER_TEXT_SIZE = Enum.Font.GothamBold, 12
+local MENU_BUTTON = 36
+local WHITE = Color3.fromRGB(242, 240, 236)
 local LIST_KEY = Enum.KeyCode.J
 local LIST_SHOW_SECONDS = 6
 local HINT_SECONDS = 40
@@ -113,8 +126,10 @@ function HUD.setBattery(fraction: number, active: boolean)
 	else
 		batteryFill.BackgroundColor3 = Color3.fromRGB(225, 225, 230)
 	end
-	batteryText.Text = string.format("phone %d%%%s", math.floor(fraction * 100 + 0.5), if active then "  ·  torch on" else "")
-	batteryText.TextTransparency = if active or fraction <= 0.5 then 0.15 else 0.5
+	batteryText.Text = string.format("%s  %d%%", if active then "TORCH" else "PHONE", math.floor(fraction * 100 + 0.5))
+	batteryText.TextTransparency = if fraction <= 0.2 then 0 else 0.2
+	-- a clean screen: only while the torch is on, or when the battery needs you to know
+	phoneBars.Visible = active or fraction <= 0.5
 end
 
 -- Stamina: a thin white line at the bottom middle, only while you are not fully rested.
@@ -133,7 +148,25 @@ function HUD.setFear(amount: number)
 	end
 end
 
--- Messages show like film subtitles: small white text on a soft dark box, bottom middle.
+-- "Arun: hello" -> ("ARUN", "hello"); "Tip: ..." -> ("TIP", ...); "10:00 PM — ..." -> ("10:00 PM", ...).
+-- Only a short name of at most three words counts, so a sentence with a colon stays whole.
+local function splitSpeaker(text: string): (string?, string)
+	local hour, rest = string.match(text, "^(%d%d?:%d%d [AP]M) — (.+)$")
+	if hour then
+		return hour, rest
+	end
+	local who, line = string.match(text, "^([^:\n]+): (.+)$")
+	if who and #who <= 24 and not string.find(who, "[%.!?,]") then
+		local _, spaces = string.gsub(who, " ", "")
+		if spaces <= 2 then
+			return string.upper(who), (string.gsub(line, "^%l", string.upper))
+		end
+	end
+	return nil, text
+end
+
+-- Messages show like film subtitles: white text on a soft dark band, bottom middle, with the speaker
+-- (or TIP, or the hour) small above. Scare and warn lines get a tinted speaker and text.
 function HUD.notify(text: string, style: string?)
 	messageToken += 1
 	local token = messageToken
@@ -141,16 +174,36 @@ function HUD.notify(text: string, style: string?)
 		messageTween:Cancel()
 		messageTween = nil
 	end
+	local speaker, line = splitSpeaker(text)
 	local maxWidth = math.min(MESSAGE_MAX_WIDTH, math.max(200, gui.AbsoluteSize.X - 80))
-	local size = TextService:GetTextSize(text, MESSAGE_TEXT_SIZE, MESSAGE_FONT, Vector2.new(maxWidth, 400))
-	messageBox.Size = UDim2.fromOffset(size.X + 28, size.Y + 14)
-	messageLabel.Text = text
-	messageLabel.TextColor3 = if style == "scare"
-		then Color3.fromRGB(255, 110, 110)
-		elseif style == "warn" then Color3.fromRGB(255, 215, 140)
-		else Color3.fromRGB(240, 240, 244)
-	messageBox.GroupTransparency = 0
+	local size = TextService:GetTextSize(line, MESSAGE_TEXT_SIZE, MESSAGE_FONT, Vector2.new(maxWidth, 400))
+	local speakerHeight = 0
+	local width = size.X
+	if speaker then
+		speakerHeight = 17
+		width = math.max(width, TextService:GetTextSize(speaker, SPEAKER_TEXT_SIZE, SPEAKER_FONT, Vector2.new(1000, 40)).X)
+	end
+	messageBox.Size = UDim2.fromOffset(width + 140, size.Y + speakerHeight + 20)
+	speakerLabel.Visible = speaker ~= nil
+	speakerLabel.Text = speaker or ""
+	-- the label keeps the measured width, so it wraps exactly where it was measured
+	messageLabel.AnchorPoint = Vector2.new(0.5, 0)
+	messageLabel.Position = UDim2.new(0.5, 0, 0, 10 + speakerHeight)
+	messageLabel.Size = UDim2.fromOffset(size.X + 4, size.Y)
+	messageLabel.Text = line
+	if style == "scare" then
+		speakerLabel.TextColor3 = Color3.fromRGB(255, 100, 90)
+		messageLabel.TextColor3 = Color3.fromRGB(255, 196, 190)
+	elseif style == "warn" then
+		speakerLabel.TextColor3 = Color3.fromRGB(255, 200, 120)
+		messageLabel.TextColor3 = Color3.fromRGB(255, 236, 200)
+	else
+		speakerLabel.TextColor3 = Color3.fromRGB(176, 174, 168)
+		messageLabel.TextColor3 = WHITE
+	end
+	messageBox.GroupTransparency = 1
 	messageBox.Visible = true
+	TweenService:Create(messageBox, TweenInfo.new(0.18), { GroupTransparency = 0 }):Play()
 	task.delay(4.5, function()
 		if token == messageToken then
 			messageTween = TweenService:Create(messageBox, TweenInfo.new(0.8), { GroupTransparency = 1 })
@@ -246,10 +299,10 @@ local function refreshObjective()
 		main = escape(notes[1] or "")
 	end
 	local counter = if #tasks > 1
-		then string.format('<font color="#9b9ba3" size="17">  (%d/%d)</font>', doneCount, #tasks)
+		then string.format('<font color="#9b9ba3" size="19">  (%d/%d)</font>', doneCount, #tasks)
 		else ""
 
-	-- the task you just finished gets struck through for a moment before the next one shows
+	-- the task you just finished gets a line drawn through it, then fades into the next one
 	local finished = false
 	if lastMainLabel then
 		for _, t in tasks do
@@ -260,15 +313,50 @@ local function refreshObjective()
 	end
 	strikeToken += 1
 	local token = strikeToken
+	local nextText = main .. counter
 	if finished and lastMainLabel then
-		objectiveLabel.Text = "<s>" .. escape(lastMainLabel) .. "</s>" .. counter
-		task.delay(1.6, function()
-			if token == strikeToken then
-				objectiveLabel.Text = main .. counter
+		local old = escape(lastMainLabel)
+		task.spawn(function()
+			strikeLine.Visible = false
+			strikeLine.BackgroundTransparency = 0.05
+			objectiveLabel.TextTransparency = 0
+			objectiveLabel.TextStrokeTransparency = 0.55
+			objectiveLabel.Text = old
+			task.wait() -- TextBounds follow the new text on the next frame
+			if token ~= strikeToken then
+				return
 			end
+			local bounds = objectiveLabel.TextBounds
+			if bounds.Y > objectiveLabel.TextSize * 1.6 then
+				objectiveLabel.Text = "<s>" .. old .. "</s>" -- two lines: one drawn line would miss one
+			else
+				strikeLine.Position = UDim2.new(0.5, -bounds.X / 2 - 4, 0.5, 2)
+				strikeLine.Size = UDim2.fromOffset(0, 2)
+				strikeLine.Visible = true
+				TweenService:Create(strikeLine, TweenInfo.new(0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+					Size = UDim2.fromOffset(bounds.X + 8, 2),
+				}):Play()
+			end
+			task.wait(1.3)
+			if token ~= strikeToken then
+				return
+			end
+			local fade = TweenInfo.new(0.25)
+			TweenService:Create(objectiveLabel, fade, { TextTransparency = 1, TextStrokeTransparency = 1 }):Play()
+			TweenService:Create(strikeLine, fade, { BackgroundTransparency = 1 }):Play()
+			task.wait(0.3)
+			if token ~= strikeToken then
+				return
+			end
+			strikeLine.Visible = false
+			objectiveLabel.Text = nextText
+			TweenService:Create(objectiveLabel, TweenInfo.new(0.35), { TextTransparency = 0, TextStrokeTransparency = 0.55 }):Play()
 		end)
 	else
-		objectiveLabel.Text = main .. counter
+		strikeLine.Visible = false
+		objectiveLabel.TextTransparency = 0
+		objectiveLabel.TextStrokeTransparency = 0.55
+		objectiveLabel.Text = nextText
 	end
 	lastMainLabel = if nextTask then nextTask.label else nil
 
@@ -282,7 +370,7 @@ local function refreshObjective()
 	end
 	for _, n in notes do
 		if not (#tasks == 0 and n == notes[1]) then
-			table.insert(rows, '<font color="#a3a3ab" size="16">' .. escape(n) .. "</font>")
+			table.insert(rows, '<font color="#b4b4bc" size="19">' .. escape(n) .. "</font>")
 		end
 	end
 	objectiveList.Text = table.concat(rows, "\n")
@@ -298,6 +386,8 @@ local function build()
 		Name = "Flat404HUD",
 		ResetOnSpawn = false,
 		IgnoreGuiInset = true,
+		-- above the phone's Run/Torch buttons (0) so the open menu covers them; below the mirror scare (3)
+		DisplayOrder = 2,
 		ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
 	}, player:WaitForChild("PlayerGui"))
 
@@ -374,22 +464,58 @@ local function build()
 		LayoutOrder = 1,
 		BackgroundTransparency = 1,
 		Font = HAND_FONT,
-		TextSize = 24,
+		TextSize = 26,
 		RichText = true,
 		TextWrapped = true,
-		TextColor3 = Color3.fromRGB(240, 240, 244),
+		TextColor3 = WHITE,
 		TextStrokeColor3 = Color3.new(0, 0, 0),
 		TextStrokeTransparency = 0.55,
 		Text = "",
 	}, objFrame)
+	-- the line drawn through a finished task (refreshObjective animates it)
+	strikeLine = make("Frame", {
+		Name = "Strike",
+		AnchorPoint = Vector2.new(0, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromOffset(0, 2),
+		BackgroundColor3 = WHITE,
+		BorderSizePixel = 0,
+		Rotation = -1,
+		Visible = false,
+		ZIndex = 2,
+	}, objectiveLabel)
+	-- a thin hand-drawn rule under the next task, as wide as its words
+	objectiveRule = make("Frame", {
+		Name = "Rule",
+		LayoutOrder = 2,
+		Size = UDim2.fromOffset(120, 2),
+		BackgroundColor3 = WHITE,
+		BackgroundTransparency = 0.2,
+		BorderSizePixel = 0,
+		Rotation = -0.6,
+		Visible = false,
+	}, objFrame)
+	make("UIGradient", {
+		Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 1),
+			NumberSequenceKeypoint.new(0.12, 0.25),
+			NumberSequenceKeypoint.new(0.88, 0.25),
+			NumberSequenceKeypoint.new(1, 1),
+		}),
+	}, objectiveRule)
+	objectiveLabel:GetPropertyChangedSignal("TextBounds"):Connect(function()
+		local bounds = objectiveLabel.TextBounds
+		objectiveRule.Size = UDim2.fromOffset(math.max(60, bounds.X + 28), 2)
+		objectiveRule.Visible = objectiveLabel.Text ~= ""
+	end)
 	objectiveList = make("TextLabel", {
 		Name = "List",
 		Size = UDim2.fromScale(1, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
-		LayoutOrder = 2,
+		LayoutOrder = 3,
 		BackgroundTransparency = 1,
 		Font = HAND_FONT,
-		TextSize = 19,
+		TextSize = 21,
 		RichText = true,
 		TextWrapped = true,
 		LineHeight = 1.05,
@@ -433,48 +559,50 @@ local function build()
 		TextStrokeTransparency = 0.7,
 		Text = "NIGHT 1  ·  AMAVASAI",
 	}, clockBox)
-	itemsLabel = make("TextLabel", {
-		Size = UDim2.new(1, 0, 0, 14),
-		Position = UDim2.fromOffset(0, CLOCK_HEIGHT + 26 + 8), -- under the MENU button
-		AutomaticSize = Enum.AutomaticSize.Y,
-		BackgroundTransparency = 1,
-		Font = Enum.Font.GothamMedium,
-		TextSize = 12,
-		TextWrapped = true,
-		TextXAlignment = Enum.TextXAlignment.Right,
-		TextYAlignment = Enum.TextYAlignment.Top,
-		TextColor3 = Color3.fromRGB(230, 200, 120),
-		TextStrokeTransparency = 0.7,
-		Text = "",
-	}, clockBox)
+	-- (what the team carries is in the objective list and the lamp ring: no "carrying:" line here)
 
-	-- MENU (top right, under the clock): Reduce flashes + LOBBY live in here.
+	-- Menu (top right, under the clock): three thin lines; Reduce flashes + LOBBY live in here.
 	-- Parented to the ScreenGui itself, above the title screen, so it works before a night starts.
 	local menuButton = make("TextButton", {
 		Name = "MenuButton",
 		AnchorPoint = Vector2.new(1, 0),
-		Size = UDim2.fromOffset(64, 26),
+		Size = UDim2.fromOffset(MENU_BUTTON, MENU_BUTTON),
 		BackgroundColor3 = Color3.new(0, 0, 0),
-		BackgroundTransparency = 0.55,
+		BackgroundTransparency = 0.6,
 		AutoButtonColor = true,
-		Font = Enum.Font.GothamMedium,
-		TextSize = 12,
-		TextColor3 = Color3.fromRGB(225, 225, 230),
-		Text = "MENU",
+		Text = "",
 		ZIndex = 10,
 	}, gui)
-	corner(menuButton, 13)
+	corner(menuButton, 4)
+	local menuLines: { Frame } = {}
+	for i = 1, 3 do
+		menuLines[i] = make("Frame", {
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.new(0.5, 0, 0.5, (i - 2) * 6),
+			Size = UDim2.fromOffset(16, 2),
+			BackgroundColor3 = WHITE,
+			BackgroundTransparency = 0.1,
+			BorderSizePixel = 0,
+			ZIndex = 11,
+		}, menuButton)
+	end
 	local menuFrame = make("Frame", {
 		Name = "Menu",
 		AnchorPoint = Vector2.new(1, 0),
 		Size = UDim2.fromOffset(MENU_WIDTH, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
-		BackgroundColor3 = Color3.fromRGB(8, 8, 10),
-		BackgroundTransparency = 0.25,
+		BackgroundColor3 = Color3.fromRGB(10, 10, 12),
+		BackgroundTransparency = 0.2,
 		Visible = false,
 		ZIndex = 10,
 	}, gui)
-	corner(menuFrame, 8)
+	corner(menuFrame, 4)
+	make("UIStroke", {
+		ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+		Color = WHITE,
+		Transparency = 0.82,
+		Thickness = 1,
+	}, menuFrame)
 	make("UIPadding", {
 		PaddingLeft = UDim.new(0, 6),
 		PaddingRight = UDim.new(0, 6),
@@ -488,50 +616,59 @@ local function build()
 			Size = UDim2.new(1, 0, 0, TOGGLE_HEIGHT),
 			LayoutOrder = order,
 			BackgroundColor3 = Color3.fromRGB(255, 255, 255),
-			BackgroundTransparency = 0.94,
+			BackgroundTransparency = 0.95,
 			AutoButtonColor = true,
 			Font = Enum.Font.GothamMedium,
-			TextSize = 14,
-			TextColor3 = Color3.fromRGB(235, 235, 240),
+			TextSize = 15,
+			TextColor3 = WHITE,
+			TextXAlignment = Enum.TextXAlignment.Left,
 			Text = text,
 			ZIndex = 11,
 		}, menuFrame)
-		corner(b, 6)
+		corner(b, 3)
+		make("UIPadding", { PaddingLeft = UDim.new(0, 12) }, b)
 		return b
 	end
 	flashButton = menuItem("ReduceFlashesToggle", "Reduce flashes: OFF", 1)
 	lobbyButton = menuItem("LobbyButton", "Back to lobby", 2)
 	menuButton.Activated:Connect(function()
 		menuFrame.Visible = not menuFrame.Visible
-		menuButton.Text = if menuFrame.Visible then "CLOSE" else "MENU"
+		-- open: the outer lines turn into a cross
+		local open = menuFrame.Visible
+		menuLines[1].Rotation = if open then 45 else 0
+		menuLines[3].Rotation = if open then -45 else 0
+		menuLines[1].Position = UDim2.new(0.5, 0, 0.5, if open then 0 else -6)
+		menuLines[3].Position = UDim2.new(0.5, 0, 0.5, if open then 0 else 6)
+		menuLines[2].Visible = not open
 	end)
 
-	-- Phone battery (bottom left): small and quiet, brighter while the torch is on or it runs low
-	local bars = make("Frame", {
+	-- Phone battery (bottom left): only while the torch is on or the battery runs low (setBattery)
+	phoneBars = make("Frame", {
 		Name = "Phone",
 		AnchorPoint = Vector2.new(0, 1),
 		Position = UDim2.fromScale(0, 1),
 		Size = UDim2.fromOffset(BARS_WIDTH, BARS_HEIGHT),
 		BackgroundTransparency = 1,
+		Visible = false,
 	}, panelArea)
 	batteryText = make("TextLabel", {
 		Size = UDim2.new(1, 0, 0, 14),
 		BackgroundTransparency = 1,
-		Font = Enum.Font.GothamMedium,
+		Font = Enum.Font.GothamBold,
 		TextSize = 12,
-		TextColor3 = Color3.fromRGB(230, 230, 235),
-		TextStrokeTransparency = 0.7,
-		TextTransparency = 0.5,
+		TextColor3 = WHITE,
+		TextStrokeTransparency = 0.6,
+		TextTransparency = 0.2,
 		TextXAlignment = Enum.TextXAlignment.Left,
-		Text = "phone 100%",
-	}, bars)
+		Text = "PHONE  100%",
+	}, phoneBars)
 	local batteryBack = make("Frame", {
 		Size = UDim2.new(0, 120, 0, 2),
 		Position = UDim2.fromOffset(0, 19),
 		BackgroundColor3 = Color3.fromRGB(255, 255, 255),
 		BackgroundTransparency = 0.8,
 		BorderSizePixel = 0,
-	}, bars)
+	}, phoneBars)
 	batteryFill = make("Frame", {
 		Size = UDim2.fromScale(1, 1),
 		BackgroundColor3 = Color3.fromRGB(225, 225, 230),
@@ -575,27 +712,55 @@ local function build()
 		Text = "",
 	}, panelArea)
 
-	-- Messages: subtitles at the bottom middle (HUD.notify)
+	-- Messages: subtitles at the bottom middle (HUD.notify) on a soft band that fades out at both ends
 	messageBox = make("CanvasGroup", {
 		Name = "Subtitle",
 		AnchorPoint = Vector2.new(0.5, 1),
 		Position = UDim2.new(0.5, 0, 1, -64),
-		BackgroundColor3 = Color3.new(0, 0, 0),
-		BackgroundTransparency = 0.45,
+		BackgroundTransparency = 1,
 		GroupTransparency = 1,
 		Visible = false,
 		ZIndex = 5,
 	}, gui)
-	corner(messageBox, 6)
+	messageShade = make("Frame", {
+		Name = "Shade",
+		Size = UDim2.fromScale(1, 1),
+		BackgroundColor3 = Color3.new(0, 0, 0),
+		BackgroundTransparency = 0,
+		BorderSizePixel = 0,
+		ZIndex = 5,
+	}, messageBox)
+	make("UIGradient", {
+		Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 1),
+			NumberSequenceKeypoint.new(0.22, 0.45),
+			NumberSequenceKeypoint.new(0.78, 0.45),
+			NumberSequenceKeypoint.new(1, 1),
+		}),
+	}, messageShade)
+	speakerLabel = make("TextLabel", {
+		Name = "Speaker",
+		Position = UDim2.fromOffset(0, 8),
+		Size = UDim2.new(1, 0, 0, 14),
+		BackgroundTransparency = 1,
+		Font = SPEAKER_FONT,
+		TextSize = SPEAKER_TEXT_SIZE,
+		TextColor3 = Color3.fromRGB(176, 174, 168),
+		Text = "",
+		Visible = false,
+		ZIndex = 6,
+	}, messageBox)
 	messageLabel = make("TextLabel", {
 		Size = UDim2.fromScale(1, 1),
 		BackgroundTransparency = 1,
 		Font = MESSAGE_FONT,
 		TextSize = MESSAGE_TEXT_SIZE,
 		TextWrapped = true,
-		TextColor3 = Color3.fromRGB(240, 240, 244),
+		TextColor3 = WHITE,
+		TextStrokeColor3 = Color3.new(0, 0, 0),
+		TextStrokeTransparency = 0.7,
 		Text = "",
-		ZIndex = 5,
+		ZIndex = 6,
 	}, messageBox)
 
 	-- Big title screen (intermission / end of night)
@@ -606,24 +771,45 @@ local function build()
 		Visible = false,
 		ZIndex = 8,
 	}, gui)
+	-- typewriter title, a thin rule, then the handwritten line under it
 	titleLabel = make("TextLabel", {
-		Size = UDim2.new(1, 0, 0, 110),
-		Position = UDim2.fromScale(0, 0.3),
+		Size = UDim2.new(1, 0, 0, 80),
+		Position = UDim2.fromScale(0, 0.32),
 		BackgroundTransparency = 1,
-		Font = Enum.Font.Creepster,
-		TextSize = 96,
-		TextColor3 = Color3.fromRGB(200, 20, 20),
+		Font = TYPE_FONT,
+		TextSize = 60,
+		TextScaled = false,
+		TextWrapped = true,
+		TextColor3 = WHITE,
+		TextStrokeColor3 = Color3.new(0, 0, 0),
+		TextStrokeTransparency = 0.6,
 		Text = "",
 		ZIndex = 9,
 	}, titleBackdrop)
+	local titleRule = make("Frame", {
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 0.32, 90),
+		Size = UDim2.fromOffset(220, 1),
+		BackgroundColor3 = Color3.fromRGB(205, 70, 60),
+		BorderSizePixel = 0,
+		ZIndex = 9,
+	}, titleBackdrop)
+	make("UIGradient", {
+		Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 1),
+			NumberSequenceKeypoint.new(0.5, 0),
+			NumberSequenceKeypoint.new(1, 1),
+		}),
+	}, titleRule)
 	subtitleLabel = make("TextLabel", {
 		Size = UDim2.new(0.8, 0, 0, 120),
-		Position = UDim2.new(0.1, 0, 0.3, 120),
+		Position = UDim2.new(0.1, 0, 0.32, 104),
 		BackgroundTransparency = 1,
 		Font = HAND_FONT,
 		TextSize = 26,
 		TextWrapped = true,
-		TextColor3 = Color3.fromRGB(230, 230, 230),
+		TextYAlignment = Enum.TextYAlignment.Top,
+		TextColor3 = Color3.fromRGB(214, 210, 202),
 		Text = "",
 		ZIndex = 9,
 	}, titleBackdrop)
@@ -636,65 +822,65 @@ local function build()
 		Font = Enum.Font.GothamMedium,
 		TextSize = 14,
 		TextWrapped = true,
-		TextColor3 = Color3.fromRGB(170, 170, 178),
-		Text = "Sensitive to flashing light? Open MENU at the top right and turn on \"Reduce flashes\".",
+		TextColor3 = Color3.fromRGB(150, 148, 142),
+		Text = "Sensitive to flashing light? Open the menu (top right) and turn on \"Reduce flashes\".",
 		ZIndex = 9,
 	}, titleBackdrop)
 
 	-- Caught overlay
 	downedOverlay = make("Frame", {
 		Size = UDim2.fromScale(1, 1),
-		BackgroundColor3 = Color3.fromRGB(45, 0, 0),
-		BackgroundTransparency = 0.4,
+		BackgroundColor3 = Color3.fromRGB(26, 2, 2),
+		BackgroundTransparency = 0.3,
 		Visible = false,
 		ZIndex = 6,
 	}, gui)
 	make("TextLabel", {
 		AnchorPoint = Vector2.new(0.5, 0),
-		Size = UDim2.new(0.9, 0, 0, 80),
+		Size = UDim2.new(0.9, 0, 0, 70),
 		Position = UDim2.new(0.5, 0, 0.3, 0),
 		BackgroundTransparency = 1,
-		Font = Enum.Font.Creepster,
-		TextSize = 72,
-		TextColor3 = Color3.fromRGB(245, 235, 235),
+		Font = TYPE_FONT,
+		TextSize = 56,
+		TextColor3 = WHITE,
 		TextStrokeColor3 = Color3.fromRGB(60, 0, 0),
-		TextStrokeTransparency = 0.3,
+		TextStrokeTransparency = 0.4,
 		Text = "SHE TOOK YOU",
 		ZIndex = 7,
 	}, downedOverlay)
 	make("TextLabel", {
 		AnchorPoint = Vector2.new(0.5, 0),
-		Size = UDim2.new(0.9, 0, 0, 24),
-		Position = UDim2.new(0.5, 0, 0.3, 84),
+		Size = UDim2.new(0.9, 0, 0, 26),
+		Position = UDim2.new(0.5, 0, 0.3, 78),
 		BackgroundTransparency = 1,
-		Font = Enum.Font.GothamMedium,
-		TextSize = 16,
+		Font = HAND_FONT,
+		TextSize = 22,
 		TextWrapped = true,
-		TextColor3 = Color3.fromRGB(235, 210, 210),
+		TextColor3 = Color3.fromRGB(230, 205, 200),
 		Text = "You are dead. Press REVIVE to come back.",
 		ZIndex = 7,
 	}, downedOverlay)
 	reviveButton = make("TextButton", {
 		Name = "ReviveButton",
 		AnchorPoint = Vector2.new(0.5, 0),
-		Size = UDim2.fromOffset(200, 48),
+		Size = UDim2.fromOffset(200, 46),
 		Position = UDim2.new(0.5, 0, 0.3, 124),
-		BackgroundColor3 = Color3.fromRGB(150, 22, 22),
-		BackgroundTransparency = 0.1,
+		BackgroundColor3 = Color3.fromRGB(150, 24, 20),
+		BackgroundTransparency = 0.05,
 		AutoButtonColor = true,
 		Modal = true,
 		Font = Enum.Font.GothamBold,
-		TextSize = 18,
-		TextColor3 = Color3.fromRGB(255, 240, 240),
+		TextSize = 17,
+		TextColor3 = WHITE,
 		Text = "REVIVE",
 		ZIndex = 8,
 	}, downedOverlay)
-	corner(reviveButton, 24)
+	corner(reviveButton, 4)
 	make("UIStroke", {
 		ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
-		Color = Color3.fromRGB(255, 200, 200),
-		Transparency = 0.6,
-		Thickness = 1.5,
+		Color = Color3.fromRGB(255, 200, 190),
+		Transparency = 0.55,
+		Thickness = 1,
 	}, reviveButton)
 	reviveCountdownLabel = make("TextLabel", {
 		AnchorPoint = Vector2.new(0.5, 0),
@@ -729,26 +915,60 @@ local function build()
 		Text = "Hiding. Stay quiet.",
 		ZIndex = 7,
 	}, hiddenOverlay)
+	-- the same small dark box as a prompt (PromptUI): the key in a square, then the action
 	local leaveButton = make("TextButton", {
 		Name = "LeaveHideButton",
 		AnchorPoint = Vector2.new(0.5, 1),
-		Size = UDim2.fromOffset(150, 36),
+		Size = UDim2.fromOffset(150, 44),
 		Position = UDim2.new(0.5, 0, 1, -64),
-		BackgroundColor3 = Color3.new(0, 0, 0),
-		BackgroundTransparency = 0.45,
+		BackgroundColor3 = Color3.fromRGB(10, 10, 12),
+		BackgroundTransparency = 0.28,
 		Modal = true,
-		Font = Enum.Font.GothamMedium,
-		TextSize = 15,
-		TextColor3 = Color3.fromRGB(235, 235, 240),
-		Text = "[E]  Come out",
+		Text = "",
 		ZIndex = 8,
 	}, hiddenOverlay)
-	corner(leaveButton, 18)
+	corner(leaveButton, 4)
 	make("UIStroke", {
 		ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
-		Color = Color3.new(1, 1, 1),
-		Transparency = 0.75,
+		Color = WHITE,
+		Transparency = 0.82,
 		Thickness = 1,
+	}, leaveButton)
+	leaveKey = make("Frame", {
+		Name = "Key",
+		AnchorPoint = Vector2.new(0, 0.5),
+		Position = UDim2.new(0, 8, 0.5, 0),
+		Size = UDim2.fromOffset(28, 28),
+		BackgroundTransparency = 1,
+		ZIndex = 9,
+	}, leaveButton)
+	corner(leaveKey, 3)
+	make("UIStroke", {
+		ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+		Color = WHITE,
+		Transparency = 0.1,
+		Thickness = 1.5,
+	}, leaveKey)
+	make("TextLabel", {
+		Size = UDim2.fromScale(1, 1),
+		BackgroundTransparency = 1,
+		Font = Enum.Font.GothamBold,
+		TextSize = 15,
+		TextColor3 = WHITE,
+		Text = "E",
+		ZIndex = 9,
+	}, leaveKey)
+	make("TextLabel", {
+		Name = "Action",
+		Position = UDim2.fromOffset(46, 0),
+		Size = UDim2.new(1, -52, 1, 0),
+		BackgroundTransparency = 1,
+		Font = Enum.Font.GothamMedium,
+		TextSize = 17,
+		TextColor3 = WHITE,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		Text = "Come out",
+		ZIndex = 9,
 	}, leaveButton)
 	-- COME OUT button, or E anywhere while hidden (the Leave prompt only shows while you look at the spot)
 	local leaveHide = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("LeaveHide") :: RemoteEvent
@@ -788,11 +1008,11 @@ local function build()
 		Size = UDim2.new(0.9, 0, 0, 62),
 		Position = UDim2.new(0.5, 0, 1, -206),
 		BackgroundTransparency = 1,
-		Font = Enum.Font.Creepster,
-		TextSize = 54,
-		TextColor3 = Color3.fromRGB(255, 225, 225),
-		TextStrokeColor3 = Color3.new(0, 0, 0),
-		TextStrokeTransparency = 0.2,
+		Font = TYPE_FONT,
+		TextSize = 52,
+		TextColor3 = WHITE,
+		TextStrokeColor3 = Color3.fromRGB(70, 0, 0),
+		TextStrokeTransparency = 0.25,
 		Text = "BREAK FREE!",
 		ZIndex = 7,
 	}, struggleOverlay)
@@ -817,7 +1037,7 @@ local function build()
 		BorderSizePixel = 0,
 		ZIndex = 7,
 	}, struggleOverlay)
-	corner(struggleBarBg, 5)
+	corner(struggleBarBg, 2)
 	make("UIStroke", { Color = Color3.fromRGB(220, 150, 150), Thickness = 1.5, Transparency = 0.4 }, struggleBarBg)
 	struggleBarFill = make("Frame", {
 		Size = UDim2.fromScale(0, 1),
@@ -825,7 +1045,7 @@ local function build()
 		BorderSizePixel = 0,
 		ZIndex = 8,
 	}, struggleBarBg)
-	corner(struggleBarFill, 5)
+	corner(struggleBarFill, 2)
 	struggleButton = make("TextButton", {
 		Name = "StruggleButton",
 		AnchorPoint = Vector2.new(0.5, 1),
@@ -841,7 +1061,7 @@ local function build()
 		Text = "TAP / [E]",
 		ZIndex = 8,
 	}, struggleOverlay)
-	corner(struggleButton, 38)
+	corner(struggleButton, 6)
 	make("UIStroke", {
 		ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
 		Color = Color3.fromRGB(255, 215, 215),
@@ -871,13 +1091,14 @@ local function build()
 		local right = topLeft.X + PANEL_MARGIN + width
 		local menuTop = topLeft.Y + PANEL_GAP + CLOCK_HEIGHT
 		menuButton.Position = UDim2.fromOffset(right, menuTop)
-		menuFrame.Position = UDim2.fromOffset(right, menuTop + 26 + 6)
+		menuFrame.Position = UDim2.fromOffset(right, menuTop + MENU_BUTTON + 6)
 
 		controlsHint.Size = UDim2.fromOffset(math.min(HINT_WIDTH, math.max(0, width - BARS_WIDTH - PANEL_GAP)), 16)
 	end
 
 	local function updateControlsHint(inputType: Enum.UserInputType)
 		local inputName = inputType.Name
+		leaveKey.Visible = inputType ~= Enum.UserInputType.Touch and string.sub(inputName, 1, 7) ~= "Gamepad"
 		if inputType == Enum.UserInputType.Touch then
 			controlsHint.Visible = false
 		elseif string.sub(inputName, 1, 7) == "Gamepad"
@@ -944,8 +1165,6 @@ local hintUntil = 0
 local function refreshAll()
 	clockLabel.Text = formatClock(gameState:GetAttribute("Clock") or 0)
 	refreshObjective()
-	local items = gameState:GetAttribute("Items") or ""
-	itemsLabel.Text = if items ~= "" then "carrying: " .. items else ""
 	local phase = gameState:GetAttribute("Phase")
 	if phase ~= lastPhase then
 		lastPhase = phase

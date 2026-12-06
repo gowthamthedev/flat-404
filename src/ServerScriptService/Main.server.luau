@@ -6,4 +6,16 @@ if mode == "Lobby" then
 	require(Modules:WaitForChild("Lobby")).start()
 else
 	require(Modules:WaitForChild("GameManager")).start()
+	-- Lamp finale + morning report (optional: if a module is missing or fails, the night runs exactly as before)
+	for _, name in { "NightReport", "LampFinale" } do
+		local module = Modules:FindFirstChild(name)
+		if module then
+			local ok, err = pcall(function()
+				require(module).start()
+			end)
+			if not ok then
+				warn("[Flat404] " .. name .. " did not start: " .. tostring(err))
+			end
+		end
+	end
 end

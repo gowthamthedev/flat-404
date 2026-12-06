@@ -95,7 +95,7 @@ function Garland.Setup(ctx)
 			ctx.markBusy(player, 0)
 			thread.want(false)
 			hang.want(true)
-			ctx.State.notify(player, "The garland is ready. Hold E to hang it on the photo.", "info")
+			ctx.State.notify(player, "The garland is ready. Hang it on the photo.", "info")
 		end
 		progress()
 	end)

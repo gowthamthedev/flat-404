@@ -48,7 +48,7 @@ function Radio.Setup(ctx)
 		local off = math.abs(dial - target)
 		off = math.min(off, stations - off) -- the dial goes round
 		local text = if off == 0
-			then "Her song comes through, clear and sweet. Leave it here (hold R)."
+			then "Her song comes through, clear and sweet. Leave it on."
 			elseif off == 1 then "A tune, faint under the static. Close."
 			else "Only static."
 		ctx.State.notify(player, text, "info")

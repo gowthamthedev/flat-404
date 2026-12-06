@@ -113,6 +113,7 @@ Config.Lobby = {
 	-- teleported from the lobby's START always gets the game.
 	StudioMode = "Lobby",
 	MaxRoomSize = 4, -- the night is for 1-4 players
+	PhoneLayoutBelowScale = 0.75, -- the lobby panel uses its phone layout when the computer one would be smaller than this
 	CodeLength = 5,
 	CodeChars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789", -- no 0/O or 1/I to mix up
 	StartCountdown = 3, -- seconds between START and the teleport
@@ -876,6 +877,14 @@ Config.TVFallbackSlides = {
 	"SHE IS BEHIND THE SOFA.\n\nTURN AROUND.",
 }
 
+-- SCREEN LOOK (ClientModules/PromptUI: our own prompt boxes instead of Roblox's default)
+Config.UI = {
+	CustomPrompts = true, -- false = Roblox's default prompt boxes
+	PromptOutline = true, -- thin white outline on the thing whose prompt is showing
+	OutlineTransparency = 0.3,
+	OutlineMaxStuds = 24, -- bigger things (walls, whole rooms) get no outline
+}
+
 -- LAMP FINALE + MORNING REPORT (Modules/LampFinale, NightReport, LampBest; ClientModules/LampFinale, LampRing, LampFilm, MorningReport, FinaleUI)
 Config.LampFinale = {
 	Enabled = true, -- false = the teammate's own 4 s hold (Config.Lamp.HoldSeconds) lights the lamp; the report still runs
@@ -917,6 +926,7 @@ Config.LampFinale = {
 	LobbyConfirmSeconds = 3,
 	RingDisplayOrder = 30, CardDisplayOrder = 45, FilmDisplayOrder = 58,
 	UIMinScale = 0.85, UIMaxScale = 1.3,
+	UIMinScaleShort = 0.72, ShortScreenHeight = 430, -- landscape phones: smaller card text, more rows on screen
 	BestStoreName = "Flat404LampBest", -- key "u_"..UserId, value {v=1, c=minutes, t=os.time()}; "_Studio" is appended in Studio
 }
 

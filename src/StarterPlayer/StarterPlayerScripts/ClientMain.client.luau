@@ -18,6 +18,12 @@ task.spawn(require(Modules:WaitForChild("Shaders")).init, mode)
 task.spawn(require(Modules:WaitForChild("Weather")).init, mode) -- the storm
 task.spawn(require(Modules:WaitForChild("Footsteps")).init, mode) -- everyone's footsteps, by floor
 task.spawn(require(Modules:WaitForChild("Cutscene")).init, mode) -- the opening film of a room's first night
+task.spawn(function() -- our own prompt boxes (key + action) and the white outline on usable things
+	local m = Modules:WaitForChild("PromptUI", 5)
+	if m then
+		require(m).init()
+	end
+end)
 
 if mode == "Lobby" then
 	require(Modules:WaitForChild("LobbyUI")).init()
@@ -44,6 +50,12 @@ else
 	require(Modules:WaitForChild("Breath")).init() -- hold your breath when her hand reaches into your hiding spot
 	require(Modules:WaitForChild("AdminPanel")).init() -- developer testing panel (only builds for admins)
 	require(Modules:WaitForChild("Scares")).init() -- her face in a mirror, a whisper behind you
+	task.spawn(function() -- the shared lamp ring, the lamp-lit film and the morning report (optional)
+		local m = Modules:WaitForChild("LampFinale", 5)
+		if m then
+			require(m).init()
+		end
+	end)
 
 	-- No resetting your character to escape the ghost :)
 	task.spawn(function()

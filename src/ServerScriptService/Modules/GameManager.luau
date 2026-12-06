@@ -320,7 +320,7 @@ local function updateObjectives()
 	if not tvStarted then
 		State.set(
 			"Objective",
-			"[  ] Step inside Flat 404\n[  ] Look around before 9:00 PM\n\nThe power is out. Press F for your phone torch."
+			"[  ] Step inside Flat 404\n[  ] Look around before 9:00 PM\n\nThe power is out. Turn on your phone torch."
 		)
 		return
 	end

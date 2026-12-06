@@ -826,7 +826,8 @@ end
 
 function Scares.lampBeatReady(): boolean
 	-- The lamp waits only for a running beat (the mirror) to finish; a missed earlier beat never blocks the win.
-	return not story.Guided or Scares.storyBeatRemaining() <= 0
+	-- Once the Lamp beat itself has started, holding the lamp must stay ready.
+	return not story.Guided or nextBeat > #story.BeatOrder or Scares.storyBeatRemaining() <= 0
 end
 
 function Scares.tryArrival(force: boolean?): boolean

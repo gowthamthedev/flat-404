@@ -168,6 +168,7 @@ local function buildGui()
 		Name = "Flat404Cutscene",
 		DisplayOrder = 60, -- over the HUD and every other screen
 		IgnoreGuiInset = true,
+		ScreenInsets = Enum.ScreenInsets.None, -- the black bars reach every edge, even past a phone's camera hole
 		ResetOnSpawn = false,
 		Enabled = false,
 	}, player:WaitForChild("PlayerGui"))
@@ -230,10 +231,10 @@ local function buildGui()
 	skipButton = make("TextButton", {
 		Name = "Skip",
 		AnchorPoint = Vector2.new(1, 1),
-		Position = UDim2.new(1, -18, 1, -14),
+		Position = UDim2.new(1, -52, 1, -14), -- clear of a phone's rounded corner
 		Size = UDim2.fromOffset(132, 46),
-		BackgroundColor3 = Color3.fromRGB(28, 28, 32),
-		BackgroundTransparency = 0.25,
+		BackgroundColor3 = Color3.fromRGB(14, 14, 18),
+		BackgroundTransparency = 0.15,
 		BorderSizePixel = 0,
 		AutoButtonColor = true,
 		Font = Enum.Font.GothamBold,
@@ -243,8 +244,8 @@ local function buildGui()
 		Visible = false,
 		ZIndex = 5,
 	}, gui)
-	make("UICorner", { CornerRadius = UDim.new(0, 8) }, skipButton)
-	make("UIStroke", { Color = Color3.fromRGB(150, 146, 136), Thickness = 1.5 }, skipButton)
+	make("UICorner", { CornerRadius = UDim.new(0, 3) }, skipButton)
+	make("UIStroke", { Color = Color3.fromRGB(240, 232, 214), Thickness = 1.5, Transparency = 0.45 }, skipButton)
 end
 
 -- THE WORLD'S EXTRAS --------------------------------------------------------------------------------
