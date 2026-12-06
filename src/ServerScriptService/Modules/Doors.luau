@@ -71,7 +71,8 @@ end
 
 -- silent: no sound at all. byGhost: creaks, but makes no "noise" the ghost
 -- would hear (otherwise she would chase the sound of her own doors).
-function Doors.setOpen(name: string, open: boolean, silent: boolean?, byGhost: boolean?)
+-- seconds: how long the swing takes (default Config.Doors.SwingSeconds).
+function Doors.setOpen(name: string, open: boolean, silent: boolean?, byGhost: boolean?, seconds: number?)
 	local door = doors[name]
 	if not door or door.open == open then
 		return
@@ -80,7 +81,7 @@ function Doors.setOpen(name: string, open: boolean, silent: boolean?, byGhost: b
 	refreshPrompt(door)
 	local tween = TweenService:Create(
 		door.angle,
-		TweenInfo.new(Config.Doors.SwingSeconds, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+		TweenInfo.new(seconds or Config.Doors.SwingSeconds, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
 		{ Value = if open then OPEN_ANGLE else 0 }
 	)
 	if door.tween then

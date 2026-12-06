@@ -566,4 +566,61 @@ Config.Admin = {
 	AllowInStudio = true,
 }
 
+-- World scares (ServerScriptService/Modules/Scares): small creepy things around the flat during the night.
+-- They never hurt anyone. One happens to one player every MinGap..MaxGap seconds, not while she is hunting.
+Config.WorldScares = {
+	Enabled = true,
+	FirstAfterSeconds = 60, -- the first one comes this long after the TV serial ends
+	MinGap = 45, -- seconds between scares
+	MaxGap = 80,
+	RetrySeconds = 8, -- she was busy, or nothing could happen: try again this soon
+	-- how often each kind is picked (0 = never). The same kind never happens twice in a row.
+	Weights = { Door = 3, Footprints = 3, Anklets = 2, Mirror = 2, Whisper = 2 },
+	Door = {
+		MinDistance = 6, -- an OPEN door this far from you (studs) slowly creaks shut
+		MaxDistance = 25,
+		KeepClear = 4, -- never a door someone is standing in
+		CloseSeconds = 3.5, -- how slowly it swings shut
+	},
+	Footprints = {
+		Steps = 8, -- wet footprints walking up to you
+		MinSteps = 4, -- no room for this many? pick another scare
+		Stride = 1.15, -- studs between prints
+		Gap = 0.28, -- left / right foot apart
+		StopShort = 1.3, -- the last print is this far from you
+		StepSeconds = 0.4,
+		HoldSeconds = 6, -- they stay this long, then dry away
+		FadeSeconds = 9,
+		Width = 0.42,
+		Length = 0.95,
+		Color = Color3.fromRGB(28, 30, 34),
+		Transparency = 0.25,
+	},
+	Anklets = {
+		MinDistance = 8, -- her anklets jingle past this far from you (often in the next room)
+		MaxDistance = 14,
+		Travel = 10, -- studs they move
+		Seconds = 4,
+		Volume = 0.8,
+	},
+	Mirror = {
+		MaxDistance = 25, -- only a mirror this close to you is picked
+		SeeDistance = 14, -- she shows when you look into it from this close
+		LookDot = 0.85, -- how straight at it you must look (1 = dead centre)
+		WaitSeconds = 25, -- you never looked: nothing happens
+		Delay = 0.35, -- you look a moment before she is there
+		ShowSeconds = 0.9,
+		StartDistance = 3.2, -- she leans in toward the glass while she shows
+		EndDistance = 2.4,
+		FaceScale = 1.15, -- bigger = her face fills more of the glass
+		Transparency = 0.12,
+		Volume = 0.7,
+	},
+	Whisper = {
+		Volume = 1,
+	},
+	-- mirror glass parts in the map (see-through ones are skipped)
+	MirrorNames = { "Mirror", "SilveredGlass", "ExposedGlass", "SteelBeero_Mirror", "DressingTable_Mirror" },
+}
+
 return Config

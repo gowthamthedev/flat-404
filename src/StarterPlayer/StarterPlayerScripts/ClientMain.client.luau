@@ -42,6 +42,7 @@ else
 	task.spawn(SoundUtil.preloadAll)
 	require(Modules:WaitForChild("Breath")).init() -- hold your breath when her hand reaches into your hiding spot
 	require(Modules:WaitForChild("AdminPanel")).init() -- developer testing panel (only builds for admins)
+	require(Modules:WaitForChild("Scares")).init() -- her face in a mirror, a whisper behind you
 
 	-- No resetting your character to escape the ghost :)
 	task.spawn(function()

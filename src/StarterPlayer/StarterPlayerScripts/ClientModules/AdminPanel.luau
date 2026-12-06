@@ -291,6 +291,14 @@ local function build()
 		fire("godMode", not current)
 	end)
 
+	-- SCARES (the small world scares, on you, right now)
+	addHeader("SCARES")
+	for _, kind in { "Door", "Footprints", "Anklets", "Mirror", "Whisper" } do
+		addButton(kind, function()
+			fire("scareNow", kind)
+		end)
+	end
+
 	-- TEAM
 	addHeader("TEAM")
 	addButton("Give lamp items", function()

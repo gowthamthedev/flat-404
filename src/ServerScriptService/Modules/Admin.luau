@@ -16,6 +16,7 @@ local RoutineManager = require(Modules:WaitForChild("RoutineManager"))
 local Items = require(Modules:WaitForChild("Items"))
 local PlayerService = require(Modules:WaitForChild("PlayerService"))
 local Hide = require(Modules:WaitForChild("Hide"))
+local Scares = require(Modules:WaitForChild("Scares"))
 
 local Admin = {}
 
@@ -159,6 +160,15 @@ local function handleCommand(player: Player, name: any, arg: any)
 		end
 		character:PivotTo(marker.CFrame + Vector3.new(0, 3, 0))
 		State.notify(player, "Teleported to " .. arg .. ".", "info")
+	elseif name == "scareNow" then
+		-- arg = "Door" | "Footprints" | "Anklets" | "Mirror" | "Whisper", or nil for a random one
+		local kind = if typeof(arg) == "string" then arg else nil
+		local done = Scares.trigger(player, kind)
+		if done == "Mirror" then
+			State.notify(player, "Mirror scare armed: look into the nearest mirror.", "info")
+		elseif not done then
+			State.notify(player, "Couldn't do that scare here (no open door / mirror / room nearby).", "info")
+		end
 	elseif name == "win" or (name == "night" and arg == "win") then
 		if getGameManager().debugFinish("lamp") then
 			State.notify(player, "Ending night: win (lamp lit).", "info")

@@ -19,8 +19,8 @@ State.Folder = folder
 State.Remotes = {} :: { [string]: RemoteEvent }
 
 -- Client -> Server: TorchToggle(on), SetSetting(name, value), BackToLobby(), Breath(holding), ReviveRequest(), LeaveHide(), AdminCommand(name, arg)
--- Server -> Client: Notify(text, style), Caught(ghostModel), Revived(), Scare(kind, payload)
-for _, name in { "TorchToggle", "Notify", "Caught", "Revived", "Scare", "SetSetting", "BackToLobby", "Breath", "ReviveRequest", "LeaveHide", "AdminCommand" } do
+-- Server -> Client: Notify(text, style), Caught(ghostModel), Revived(), Scare(kind, payload), WorldScare(kind, payload)
+for _, name in { "TorchToggle", "Notify", "Caught", "Revived", "Scare", "SetSetting", "BackToLobby", "Breath", "ReviveRequest", "LeaveHide", "AdminCommand", "WorldScare" } do
 	local remote = Instance.new("RemoteEvent")
 	remote.Name = name
 	remote.Parent = remoteFolder

@@ -29,6 +29,7 @@ Welcome to **Flat 404**! This is a 1–4 player co-op horror game inspired by th
 *(First-person camera is locked. Touch buttons on mobile and controller bindings are built in.)*
 
 - **Hiding Spots:** Under the cot, inside the *beero* (steel cupboard), behind the store-room chest, and behind the black Sintex tank/drum in the bathroom. If she **sees** you hide nearby, she will drag you out!
+- **Scary moments around the flat:** about a minute after the TV serial, and then every 45–80 s, one player gets a small scare that never hurts: an open door near you slowly creaks shut, wet bare footprints walk up to your feet and dry away, her anklets jingle past in the next room, her face shows in a mirror you look into, or a whisper comes from right behind your head. Nothing happens while she is chasing, dragging or searching someone. Tune it in `Config.WorldScares` (code: `ServerScriptService > Modules > Scares` and `StarterPlayer > StarterPlayerScripts > ClientModules > Scares`).
 - **Ghost AI States:** `Idle` (before 9 PM), `Wander`, `Investigate` (heard a noise), `Chase` (sees you), `Extract` (drags you out of hiding), and `Vanished` (pauses briefly after catching someone). Tunables live in `src/ReplicatedStorage/Shared/Config.luau`.
 
 ---
@@ -121,6 +122,7 @@ Open `ReplicatedStorage > Shared > Config` (in Studio) or `src/ReplicatedStorage
 3. `Config.Phone.TorchDrainPerSecond = 2.2` — Lower this (e.g., `1.0`) so your phone battery lasts longer.
 4. `Config.Player.SprintSpeed = 17` — Raise this (e.g., `20`) so players run faster.
 5. `Config.Ghost.SightRange = 38` — Lower this (e.g., `28`) if the ghost spots players from too far away.
+6. `Config.WorldScares.MinGap = 45` / `MaxGap = 80` — the seconds between the small scares around the flat. `Weights` sets how often each kind happens (0 = never).
 
 ---
 
@@ -145,5 +147,6 @@ Open `ReplicatedStorage > Shared > Config` (in Studio) or `src/ReplicatedStorage
 In Studio (and for the user ids in `Config.Admin.UserIds` in live games) you get a small **ADMIN** button at the top left; **F2** also opens it.
 - **TIME:** +10 / +30 / +60 minutes, Skip TV serial (wakes her up straight away).
 - **GHOST:** Come to me (if you are hiding she walks to your spot and searches it), Search my spot now, Send her away, Freeze ghost, God mode (she ignores you).
+- **SCARES:** Door, Footprints, Anklets, Mirror, Whisper — does that scare on you right now (Door needs an open door 6–25 studs away; Mirror needs a mirror nearby, then look into it).
 - **TEAM:** Give lamp items, Finish all routines.  **ME:** Kill me, Revive me.  **TELEPORT:** hall and every hiding spot.  **NIGHT:** Win / Lose.
 Scripts: `ServerScriptService/Modules/Admin.luau` (every command is checked on the server) and `ClientModules/AdminPanel.luau`.

@@ -8201,6 +8201,63 @@ Config.Admin = {
 	AllowInStudio = true,
 }
 
+-- World scares (ServerScriptService/Modules/Scares): small creepy things around the flat during the night.
+-- They never hurt anyone. One happens to one player every MinGap..MaxGap seconds, not while she is hunting.
+Config.WorldScares = {
+	Enabled = true,
+	FirstAfterSeconds = 60, -- the first one comes this long after the TV serial ends
+	MinGap = 45, -- seconds between scares
+	MaxGap = 80,
+	RetrySeconds = 8, -- she was busy, or nothing could happen: try again this soon
+	-- how often each kind is picked (0 = never). The same kind never happens twice in a row.
+	Weights = { Door = 3, Footprints = 3, Anklets = 2, Mirror = 2, Whisper = 2 },
+	Door = {
+		MinDistance = 6, -- an OPEN door this far from you (studs) slowly creaks shut
+		MaxDistance = 25,
+		KeepClear = 4, -- never a door someone is standing in
+		CloseSeconds = 3.5, -- how slowly it swings shut
+	},
+	Footprints = {
+		Steps = 8, -- wet footprints walking up to you
+		MinSteps = 4, -- no room for this many? pick another scare
+		Stride = 1.15, -- studs between prints
+		Gap = 0.28, -- left / right foot apart
+		StopShort = 1.3, -- the last print is this far from you
+		StepSeconds = 0.4,
+		HoldSeconds = 6, -- they stay this long, then dry away
+		FadeSeconds = 9,
+		Width = 0.42,
+		Length = 0.95,
+		Color = Color3.fromRGB(28, 30, 34),
+		Transparency = 0.25,
+	},
+	Anklets = {
+		MinDistance = 8, -- her anklets jingle past this far from you (often in the next room)
+		MaxDistance = 14,
+		Travel = 10, -- studs they move
+		Seconds = 4,
+		Volume = 0.8,
+	},
+	Mirror = {
+		MaxDistance = 25, -- only a mirror this close to you is picked
+		SeeDistance = 14, -- she shows when you look into it from this close
+		LookDot = 0.85, -- how straight at it you must look (1 = dead centre)
+		WaitSeconds = 25, -- you never looked: nothing happens
+		Delay = 0.35, -- you look a moment before she is there
+		ShowSeconds = 0.9,
+		StartDistance = 3.2, -- she leans in toward the glass while she shows
+		EndDistance = 2.4,
+		FaceScale = 1.15, -- bigger = her face fills more of the glass
+		Transparency = 0.12,
+		Volume = 0.7,
+	},
+	Whisper = {
+		Volume = 1,
+	},
+	-- mirror glass parts in the map (see-through ones are skipped)
+	MirrorNames = { "Mirror", "SilveredGlass", "ExposedGlass", "SteelBeero_Mirror", "DressingTable_Mirror" },
+}
+
 return Config
 ]]></ProtectedString>
         </Properties>
@@ -8430,6 +8487,7 @@ local RoutineManager = require(Modules:WaitForChild("RoutineManager"))
 local Items = require(Modules:WaitForChild("Items"))
 local PlayerService = require(Modules:WaitForChild("PlayerService"))
 local Hide = require(Modules:WaitForChild("Hide"))
+local Scares = require(Modules:WaitForChild("Scares"))
 
 local Admin = {}
 
@@ -8573,6 +8631,15 @@ local function handleCommand(player: Player, name: any, arg: any)
 		end
 		character:PivotTo(marker.CFrame + Vector3.new(0, 3, 0))
 		State.notify(player, "Teleported to " .. arg .. ".", "info")
+	elseif name == "scareNow" then
+		-- arg = "Door" | "Footprints" | "Anklets" | "Mirror" | "Whisper", or nil for a random one
+		local kind = if typeof(arg) == "string" then arg else nil
+		local done = Scares.trigger(player, kind)
+		if done == "Mirror" then
+			State.notify(player, "Mirror scare armed: look into the nearest mirror.", "info")
+		elseif not done then
+			State.notify(player, "Couldn't do that scare here (no open door / mirror / room nearby).", "info")
+		end
 	elseif name == "win" or (name == "night" and arg == "win") then
 		if getGameManager().debugFinish("lamp") then
 			State.notify(player, "Ending night: win (lamp lit).", "info")
@@ -8688,7 +8755,8 @@ end
 
 -- silent: no sound at all. byGhost: creaks, but makes no "noise" the ghost
 -- would hear (otherwise she would chase the sound of her own doors).
-function Doors.setOpen(name: string, open: boolean, silent: boolean?, byGhost: boolean?)
+-- seconds: how long the swing takes (default Config.Doors.SwingSeconds).
+function Doors.setOpen(name: string, open: boolean, silent: boolean?, byGhost: boolean?, seconds: number?)
 	local door = doors[name]
 	if not door or door.open == open then
 		return
@@ -8697,7 +8765,7 @@ function Doors.setOpen(name: string, open: boolean, silent: boolean?, byGhost: b
 	refreshPrompt(door)
 	local tween = TweenService:Create(
 		door.angle,
-		TweenInfo.new(Config.Doors.SwingSeconds, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+		TweenInfo.new(seconds or Config.Doors.SwingSeconds, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
 		{ Value = if open then OPEN_ANGLE else 0 }
 	)
 	if door.tween then
@@ -8892,6 +8960,7 @@ local Settings = require(Modules:WaitForChild("Settings"))
 local Party = require(Modules:WaitForChild("Party"))
 local Storm = require(Modules:WaitForChild("Storm"))
 local Admin = require(Modules:WaitForChild("Admin"))
+local Scares = require(Modules:WaitForChild("Scares"))
 
 local GameManager = {}
 
@@ -9241,6 +9310,7 @@ local function runTVEvent()
 	RoutineManager.begin() -- her routines can be done from now on
 	State.scareAll("tv_end")
 	Ghost.activate()
+	Scares.start() -- small creepy things around the flat from now on
 	State.notifyAll("You hear anklets... kolusu. Valli is inside the flat.", "scare")
 	task.delay(4, function()
 		if not roundOver then
@@ -9318,6 +9388,7 @@ end
 local function endNight()
 	cancelTV()
 	RoutineManager.stop()
+	Scares.stop()
 	if roundResult ~= "win" then
 		-- Stop her hunting during the end screen (banish handles the win).
 		Ghost.freeze()
@@ -9426,6 +9497,7 @@ function GameManager.start()
 	StoreShift.init(map)
 	RoutineManager.init(map)
 	Admin.init()
+	Scares.init(map)
 	setupFlavour()
 	setupLamp()
 
@@ -15170,6 +15242,380 @@ return Windows
       </Item>
       <Item class="ModuleScript" referent="RBX000001D4">
         <Properties>
+          <string name="Name">Scares</string>
+          <ProtectedString name="Source"><![CDATA[-- Scares: small creepy things that happen around the flat on their own while you do her chores.
+-- They never hurt anyone. Every so often (Config.WorldScares) one player is picked and ONE of these happens:
+--   Door       an open door near you slowly creaks shut by itself
+--   Footprints wet footprints appear one by one, walk up to you, stop at your feet, then dry away
+--   Anklets    her anklets (kolusu) jingle past in the next room, then stop
+--   Mirror     look into a nearby mirror and her face is in it for a moment (client: ClientModules/Scares)
+--   Whisper    a whisper right behind your head (client)
+-- Door, Footprints and Anklets happen in the world (everyone nearby sees / hears them);
+-- Mirror and Whisper are sent only to that player with the "WorldScare" remote.
+-- Nothing happens while she is chasing, taking, or searching someone.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TweenService = game:GetService("TweenService")
+local Debris = game:GetService("Debris")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared:WaitForChild("Config"))
+local SoundUtil = require(Shared:WaitForChild("SoundUtil"))
+
+local Modules = script.Parent
+local State = require(Modules:WaitForChild("State"))
+local Doors = require(Modules:WaitForChild("Doors"))
+local Ghost = require(Modules:WaitForChild("Ghost"))
+
+local Scares = {}
+
+local cfg = Config.WorldScares
+local map: Instance
+local folder: Folder -- footprints and anklet sounds live here, cleared at the end of a night
+local running = 0 -- bumped on start/stop so an old loop knows to quit
+local lastKind: string? = nil
+local random = Random.new()
+
+local BUSY_STATES = { Chase = true, Extract = true, Approach = true, Search = true }
+
+local function rootOf(player: Player): BasePart?
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	if not humanoid or humanoid.Health <= 0 or not root then
+		return nil
+	end
+	return root :: BasePart
+end
+
+-- Can this player get a scare right now? (alive, standing, not hiding)
+local function canScare(player: Player): boolean
+	return rootOf(player) ~= nil
+		and player:GetAttribute("Downed") ~= true
+		and player:GetAttribute("Hidden") ~= true
+		and player:GetAttribute("BreathSearch") ~= true
+end
+
+local function ghostBusy(): boolean
+	local model = Ghost.getModel()
+	return model ~= nil and BUSY_STATES[model:GetAttribute("BrainState")] == true
+end
+
+local function rayParams(): RaycastParams
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	local ignore: { Instance } = { folder }
+	for _, p in Players:GetPlayers() do
+		if p.Character then
+			table.insert(ignore, p.Character)
+		end
+	end
+	local model = Ghost.getModel()
+	if model then
+		table.insert(ignore, model)
+	end
+	params.FilterDescendantsInstances = ignore
+	params.RespectCanCollide = true
+	return params
+end
+
+local function flat(v: Vector3): Vector3
+	return Vector3.new(v.X, 0, v.Z)
+end
+
+------------------------------------------------------------------ Door
+local function scareDoor(player: Player): boolean
+	local root = rootOf(player)
+	local doorsFolder = map:FindFirstChild("Doors")
+	if not root or not doorsFolder then
+		return false
+	end
+	local c = cfg.Door
+	local options = {}
+	for _, door in doorsFolder:GetChildren() do
+		if door:IsA("BasePart") and Doors.isOpen(door.Name) then
+			local d = flat(door.Position - root.Position).Magnitude
+			local someoneInDoorway = false
+			for _, p in Players:GetPlayers() do
+				local r = rootOf(p)
+				if r and flat(r.Position - door.Position).Magnitude < c.KeepClear then
+					someoneInDoorway = true
+				end
+			end
+			if d >= c.MinDistance and d <= c.MaxDistance and not someoneInDoorway then
+				table.insert(options, door.Name)
+			end
+		end
+	end
+	if #options == 0 then
+		return false
+	end
+	-- byGhost = true: it creaks, but the ghost does not come to check the sound
+	Doors.setOpen(options[random:NextInteger(1, #options)], false, false, true, c.CloseSeconds)
+	return true
+end
+
+------------------------------------------------------------------ Footprints
+-- One bare wet foot: the ball of the foot and the heel, two flat ovals (`at` faces the way she walks).
+local function makePrint(at: CFrame): { BasePart }
+	local c = cfg.Footprints
+	local parts = {}
+	for _, piece in {
+		{ size = Vector3.new(c.Width, 0.04, c.Length * 0.58), offset = -c.Length * 0.2 }, -- ball of the foot (front)
+		{ size = Vector3.new(c.Width * 0.72, 0.04, c.Length * 0.36), offset = c.Length * 0.32 }, -- heel (back)
+	} do
+		local p = Instance.new("Part")
+		p.Name = "WetFootprint"
+		p.Anchored = true
+		p.CanCollide = false
+		p.CanQuery = false
+		p.CanTouch = false
+		p.CastShadow = false
+		p.Size = piece.size
+		p.Color = c.Color
+		p.Material = Enum.Material.Glass
+		p.Reflectance = 0.35
+		p.Transparency = 1
+		p.CFrame = at * CFrame.new(0, 0, piece.offset)
+		local mesh = Instance.new("SpecialMesh")
+		mesh.MeshType = Enum.MeshType.Sphere -- a flat oval
+		mesh.Parent = p
+		p.Parent = folder
+		TweenService:Create(p, TweenInfo.new(0.25), { Transparency = c.Transparency }):Play()
+		table.insert(parts, p)
+	end
+	return parts
+end
+
+local function scareFootprints(player: Player): boolean
+	local root = rootOf(player)
+	if not root then
+		return false
+	end
+	local c = cfg.Footprints
+	local params = rayParams()
+	local look = flat(root.CFrame.LookVector)
+	look = if look.Magnitude > 0.01 then look.Unit else Vector3.new(0, 0, -1)
+	local waist = root.Position
+	-- find a clear line on the floor leading to you, in front of you if we can (so you watch them come)
+	local needed = c.Steps * c.Stride + c.StopShort
+	local best: Vector3? = nil
+	local bestLength = 0
+	for _, degrees in { 0, 25, -25, 50, -50, 80, -80, 120, -120, 180 } do
+		local dir = CFrame.Angles(0, math.rad(degrees), 0):VectorToWorldSpace(look)
+		local hit = workspace:Raycast(waist, dir * needed, params)
+		local length = if hit then (hit.Position - waist).Magnitude - 1 else needed
+		if length >= needed - 0.01 then
+			best, bestLength = dir, length
+			break
+		elseif length > bestLength then
+			best, bestLength = dir, length
+		end
+	end
+	local steps = if best then math.min(c.Steps, math.floor((bestLength - c.StopShort) / c.Stride)) else 0
+	if not best or steps < c.MinSteps then
+		return false
+	end
+	local dir = best :: Vector3
+	local walk = -dir -- the feet walk toward you
+	task.spawn(function()
+		local prints = {}
+		for i = steps, 1, -1 do -- far ones first
+			local spot = waist + dir * (c.StopShort + (i - 1) * c.Stride)
+			local side = walk:Cross(Vector3.yAxis).Unit * (if i % 2 == 0 then c.Gap else -c.Gap)
+			spot += side
+			local down = workspace:Raycast(spot + Vector3.new(0, 1, 0), Vector3.new(0, -8, 0), params)
+			if down then
+				local floor = down.Position + Vector3.new(0, 0.03, 0)
+				local turn = math.rad(random:NextNumber(-8, 8))
+				local cf = CFrame.lookAt(floor, floor + walk) * CFrame.Angles(0, turn, 0)
+				table.insert(prints, makePrint(cf))
+			end
+			task.wait(c.StepSeconds)
+		end
+		task.wait(c.HoldSeconds)
+		for _, foot in prints do -- they dry away, the oldest first
+			for _, p in foot do
+				if p.Parent then
+					TweenService:Create(p, TweenInfo.new(c.FadeSeconds), { Transparency = 1 }):Play()
+					Debris:AddItem(p, c.FadeSeconds + 0.5)
+				end
+			end
+			task.wait(0.3)
+		end
+	end)
+	return true
+end
+
+------------------------------------------------------------------ Anklets
+local function scareAnklets(player: Player): boolean
+	local root = rootOf(player)
+	if not root then
+		return false
+	end
+	local c = cfg.Anklets
+	local angle = random:NextNumber(0, math.pi * 2)
+	local away = Vector3.new(math.cos(angle), 0, math.sin(angle))
+	local across = away:Cross(Vector3.yAxis)
+	local middle = root.Position + away * random:NextNumber(c.MinDistance, c.MaxDistance)
+	local from = middle - across * c.Travel / 2
+	local to = middle + across * c.Travel / 2
+	local carrier = Instance.new("Part")
+	carrier.Name = "AnkletSound"
+	carrier.Anchored = true
+	carrier.CanCollide = false
+	carrier.CanQuery = false
+	carrier.CanTouch = false
+	carrier.Transparency = 1
+	carrier.Size = Vector3.new(0.2, 0.2, 0.2)
+	carrier.Position = Vector3.new(from.X, 0.5, from.Z) -- at her feet
+	carrier.Parent = folder
+	local sound = SoundUtil.make(carrier, "Kolusu", { Looped = true, Volume = c.Volume, RollOffMaxDistance = 45 })
+	if not sound then
+		carrier:Destroy()
+		return false
+	end
+	sound:Play()
+	TweenService:Create(carrier, TweenInfo.new(c.Seconds, Enum.EasingStyle.Linear), { Position = Vector3.new(to.X, 0.5, to.Z) }):Play()
+	task.delay(c.Seconds, function()
+		-- the steps stop... then the jingle fades out where she stood
+		TweenService:Create(sound, TweenInfo.new(0.8), { Volume = 0 }):Play()
+		Debris:AddItem(carrier, 1)
+	end)
+	return true
+end
+
+------------------------------------------------------------------ Mirror / Whisper (client side)
+local mirrors: { BasePart } = {}
+
+local function scareMirror(player: Player): boolean
+	local root = rootOf(player)
+	if not root then
+		return false
+	end
+	local options = {}
+	for _, mirror in mirrors do
+		if mirror.Parent and (mirror.Position - root.Position).Magnitude <= cfg.Mirror.MaxDistance then
+			table.insert(options, mirror)
+		end
+	end
+	if #options == 0 then
+		return false
+	end
+	State.Remotes.WorldScare:FireClient(player, "Mirror", options[random:NextInteger(1, #options)])
+	return true
+end
+
+local function scareWhisper(player: Player): boolean
+	State.Remotes.WorldScare:FireClient(player, "Whisper")
+	return true
+end
+
+local KINDS: { [string]: (Player) -> boolean } = {
+	Door = scareDoor,
+	Footprints = scareFootprints,
+	Anklets = scareAnklets,
+	Mirror = scareMirror,
+	Whisper = scareWhisper,
+}
+
+-- Try one scare on this player. kind = nil: a random one (weighted, never the same twice in a row).
+-- Returns the kind that happened, or nil if none could (no open door nearby, no mirror nearby...).
+function Scares.trigger(player: Player, kind: string?): string?
+	if kind then
+		local fn = KINDS[kind]
+		if fn and fn(player) then
+			lastKind = kind
+			return kind
+		end
+		return nil
+	end
+	local pool = {}
+	for name, weight in cfg.Weights do
+		if name ~= lastKind and KINDS[name] and weight > 0 then
+			table.insert(pool, { name = name, weight = weight })
+		end
+	end
+	while #pool > 0 do
+		local total = 0
+		for _, entry in pool do
+			total += entry.weight
+		end
+		local roll = random:NextNumber(0, total)
+		local index = #pool
+		for i, entry in pool do
+			roll -= entry.weight
+			if roll <= 0 then
+				index = i
+				break
+			end
+		end
+		local name = pool[index].name
+		table.remove(pool, index)
+		if KINDS[name](player) then
+			lastKind = name
+			return name
+		end
+	end
+	return nil
+end
+
+-- The night's scare loop: starts after the TV serial, stops when the night ends.
+function Scares.start()
+	if not cfg.Enabled then
+		return
+	end
+	running += 1
+	local myRun = running
+	task.spawn(function()
+		local wait = cfg.FirstAfterSeconds
+		while true do
+			task.wait(wait)
+			if running ~= myRun or State.get("Phase") ~= "Playing" then
+				return
+			end
+			wait = random:NextNumber(cfg.MinGap, cfg.MaxGap)
+			if ghostBusy() then
+				wait = cfg.RetrySeconds -- she is busy with someone: try again soon
+			else
+				local candidates = {}
+				for _, p in Players:GetPlayers() do
+					if canScare(p) then
+						table.insert(candidates, p)
+					end
+				end
+				if #candidates == 0 or not Scares.trigger(candidates[random:NextInteger(1, #candidates)]) then
+					wait = cfg.RetrySeconds
+				end
+			end
+		end
+	end)
+end
+
+function Scares.stop()
+	running += 1
+	folder:ClearAllChildren()
+end
+
+function Scares.init(theMap: Instance)
+	map = theMap
+	folder = Instance.new("Folder")
+	folder.Name = "WorldScares"
+	folder.Parent = workspace
+	for _, d in map:GetDescendants() do
+		if d:IsA("BasePart") and table.find(cfg.MirrorNames, d.Name) and d.Transparency < 0.5 then
+			table.insert(mirrors, d)
+		end
+	end
+end
+
+return Scares
+]]></ProtectedString>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="RBX000001D5">
+        <Properties>
           <string name="Name">ServerMode</string>
           <ProtectedString name="Source"><![CDATA[-- ServerMode: is this server the lobby or a room's night?
 --   a public server, or a VIP server a player bought   -> "Lobby" (Lobby.luau)
@@ -15262,7 +15708,7 @@ return ServerMode
 ]]></ProtectedString>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="RBX000001D5">
+      <Item class="ModuleScript" referent="RBX000001D6">
         <Properties>
           <string name="Name">Settings</string>
           <ProtectedString name="Source"><![CDATA[-- Settings: options each player picks for themselves (for now only "Reduce flashes").
@@ -15391,7 +15837,7 @@ return Settings
 ]]></ProtectedString>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="RBX000001D6">
+      <Item class="ModuleScript" referent="RBX000001D7">
         <Properties>
           <string name="Name">State</string>
           <ProtectedString name="Source"><![CDATA[-- State: the "scoreboard" every client can read.
@@ -15415,8 +15861,8 @@ State.Folder = folder
 State.Remotes = {} :: { [string]: RemoteEvent }
 
 -- Client -> Server: TorchToggle(on), SetSetting(name, value), BackToLobby(), Breath(holding), ReviveRequest(), LeaveHide(), AdminCommand(name, arg)
--- Server -> Client: Notify(text, style), Caught(ghostModel), Revived(), Scare(kind, payload)
-for _, name in { "TorchToggle", "Notify", "Caught", "Revived", "Scare", "SetSetting", "BackToLobby", "Breath", "ReviveRequest", "LeaveHide", "AdminCommand" } do
+-- Server -> Client: Notify(text, style), Caught(ghostModel), Revived(), Scare(kind, payload), WorldScare(kind, payload)
+for _, name in { "TorchToggle", "Notify", "Caught", "Revived", "Scare", "SetSetting", "BackToLobby", "Breath", "ReviveRequest", "LeaveHide", "AdminCommand", "WorldScare" } do
 	local remote = Instance.new("RemoteEvent")
 	remote.Name = name
 	remote.Parent = remoteFolder
@@ -15473,7 +15919,7 @@ return State
 ]]></ProtectedString>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="RBX000001D7">
+      <Item class="ModuleScript" referent="RBX000001D8">
         <Properties>
           <string name="Name">StoreShift</string>
           <ProtectedString name="Source"><![CDATA[-- StoreShift: "things shifting behind the shelves" in the store room (the dark maze).
@@ -15637,7 +16083,7 @@ return StoreShift
 ]]></ProtectedString>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="RBX000001D8">
+      <Item class="ModuleScript" referent="RBX000001D9">
         <Properties>
           <string name="Name">Storm</string>
           <ProtectedString name="Source"><![CDATA[-- Storm (server): the sky of the storm night, the same in a lobby server and a game server.
@@ -15679,7 +16125,7 @@ return Storm
 ]]></ProtectedString>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="RBX000001D9">
+      <Item class="ModuleScript" referent="RBX000001DA">
         <Properties>
           <string name="Name">TV</string>
           <ProtectedString name="Source"><![CDATA[-- TV: the cursed old TV in the hall.
@@ -15789,7 +16235,7 @@ return TV
       </Item>
     </Item>
   </Item>
-  <Item class="StarterPlayer" referent="RBX000001DA">
+  <Item class="StarterPlayer" referent="RBX000001DB">
     <Properties>
       <string name="Name">StarterPlayer</string>
       <token name="CameraMode">1</token>
@@ -15797,11 +16243,11 @@ return TV
       <bool name="CharacterUseJumpPower">true</bool>
       <float name="CharacterJumpPower">30</float>
     </Properties>
-    <Item class="StarterPlayerScripts" referent="RBX000001DB">
+    <Item class="StarterPlayerScripts" referent="RBX000001DC">
       <Properties>
         <string name="Name">StarterPlayerScripts</string>
       </Properties>
-      <Item class="LocalScript" referent="RBX000001DC">
+      <Item class="LocalScript" referent="RBX000001DD">
         <Properties>
           <string name="Name">ClientMain</string>
           <ProtectedString name="Source"><![CDATA[-- Client entry point. Starts every client module in the right order.
@@ -15848,6 +16294,7 @@ else
 	task.spawn(SoundUtil.preloadAll)
 	require(Modules:WaitForChild("Breath")).init() -- hold your breath when her hand reaches into your hiding spot
 	require(Modules:WaitForChild("AdminPanel")).init() -- developer testing panel (only builds for admins)
+	require(Modules:WaitForChild("Scares")).init() -- her face in a mirror, a whisper behind you
 
 	-- No resetting your character to escape the ghost :)
 	task.spawn(function()
@@ -15866,11 +16313,11 @@ end
           <bool name="Disabled">false</bool>
         </Properties>
       </Item>
-      <Item class="Folder" referent="RBX000001DD">
+      <Item class="Folder" referent="RBX000001DE">
         <Properties>
           <string name="Name">ClientModules</string>
         </Properties>
-        <Item class="ModuleScript" referent="RBX000001DE">
+        <Item class="ModuleScript" referent="RBX000001DF">
           <Properties>
             <string name="Name">AdminPanel</string>
             <ProtectedString name="Source"><![CDATA[-- AdminPanel: developer testing UI (client-side).
@@ -16166,6 +16613,14 @@ local function build()
 		fire("godMode", not current)
 	end)
 
+	-- SCARES (the small world scares, on you, right now)
+	addHeader("SCARES")
+	for _, kind in { "Door", "Footprints", "Anklets", "Mirror", "Whisper" } do
+		addButton(kind, function()
+			fire("scareNow", kind)
+		end)
+	end
+
 	-- TEAM
 	addHeader("TEAM")
 	addButton("Give lamp items", function()
@@ -16327,7 +16782,7 @@ return AdminPanel
 ]]></ProtectedString>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="RBX000001DF">
+        <Item class="ModuleScript" referent="RBX000001E0">
           <Properties>
             <string name="Name">Breath</string>
             <ProtectedString name="Source"><![CDATA[-- Breath: shown when the ghost searches your hiding spot (BreathSearch).
@@ -16924,7 +17379,7 @@ end
 return Breath]]></ProtectedString>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="RBX000001E0">
+        <Item class="ModuleScript" referent="RBX000001E1">
           <Properties>
             <string name="Name">Cutscene</string>
             <ProtectedString name="Source"><![CDATA[-- Cutscene: the opening film of a room's first night, on this client only.
@@ -17607,7 +18062,7 @@ return Cutscene
 ]]></ProtectedString>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="RBX000001E1">
+        <Item class="ModuleScript" referent="RBX000001E2">
           <Properties>
             <string name="Name">Effects</string>
             <ProtectedString name="Source"><![CDATA[-- Effects: the scary bits that only happen on YOUR screen.
@@ -18124,7 +18579,7 @@ return Effects
 ]]></ProtectedString>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="RBX000001E2">
+        <Item class="ModuleScript" referent="RBX000001E3">
           <Properties>
             <string name="Name">GhostPose</string>
             <ProtectedString name="Source"><![CDATA[-- GhostPose: moves the bones of Mohini's rigged body on this screen.
@@ -18401,7 +18856,7 @@ return GhostPose
 ]]></ProtectedString>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="RBX000001E3">
+        <Item class="ModuleScript" referent="RBX000001E4">
           <Properties>
             <string name="Name">HUD</string>
             <ProtectedString name="Source"><![CDATA[-- HUD: everything drawn on the player's screen.
@@ -19341,7 +19796,7 @@ return HUD
 ]]></ProtectedString>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="RBX000001E4">
+        <Item class="ModuleScript" referent="RBX000001E5">
           <Properties>
             <string name="Name">LightFlicker</string>
             <ProtectedString name="Source"><![CDATA[-- LightFlicker: draws the tube-light flicker on THIS screen.
@@ -19439,7 +19894,7 @@ return LightFlicker
 ]]></ProtectedString>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="RBX000001E5">
+        <Item class="ModuleScript" referent="RBX000001E6">
           <Properties>
             <string name="Name">LobbyUI</string>
             <ProtectedString name="Source"><![CDATA[-- LobbyUI: the lobby screen (lobby servers only; ClientMain starts it when ServerMode is "Lobby").
@@ -20208,7 +20663,7 @@ return LobbyUI
 ]]></ProtectedString>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="RBX000001E6">
+        <Item class="ModuleScript" referent="RBX000001E7">
           <Properties>
             <string name="Name">Movement</string>
             <ProtectedString name="Source"><![CDATA[-- Movement: walking is quiet, running (Shift) is fast but LOUD - the ghost
@@ -20312,7 +20767,7 @@ return Movement
 ]]></ProtectedString>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="RBX000001E7">
+        <Item class="ModuleScript" referent="RBX000001E8">
           <Properties>
             <string name="Name">Phone</string>
             <ProtectedString name="Source"><![CDATA[-- Phone: your only tool. One battery powers both:
@@ -20630,7 +21085,7 @@ return Phone
 ]]></ProtectedString>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="RBX000001E8">
+        <Item class="ModuleScript" referent="RBX000001E9">
           <Properties>
             <string name="Name">PropMotion</string>
             <ProtectedString name="Source"><![CDATA[-- PropMotion: small movements of the Blender props in Map.Dressing.
@@ -20833,7 +21288,173 @@ return PropMotion
 ]]></ProtectedString>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="RBX000001E9">
+        <Item class="ModuleScript" referent="RBX000001EA">
+          <Properties>
+            <string name="Name">Scares</string>
+            <ProtectedString name="Source"><![CDATA[-- Scares (client): the two world scares only YOU get (the server picks them, see ServerScriptService/Modules/Scares).
+--   Mirror  : the server names a mirror near you. When you look into it, her face is in the glass for a moment.
+--   Whisper : a whisper right behind your head.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TweenService = game:GetService("TweenService")
+local RunService = game:GetService("RunService")
+local Debris = game:GetService("Debris")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared:WaitForChild("Config"))
+local SoundUtil = require(Shared:WaitForChild("SoundUtil"))
+
+local player = Players.LocalPlayer
+local cfg = Config.WorldScares
+
+local Scares = {}
+
+local mirrorBusy = false
+
+-- The side of the mirror's glass that faces the camera (the glass is the part's thinnest side).
+local function faceTowardCamera(mirror: BasePart, cameraPos: Vector3): (Enum.NormalId, Vector2)
+	local s = mirror.Size
+	local toCamera = mirror.CFrame:PointToObjectSpace(cameraPos)
+	if s.X <= s.Y and s.X <= s.Z then
+		return (if toCamera.X >= 0 then Enum.NormalId.Right else Enum.NormalId.Left), Vector2.new(s.Z, s.Y)
+	elseif s.Z <= s.Y then
+		return (if toCamera.Z >= 0 then Enum.NormalId.Back else Enum.NormalId.Front), Vector2.new(s.X, s.Y)
+	end
+	return (if toCamera.Y >= 0 then Enum.NormalId.Top else Enum.NormalId.Bottom), Vector2.new(s.X, s.Z)
+end
+
+-- Is the player really looking into this mirror? (close, near the middle of the screen, nothing in between)
+local function lookingAt(mirror: BasePart): boolean
+	local camera = workspace.CurrentCamera
+	local camPos = camera.CFrame.Position
+	local toMirror = mirror.Position - camPos
+	if toMirror.Magnitude > cfg.Mirror.SeeDistance then
+		return false
+	end
+	if camera.CFrame.LookVector:Dot(toMirror.Unit) < cfg.Mirror.LookDot then
+		return false
+	end
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = { player.Character :: Instance }
+	local hit = workspace:Raycast(camPos, toMirror, params)
+	return hit == nil or hit.Instance == mirror or (mirror.Position - hit.Position).Magnitude < 0.6
+end
+
+local function showFace(mirror: BasePart)
+	local assets = ReplicatedStorage:FindFirstChild("Assets")
+	local props = assets and assets:FindFirstChild("Props")
+	local prefab = props and props:FindFirstChild("Mohini")
+	local anchor = prefab and prefab:GetAttribute("Anchor_head")
+	if not prefab or typeof(anchor) ~= "Vector3" then
+		return
+	end
+	local c = cfg.Mirror
+	local face, size = faceTowardCamera(mirror, workspace.CurrentCamera.CFrame.Position)
+
+	local gui = Instance.new("SurfaceGui")
+	gui.Name = "MirrorScare"
+	gui.Face = face
+	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	gui.PixelsPerStud = 80
+	gui.LightInfluence = 0
+	gui.ClipsDescendants = true
+	gui.Adornee = mirror
+
+	local view = Instance.new("ViewportFrame")
+	view.Size = UDim2.fromScale(1, 1)
+	view.BackgroundTransparency = 1
+	view.ImageTransparency = 1
+	view.Ambient = Color3.fromRGB(70, 62, 62)
+	view.LightColor = Color3.fromRGB(255, 215, 210)
+	view.LightDirection = Vector3.new(0, 0.35, 1) -- lit from below, from your side
+	view.Parent = gui
+
+	-- her head (and shoulders), moved so the middle of her face is at the origin, facing -Z
+	local shift = CFrame.new(-anchor)
+	for _, source in prefab:GetDescendants() do
+		if source:IsA("BasePart") then
+			local p = source:Clone()
+			p.Anchored = true
+			p.CFrame = shift * source.CFrame
+			p.Parent = view
+		end
+	end
+
+	-- life size: the camera sees as much as the glass is tall (a bit less = she is closer)
+	local camera = Instance.new("Camera")
+	local function place(distance: number)
+		camera.FieldOfView = math.deg(2 * math.atan(size.Y / c.FaceScale / 2 / distance))
+		camera.CFrame = CFrame.lookAt(Vector3.new(0, -0.15, -distance), Vector3.new(0, -0.15, 0))
+	end
+	place(c.StartDistance)
+	camera.Parent = view
+	view.CurrentCamera = camera
+	gui.Parent = player:WaitForChild("PlayerGui")
+
+	SoundUtil.playOnce(mirror, "Whisper", { Volume = c.Volume, RollOffMinDistance = 4 })
+	TweenService:Create(view, TweenInfo.new(0.12), { ImageTransparency = c.Transparency }):Play()
+	local started = os.clock()
+	local conn = RunService.RenderStepped:Connect(function()
+		local a = math.min(1, (os.clock() - started) / c.ShowSeconds)
+		place(c.StartDistance + (c.EndDistance - c.StartDistance) * a) -- she leans in
+	end)
+	task.wait(c.ShowSeconds)
+	conn:Disconnect()
+	gui:Destroy() -- gone in a blink
+end
+
+local function mirrorScare(mirror: Instance)
+	if mirrorBusy or typeof(mirror) ~= "Instance" or not mirror:IsA("BasePart") then
+		return
+	end
+	mirrorBusy = true
+	local untilTime = os.clock() + cfg.Mirror.WaitSeconds
+	while os.clock() < untilTime and mirror.Parent do
+		if lookingAt(mirror) then
+			task.wait(cfg.Mirror.Delay) -- let you look for a moment first
+			if lookingAt(mirror) then
+				showFace(mirror)
+				break
+			end
+		end
+		task.wait(0.1)
+	end
+	mirrorBusy = false
+end
+
+local function whisperScare()
+	local character = player.Character
+	local head = character and character:FindFirstChild("Head")
+	if not head then
+		return
+	end
+	local side = if math.random() < 0.5 then -1 else 1
+	local spot = Instance.new("Attachment")
+	spot.Name = "WhisperSpot"
+	spot.Position = Vector3.new(side * 0.7, 0.2, 1.3) -- just behind your ear (a head's back is +Z)
+	spot.Parent = head
+	SoundUtil.playOnce(spot, "Whisper", { Volume = cfg.Whisper.Volume, RollOffMinDistance = 1.5, RollOffMaxDistance = 12 })
+	Debris:AddItem(spot, 12)
+end
+
+function Scares.init()
+	local remote = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("WorldScare")
+	remote.OnClientEvent:Connect(function(kind: string, payload: any)
+		if kind == "Mirror" then
+			task.spawn(mirrorScare, payload)
+		elseif kind == "Whisper" then
+			whisperScare()
+		end
+	end)
+end
+
+return Scares
+]]></ProtectedString>
+          </Properties>
+        </Item>
+        <Item class="ModuleScript" referent="RBX000001EB">
           <Properties>
             <string name="Name">Shaders</string>
             <ProtectedString name="Source"><![CDATA[-- Shaders: the client's post-processing, the "look" of the game on top of the server's Lighting.
@@ -20973,7 +21594,7 @@ return Shaders
 ]]></ProtectedString>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="RBX000001EA">
+        <Item class="ModuleScript" referent="RBX000001EC">
           <Properties>
             <string name="Name">TVDisplay</string>
             <ProtectedString name="Source"><![CDATA[-- TVDisplay: draws the cursed TV picture on YOUR screen.
@@ -21196,7 +21817,7 @@ return TVDisplay
 ]]></ProtectedString>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="RBX000001EB">
+        <Item class="ModuleScript" referent="RBX000001ED">
           <Properties>
             <string name="Name">Weather</string>
             <ProtectedString name="Source"><![CDATA[-- Weather: the storm, drawn on this client only (lobby and game).
@@ -21854,7 +22475,7 @@ return Weather
         </Item>
       </Item>
     </Item>
-    <Item class="StarterCharacterScripts" referent="RBX000001EC">
+    <Item class="StarterCharacterScripts" referent="RBX000001EE">
       <Properties>
         <string name="Name">StarterCharacterScripts</string>
       </Properties>

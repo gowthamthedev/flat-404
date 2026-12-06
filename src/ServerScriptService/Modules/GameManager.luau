@@ -37,6 +37,7 @@ local Settings = require(Modules:WaitForChild("Settings"))
 local Party = require(Modules:WaitForChild("Party"))
 local Storm = require(Modules:WaitForChild("Storm"))
 local Admin = require(Modules:WaitForChild("Admin"))
+local Scares = require(Modules:WaitForChild("Scares"))
 
 local GameManager = {}
 
@@ -386,6 +387,7 @@ local function runTVEvent()
 	RoutineManager.begin() -- her routines can be done from now on
 	State.scareAll("tv_end")
 	Ghost.activate()
+	Scares.start() -- small creepy things around the flat from now on
 	State.notifyAll("You hear anklets... kolusu. Valli is inside the flat.", "scare")
 	task.delay(4, function()
 		if not roundOver then
@@ -463,6 +465,7 @@ end
 local function endNight()
 	cancelTV()
 	RoutineManager.stop()
+	Scares.stop()
 	if roundResult ~= "win" then
 		-- Stop her hunting during the end screen (banish handles the win).
 		Ghost.freeze()
@@ -571,6 +574,7 @@ function GameManager.start()
 	StoreShift.init(map)
 	RoutineManager.init(map)
 	Admin.init()
+	Scares.init(map)
 	setupFlavour()
 	setupLamp()
 
