@@ -8345,7 +8345,7 @@ Config.Noise = {
 
 -- ADMIN PANEL (server Admin.luau, client AdminPanel.luau) ---------------
 Config.Admin = {
-	UserIds = {}, -- Roblox user ids allowed in live servers
+	UserIds = { 4622228552, 2955139642 }, -- Roblox user ids allowed in live servers (kameshbabu, Itz_Vasanth)
 	AllowInStudio = true,
 }
 
