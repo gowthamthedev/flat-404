@@ -153,6 +153,7 @@ function Doors.init(map: Instance)
 			continue
 		end
 		local closedCF = part.CFrame
+		part:SetAttribute("ClosedCFrame", closedCF) -- clients find the doorway with it (ClientModules/Scares, the peek)
 		local hingeCF = closedCF * CFrame.new(-part.Size.X / 2, 0, -part.Size.Z / 2)
 
 		-- the door's model (dress-props puts it inside the part) rides on the anchored part

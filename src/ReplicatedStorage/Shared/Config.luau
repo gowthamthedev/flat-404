@@ -575,7 +575,7 @@ Config.WorldScares = {
 	MaxGap = 80,
 	RetrySeconds = 8, -- she was busy, or nothing could happen: try again this soon
 	-- how often each kind is picked (0 = never). The same kind never happens twice in a row.
-	Weights = { Door = 3, Footprints = 3, Anklets = 2, Mirror = 2, Whisper = 2, Glimpse = 3 },
+	Weights = { Door = 3, Footprints = 3, Anklets = 2, Mirror = 2, Whisper = 2, Peek = 3 },
 	Door = {
 		MinDistance = 6, -- an OPEN door this far from you (studs) slowly creaks shut
 		MaxDistance = 25,
@@ -619,21 +619,26 @@ Config.WorldScares = {
 	Whisper = {
 		Volume = 1,
 	},
-	Glimpse = {
-		-- she just stands in a room you walk toward (a ghost waypoint, or beside a hiding place) and does nothing
-		WaitSeconds = 30, -- waits this long for you to head toward such a spot, else nothing happens
-		MinDistance = 9, -- studs from you
-		MaxDistance = 24,
-		MinDot = 0.55, -- she shows inside your view...
-		MaxDot = 0.93, -- ...but not dead centre: you catch her from the corner of your eye
+	Peek = {
+		-- walking toward an open doorway, she leans out from behind the wall beside it and looks at you
+		WaitSeconds = 30, -- waits this long for you to walk toward an open doorway, else nothing happens
+		MinDistance = 7, -- studs from you to the doorway
+		MaxDistance = 22,
+		MinDot = 0.6, -- the doorway must be in front of you
+		BehindWall = 1.4, -- her middle is this far past the edge of the door frame (so her body is hidden)
+		Depth = 1.1, -- and this far behind the wall
+		BodyHalfWidth = 1.1, -- her body is about this wide each side of her middle (to check the wall hides it)
+		HipHeight = 3.4, -- she bends sideways at her hips (this high above her model's origin)...
+		LeanDegrees = 40, -- ...this far, to bring her head and a shoulder past the frame
+		HeadTiltDegrees = 14, -- her head tilts further, the way a curious face peeks
+		LeanInSeconds = 1.6, -- she leans out slowly...
+		PullBackSeconds = 0.18, -- ...and snaps back fast
 		LookDot = 0.97, -- look straight at her...
-		LookSeconds = 0.25, -- ...for this long and she is gone
-		VanishDistance = 6, -- or come this close
-		MaxSeconds = 4, -- or she is gone after this long anyway
-		AwayFromGhost = 12, -- never this close to where the real ghost is
-		FaceAwayChance = 0.3, -- sometimes she stands facing the wall
+		LookSeconds = 0.5, -- ...for this long and she pulls back
+		VanishDistance = 4.5, -- or come this close to the doorway
+		HoldSeconds = 3.5, -- or she pulls back after watching you this long
 		Hover = 0.8, -- like the real ghost: her model floats this high (Config.Ghost.HoverHeight)
-		LightBrightness = 0.6, -- a faint cold light on her face, so she is just visible in the dark
+		LightBrightness = 0.9, -- a faint cold light on her face, so she is just visible in the dark
 		LightRange = 7,
 	},
 	-- mirror glass parts in the map (see-through ones are skipped)

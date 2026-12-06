@@ -10,9 +10,9 @@ The owner is new to Roblox Studio and Luau: explain changes in simple English, g
 - `src/` — all game code, Rojo naming: `*.server.luau` = Script, `*.client.luau` = LocalScript, `*.luau` = ModuleScript, folders = Folder.
   - `ReplicatedStorage/Shared/Config.luau` — every tunable + sound ids (`rbxassetid://…`, empty = silent).
   - `ServerScriptService/Main.server.luau` → `Modules/GameManager.luau` wires all services:
-    `State` (GameState attributes + RemoteEvents), `Noise`, `Doors`, `Lights`, `Hide`, `Items`, `TV`, `PlayerService`, `Ghost`, `StoreShift`, `RoutineManager` (+ `Routines/*.luau`, one per chore), `Settings`, `Party`, `Storm` (the sky), `Scares` (world scares: door, footprints, anklets, mirror, whisper, glimpse; `Config.WorldScares`), `Admin` (test panel commands). Lobby servers run `Lobby` instead (`ServerMode`).
+    `State` (GameState attributes + RemoteEvents), `Noise`, `Doors`, `Lights`, `Hide`, `Items`, `TV`, `PlayerService`, `Ghost`, `StoreShift`, `RoutineManager` (+ `Routines/*.luau`, one per chore), `Settings`, `Party`, `Storm` (the sky), `Scares` (world scares: door, footprints, anklets, mirror, whisper, peek; `Config.WorldScares`), `Admin` (test panel commands). Lobby servers run `Lobby` instead (`ServerMode`).
   - `ReplicatedStorage/Shared/`: `Config`, `SoundUtil`, `MaterialVariants`, `StormClock` (when lightning strikes, same on every client).
-  - `StarterPlayer/StarterPlayerScripts/ClientMain.client.luau` → `ClientModules/`: `HUD`, `Phone`, `Movement`, `Effects`, `TVDisplay`, `GhostPose`, `PropMotion`, `LightFlicker`, `Shaders`, `Weather` (the storm), `Cutscene` (opening film), `LobbyUI`, `Breath` (hold-breath search), `Scares` (mirror face, whisper, glimpse of her standing in a room, from the `WorldScare` remote), `AdminPanel` (F2, Studio/owner only).
+  - `StarterPlayer/StarterPlayerScripts/ClientMain.client.luau` → `ClientModules/`: `HUD`, `Phone`, `Movement`, `Effects`, `TVDisplay`, `GhostPose`, `PropMotion`, `LightFlicker`, `Shaders`, `Weather` (the storm), `Cutscene` (opening film), `LobbyUI`, `Breath` (hold-breath search), `Scares` (mirror face, whisper, peek around a doorway, from the `WorldScare` remote), `AdminPanel` (F2, Studio/owner only).
 - `tools/build_place.py` — builds `build/Flat404.rbxlx` = map (defined in Python, `build_map()`) + everything in `src/`. Run `python3 tools/build_place.py` after any change.
 - `tools/make_sounds.py` — synthesizes `assets/audio/*.ogg` (stdlib + ffmpeg).
 - `GUIDE.md` — beginner guide for the owner.
@@ -28,6 +28,7 @@ The owner is new to Roblox Studio and Luau: explain changes in simple English, g
   and player attributes (`TorchOn`, `Downed` [dead, waiting for a revive], `Hidden`, `HideSpot`, `GraceUntil`, `Carrying`, `BreathSearch`, `HandIn`, `SearchIncoming`, `ReduceFlashes`, `IsAdmin`).
   RemoteEvents live in `ReplicatedStorage.Remotes` (`TorchToggle`, `Notify`, `Caught`, `Revived`, `Scare`, `SetSetting`, `BackToLobby`, `Breath`, `ReviveRequest`, `LeaveHide`, `AdminCommand`, `WorldScare`).
 - `Config.Scares` is the older phantom-face / spotted-scare timing (GameManager, Ghost); the world scares use `Config.WorldScares`. Don't define a Config table twice: the second silently replaces the first.
+- Door parts carry attribute `ClosedCFrame` (set by `Doors.luau`): the doorway (X = width, hinge on -X, swings open to -Z). The client peek uses it.
 - Anything tagged `CameraOnly` (ghost parts, wall writing SurfaceGuis) is shown by `Effects.luau` only while the phone camera is up
   or the ghost model has attribute `Manifest = true`.
 - Front of a part = its -Z face; `build_place.py` `FACE` gives the yaw so the Front face points N/S/E/W.

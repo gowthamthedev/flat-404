@@ -1,8 +1,8 @@
 -- Scares (client): the two world scares only YOU get (the server picks them, see ServerScriptService/Modules/Scares).
 --   Mirror  : the server names a mirror near you. When you look into it, her face is in the glass for a moment.
 --   Whisper : a whisper right behind your head.
---   Glimpse : she is just standing in a room you walk toward, at the edge of your view. She does nothing.
---             Look straight at her, or walk up to her, and she is gone.
+--   Peek    : walking toward an open doorway, she slowly leans out from behind the wall beside it, head
+--             tilted, and looks at you. Look back, or come close, and she snaps back out of sight.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -20,7 +20,7 @@ local cfg = Config.WorldScares
 local Scares = {}
 
 local mirrorBusy = false
-local glimpseBusy = false
+local peekBusy = false
 
 -- The side of the mirror's glass that faces the camera (the glass is the part's thinnest side).
 local function faceTowardCamera(mirror: BasePart, cameraPos: Vector3): (Enum.NormalId, Vector2)
@@ -149,78 +149,148 @@ local function whisperScare()
 	Debris:AddItem(spot, 12)
 end
 
--- Can the camera see this point? (nothing solid in between, ignoring you and her)
+-- Can the camera see this point? (nothing solid in between, ignoring what is in `ignore`)
+local viewParams = RaycastParams.new()
+viewParams.FilterType = Enum.RaycastFilterType.Exclude
+viewParams.RespectCanCollide = true
 local function clearView(from: Vector3, to: Vector3, ignore: { Instance }): boolean
-	local params = RaycastParams.new()
-	params.FilterType = Enum.RaycastFilterType.Exclude
-	params.FilterDescendantsInstances = ignore
-	params.RespectCanCollide = true
-	return workspace:Raycast(from, to - from, params) == nil
+	viewParams.FilterDescendantsInstances = ignore
+	return workspace:Raycast(from, to - from, viewParams) == nil
 end
 
--- A spot in front of you (not dead centre) where she could stand and be seen: a room's ghost waypoint
--- or the spot beside a hiding place. Nil if there is none right now.
-local function findGlimpseSpot(height: number): Vector3?
-	local c = cfg.Glimpse
-	local camera = workspace.CurrentCamera
-	local camPos = camera.CFrame.Position
-	local look = camera.CFrame.LookVector
-	local markers = workspace:FindFirstChild("Map") and workspace.Map:FindFirstChild("Markers")
-	if not markers then
+local peekOverlap = OverlapParams.new()
+peekOverlap.FilterType = Enum.RaycastFilterType.Exclude
+peekOverlap.RespectCanCollide = true
+
+-- you (your character, whichever one you have right now) and anything else to see through
+local function seeThrough(extra: Instance?): { Instance }
+	local list: { Instance } = {}
+	if player.Character then
+		table.insert(list, player.Character)
+	end
+	if extra then
+		table.insert(list, extra)
+	end
+	return list
+end
+
+-- Her lean: a sideways tilt about her hips (`height` above her model's origin). Her upper body leans
+-- out past the door frame; her hips stay put behind the wall (her legs swing the other way, out of sight).
+local function leanAt(height: number, angle: number): CFrame
+	return CFrame.new(0, height, 0) * CFrame.Angles(0, 0, angle) * CFrame.new(0, -height, 0)
+end
+
+type PeekPlan = { base: CFrame, lean: number, head: Vector3, door: BasePart, centre: Vector3 }
+
+-- Could she peek at you through this doorway right now? She stands behind the wall beside the
+-- opening, on the far side from you, facing your side, and leans sideways until her head comes past
+-- the door frame. (Server Doors.luau puts each door's closed place in its "ClosedCFrame" attribute:
+-- X = the doorway's width, the hinge on the -X side, and the door swings open to its -Z side.)
+local function planPeek(door: BasePart, anchor: Vector3, ignore: { Instance }): PeekPlan?
+	local c = cfg.Peek
+	local closed = door:GetAttribute("ClosedCFrame")
+	if typeof(closed) ~= "CFrame" then
 		return nil
 	end
-	local ghost = workspace:FindFirstChild("Mohini", true) -- the real ghost: never right next to her
-	local ghostPos = if ghost and ghost:IsA("Model") then ghost:GetPivot().Position else nil
-	local ignore: { Instance } = { player.Character :: Instance }
-	local options = {}
-	for _, marker in markers:GetChildren() do
-		if marker:IsA("BasePart") and (marker.Name:match("^GhostWP_") or marker.Name:match("^HideExit_")) then
-			local feet = Vector3.new(marker.Position.X, 0, marker.Position.Z)
-			local head = feet + Vector3.new(0, height, 0)
-			local toHead = head - camPos
-			local d = Vector3.new(toHead.X, 0, toHead.Z).Magnitude
-			local dot = look:Dot(toHead.Unit)
-			if d >= c.MinDistance and d <= c.MaxDistance and dot >= c.MinDot and dot <= c.MaxDot
-				and (not ghostPos or (ghostPos - feet).Magnitude > c.AwayFromGhost)
-				and clearView(camPos, head, ignore) and clearView(camPos, feet + Vector3.new(0, height * 0.45, 0), ignore) then
-				table.insert(options, feet)
-			end
+	if door.CFrame.LookVector:Dot(closed.LookVector) > 0.7 then
+		return nil -- the door is shut (or nearly): no one can peek through it
+	end
+	local camera = workspace.CurrentCamera
+	if not camera then
+		return nil
+	end
+	local camPos = camera.CFrame.Position
+	local camLocal = closed:PointToObjectSpace(camPos)
+	if math.abs(camLocal.Z) < 1.5 then
+		return nil -- you are in the doorway already
+	end
+	local centre = Vector3.new(closed.Position.X, anchor.Y * 0.6, closed.Position.Z)
+	local toDoor = centre - camPos
+	local flatDistance = Vector3.new(toDoor.X, 0, toDoor.Z).Magnitude
+	if flatDistance < c.MinDistance or flatDistance > c.MaxDistance or camera.CFrame.LookVector:Dot(toDoor.Unit) < c.MinDot then
+		return nil
+	end
+	local far = if camLocal.Z > 0 then -1 else 1 -- her side of the wall (local Z sign)
+	-- the open door lies along the wall on its hinge side (-X), on its -Z side: peek from the other edge there
+	local sides = if far < 0 then { 1 } elseif math.random() < 0.5 then { 1, -1 } else { -1, 1 }
+	local half = door.Size.X / 2
+	peekOverlap.FilterDescendantsInstances = seeThrough(door)
+	for _, side in sides do
+		local spot = closed:PointToWorldSpace(Vector3.new(side * (half + c.BehindWall), 0, far * c.Depth))
+		local root = Vector3.new(spot.X, c.Hover, spot.Z)
+		local facing = closed:VectorToWorldSpace(Vector3.new(0, 0, -far)) -- toward your side of the wall
+		local base = CFrame.lookAt(root, root + Vector3.new(facing.X, 0, facing.Z))
+		-- lean (bending at her hips) the way that brings her head toward the middle of the doorway
+		local lean = math.rad(c.LeanDegrees)
+		local headA = (base * leanAt(c.HipHeight, lean)):PointToWorldSpace(anchor)
+		local headB = (base * leanAt(c.HipHeight, -lean)):PointToWorldSpace(anchor)
+		if math.abs(closed:PointToObjectSpace(headB).X) < math.abs(closed:PointToObjectSpace(headA).X) then
+			lean, headA = -lean, headB
+		end
+		local bodyMiddle = root + Vector3.new(0, c.HipHeight, 0) -- her hips stay put, behind the wall
+		local towardOpening = closed:VectorToWorldSpace(Vector3.new(-side, 0, 0))
+		local bodyInner = bodyMiddle + towardOpening * c.BodyHalfWidth -- the edge of her body nearest the opening
+		local box = base.Rotation + bodyMiddle -- turned with her: 1.2 wide, 0.8 deep
+		local roomForHer = #workspace:GetPartBoundsInBox(box, Vector3.new(1.2, anchor.Y * 0.6, 0.8), peekOverlap) == 0
+		if roomForHer
+			and clearView(camPos, headA, ignore) -- you will see her head when she leans out
+			and not clearView(camPos, bodyMiddle, ignore) -- the wall hides her body
+			and not clearView(camPos, bodyInner, ignore) then
+			return { base = base, lean = lean, head = headA, door = door, centre = centre }
 		end
 	end
-	return if #options > 0 then options[math.random(1, #options)] else nil
+	return nil
 end
 
-local function glimpseScare()
-	if glimpseBusy then
-		return
-	end
+-- She peeks around a door frame at you: her body stays hidden behind the wall, she slowly bends out
+-- from the hips until her head and a shoulder show, head tilted, and looks at you. Look at her, come close, or wait,
+-- and she snaps back behind the wall and is gone. Nothing else happens.
+local peekModel: Model? = nil -- her model while she is out, so it is always cleaned up
+
+local function runPeek()
 	local assets = ReplicatedStorage:FindFirstChild("Assets")
 	local props = assets and assets:FindFirstChild("Props")
 	local prefab = props and props:FindFirstChild("Mohini")
 	local anchor = prefab and prefab:GetAttribute("Anchor_head")
-	if not prefab or not prefab:IsA("Model") or typeof(anchor) ~= "Vector3" then
+	local neckAnchor = prefab and prefab:GetAttribute("Anchor_neck")
+	local doors = workspace:FindFirstChild("Map") and workspace.Map:FindFirstChild("Doors")
+	if not prefab or not prefab:IsA("Model") or typeof(anchor) ~= "Vector3" or not doors then
 		return
 	end
-	glimpseBusy = true
-	local c = cfg.Glimpse
-	local headHeight = c.Hover + anchor.Y
-	-- wait until you walk toward a spot where she could be standing
-	local spot: Vector3? = nil
+	local neck = CFrame.new(if typeof(neckAnchor) == "Vector3" then neckAnchor else anchor - Vector3.new(0, 0.7, 0))
+	local c = cfg.Peek
+
+	-- wait until you walk toward an open doorway she can peek through
+	local plan: PeekPlan? = nil
 	local untilTime = os.clock() + c.WaitSeconds
-	while not spot and os.clock() < untilTime do
+	while not plan and os.clock() < untilTime do
 		task.wait(0.25)
 		if player:GetAttribute("Hidden") ~= true and player:GetAttribute("Downed") ~= true then
-			spot = findGlimpseSpot(headHeight)
+			local list = doors:GetChildren()
+			for i = #list, 2, -1 do -- shuffled, so it is not always the same door
+				local j = math.random(1, i)
+				list[i], list[j] = list[j], list[i]
+			end
+			for _, door in list do
+				if door:IsA("BasePart") then
+					plan = planPeek(door, anchor, seeThrough())
+					if plan then
+						break
+					end
+				end
+			end
 		end
 	end
-	if not spot then
-		glimpseBusy = false
+	if not plan then
 		return
 	end
+	local p = plan :: PeekPlan
 
-	-- there she is: standing still, facing you (or the wall), lit by a faint cold light
 	local her = prefab:Clone()
-	her.Name = "Glimpse"
+	her.Name = "Peek"
+	peekModel = her
+	local pivot = her:GetPivot()
+	local pieces = {}
 	for _, d in her:GetDescendants() do
 		if d:IsA("BasePart") then
 			d.Anchored = true
@@ -228,56 +298,95 @@ local function glimpseScare()
 			d.CanQuery = false
 			d.CanTouch = false
 			d.CastShadow = false
+			table.insert(pieces, { part = d, offset = pivot:ToObjectSpace(d.CFrame), head = d.Name:find("_Head_", 1, true) ~= nil })
 		end
 	end
-	local camPos = workspace.CurrentCamera.CFrame.Position
-	local root = (spot :: Vector3) + Vector3.new(0, c.Hover, 0)
-	local toYou = Vector3.new(camPos.X, root.Y, camPos.Z) - root
-	local facing = if math.random() < c.FaceAwayChance then -toYou else toYou
-	her:PivotTo(CFrame.lookAt(root, root + facing))
-	local glow = Instance.new("Attachment")
-	glow.Position = anchor + Vector3.new(0, 0, -1.2)
-	local light = Instance.new("PointLight")
-	light.Color = Color3.fromRGB(170, 190, 255)
-	light.Brightness = c.LightBrightness
-	light.Range = c.LightRange
-	light.Shadows = false
-	light.Parent = glow
-	local holder = her.PrimaryPart or her:FindFirstChildWhichIsA("BasePart", true)
-	if holder then
-		glow.Parent = holder
-		glow.WorldPosition = her:GetPivot():PointToWorldSpace(anchor + Vector3.new(0, 0, -1.2))
+	local tiltSign = if p.lean > 0 then 1 else -1
+	local function pose(amount: number) -- 0 = upright behind the wall, 1 = leaning out
+		local body = p.base * leanAt(c.HipHeight, p.lean * amount)
+		local headTurn = neck * CFrame.Angles(0, 0, tiltSign * math.rad(c.HeadTiltDegrees) * amount) * neck:Inverse()
+		for _, piece in pieces do
+			piece.part.CFrame = if piece.head then body * headTurn * piece.offset else body * piece.offset
+		end
+	end
+	pose(0)
+	-- a faint cold light on her face, so she is only just visible in the dark
+	local headPart = nil
+	for _, piece in pieces do
+		if piece.head then
+			headPart = piece.part
+			break
+		end
+	end
+	if headPart then
+		local glow = Instance.new("Attachment")
+		glow.Parent = headPart
+		glow.WorldPosition = p.base:PointToWorldSpace(anchor + Vector3.new(0, 0, -1.2))
+		local light = Instance.new("PointLight")
+		light.Color = Color3.fromRGB(170, 190, 255)
+		light.Brightness = c.LightBrightness
+		light.Range = c.LightRange
+		light.Shadows = false
+		light.Parent = glow
 	end
 	her.Parent = workspace.CurrentCamera -- only you see her
 
-	-- she is gone the moment you look straight at her, come close, lose sight of her, or after a few seconds
-	local head = root + Vector3.new(0, anchor.Y, 0)
-	local shown = os.clock()
+	-- she leans out, slowly
+	local started = os.clock()
+	while os.clock() - started < c.LeanInSeconds do
+		local a = (os.clock() - started) / c.LeanInSeconds
+		pose(0.5 - math.cos(a * math.pi) / 2)
+		RunService.RenderStepped:Wait()
+	end
+	pose(1)
+
+	-- ...and looks at you, until you look back, come close, or she has seen enough
+	local held = os.clock()
 	local lookedFor, hiddenFor = 0, 0
 	local last = os.clock()
 	while true do
-		task.wait()
+		RunService.RenderStepped:Wait()
 		local now = os.clock()
 		local dt = now - last
 		last = now
 		local camera = workspace.CurrentCamera
+		if not camera then
+			break
+		end
 		local cp = camera.CFrame.Position
-		local toHead = head - cp
-		if camera.CFrame.LookVector:Dot(toHead.Unit) >= c.LookDot then
+		local near = Vector3.new(p.centre.X - cp.X, 0, p.centre.Z - cp.Z).Magnitude < c.VanishDistance
+		if not near and camera.CFrame.LookVector:Dot((p.head - cp).Unit) >= c.LookDot then
 			lookedFor += dt
 		end
-		if clearView(cp, head, { player.Character :: Instance, her }) then
-			hiddenFor = 0
-		else
-			hiddenFor += dt
-		end
-		if lookedFor >= c.LookSeconds or Vector3.new(toHead.X, 0, toHead.Z).Magnitude < c.VanishDistance
-			or hiddenFor > 0.5 or now - shown > c.MaxSeconds or player:GetAttribute("Downed") == true then
+		hiddenFor = if clearView(cp, p.head, seeThrough(her)) then 0 else hiddenFor + dt
+		if lookedFor >= c.LookSeconds or near or hiddenFor > 0.5 or now - held > c.HoldSeconds
+			or player:GetAttribute("Downed") == true then
 			break
 		end
 	end
-	her:Destroy() -- gone, without a sound
-	glimpseBusy = false
+
+	-- she snaps back behind the wall
+	started = os.clock()
+	while os.clock() - started < c.PullBackSeconds do
+		pose(1 - (os.clock() - started) / c.PullBackSeconds)
+		RunService.RenderStepped:Wait()
+	end
+end
+
+local function peekScare()
+	if peekBusy then
+		return
+	end
+	peekBusy = true
+	local ok, err = pcall(runPeek)
+	if not ok then
+		warn("Peek scare failed: " .. tostring(err))
+	end
+	if peekModel then -- always gone afterwards, even if something went wrong
+		peekModel:Destroy()
+		peekModel = nil
+	end
+	peekBusy = false
 end
 
 function Scares.init()
@@ -287,8 +396,8 @@ function Scares.init()
 			task.spawn(mirrorScare, payload)
 		elseif kind == "Whisper" then
 			whisperScare()
-		elseif kind == "Glimpse" then
-			task.spawn(glimpseScare)
+		elseif kind == "Peek" then
+			task.spawn(peekScare)
 		end
 	end)
 end
