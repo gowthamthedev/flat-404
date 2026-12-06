@@ -717,7 +717,13 @@ end
 
 -- The round advances each authored beat once. Optional co-op chores have no large scare.
 function Scares.playStoryBeat(stepId: string, actor: Player?, pos: Vector3?, lookAt: Vector3?): boolean
-	if not story.Guided or stepId ~= story.BeatOrder[nextBeat] then
+	if not story.Guided then
+		return false
+	end
+	-- Each beat plays once, in order. If an earlier beat never fired (a chore left out tonight, a skipped TV),
+	-- jump ahead to this one instead of silencing every later scare.
+	local beatIndex = table.find(story.BeatOrder, stepId)
+	if not beatIndex or beatIndex < nextBeat then
 		return false
 	end
 	local beat = story.Beats[stepId]
@@ -737,7 +743,7 @@ function Scares.playStoryBeat(stepId: string, actor: Player?, pos: Vector3?, loo
 	if not origin then
 		return false
 	end
-	nextBeat += 1
+	nextBeat = beatIndex + 1
 	local now = os.clock()
 	local deadline = workspace:GetServerTimeNow() + beat.Seconds
 	storyBeatBusyUntil = math.max(storyBeatBusyUntil, now + beat.Seconds)
@@ -819,8 +825,8 @@ function Scares.playStoryBeat(stepId: string, actor: Player?, pos: Vector3?, loo
 end
 
 function Scares.lampBeatReady(): boolean
-	return not story.Guided or (story.BeatOrder[nextBeat] == "Lamp" and Scares.storyBeatRemaining() <= 0)
-		or nextBeat > #story.BeatOrder
+	-- The lamp waits only for a running beat (the mirror) to finish; a missed earlier beat never blocks the win.
+	return not story.Guided or Scares.storyBeatRemaining() <= 0
 end
 
 function Scares.tryArrival(force: boolean?): boolean
