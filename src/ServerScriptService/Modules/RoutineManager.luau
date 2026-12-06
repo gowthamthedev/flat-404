@@ -241,6 +241,15 @@ local function clearGlows(run: Run)
 	end
 end
 
+-- Hunt rhythm state (see HUNT RHYTHM below).
+local rhythmStarted = false -- the clock step is done
+local inHuntMoment = false
+local beatHold = false -- a story beat is playing: she stays away
+local huntToken = 0
+local firstHideDone = false
+local huntLine = ""
+local phaseConn: RBXScriptConnection? = nil
+
 local function activateStep(idx: number, announceHint: boolean?)
 	local run = running[idx]
 	if not run or not run.active or run.done or run.stepActive then
@@ -258,6 +267,22 @@ local function activateStep(idx: number, announceHint: boolean?)
 			warnf("routine %s Begin failed: %s", run.def.Id, tostring(err))
 		end
 	end
+	if rhythmStarted then
+		-- she is in every room now: while this chore runs she may peek at each player from a doorway ahead
+		local hr = Config.HuntRhythm
+		local token = roundToken
+		for _, player in Players:GetPlayers() do
+			if math.random() < (hr.RoomPeekChance or 0) then
+				local delays = hr.RoomPeekDelaySeconds or { 5, 12 }
+				task.delay(delays[1] + math.random() * (delays[2] - delays[1]), function()
+					if token == roundToken and live and run.stepActive and not run.done and not inHuntMoment
+						and not beatHold and player.Parent then
+						Scares.trigger(player, "Peek")
+					end
+				end)
+			end
+		end
+	end
 	if announceHint then
 		local hints = Config.Story and Config.Story.StepHints
 		local hint = hints and hints[run.def.Id]
@@ -272,13 +297,6 @@ end
 -- From the clock step on (Config.Story.HuntAfterStep), every step goes: the chore -> its story beat (she keeps
 -- away) -> "she's coming" (warning, "Hide!") -> a hunt moment (she searches the hiding spots) -> she leaves ->
 -- the next step. Tune it in Config.HuntRhythm.
-local rhythmStarted = false -- the clock step is done
-local inHuntMoment = false
-local beatHold = false -- a story beat is playing: she stays away
-local huntToken = 0
-local firstHideDone = false
-local huntLine = ""
-local phaseConn: RBXScriptConnection? = nil
 
 local function rhythmOn(): boolean
 	local hr = Config.HuntRhythm

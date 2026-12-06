@@ -739,6 +739,20 @@ Config.WorldScares = {
 		LightBrightness = 0.9, -- a faint cold light on her face, so she is just visible in the dark
 		LightRange = 7,
 	},
+	-- Every hidden story scare first gives you a REASON to look: a sound where she will be (the sofa's anklets,
+	-- a wet step in the doorway, a knock inside the beero). Look and she shows. Don't, and the sound comes again,
+	-- closer. Still not: you flinch toward it (a gasp, a quick startled turn of the head). No story scare is missed.
+	Attention = {
+		FirstWait = 2.6, -- seconds after the first sound to look on your own
+		SecondWait = 2.0, -- after the second, closer sound
+		LookDot = 0.82, -- this straight = you are looking at it
+		TurnSeconds = 0.32, -- the startled head turn
+		GaspVolume = 0.55,
+		SofaLead = 0.6, -- after the TV cuts to static, a breath of silence before the sofa sound
+		SofaCue = "KolusuSettle", SofaVolumes = { 0.4, 0.7 },
+		PeekCues = { "StepWet1", "KolusuSettle" }, PeekVolumes = { 0.7, 0.65 }, -- she came back soaked
+		MirrorCues = { "DoorCreak", "WindowBang" }, MirrorVolumes = { 0.6, 0.45 }, -- something inside the beero
+	},
 	-- mirror glass parts in the map (see-through ones are skipped)
 	MirrorNames = { "Mirror", "SilveredGlass", "ExposedGlass", "SteelBeero_Mirror", "DressingTable_Mirror" },
 }
@@ -765,13 +779,13 @@ Config.Story = {
 	BeatOrder = { "Arrival", "TV", "Key", "Milk", "Clock", "Kolam", "Washing", "Oil", "Lamp" },
 	Beats = {
 		Arrival = { Seconds = 1.5, Radius = 24, Cue = "KolusuSettle", Volume = 0.45 },
-		TV = { Seconds = 5.5, Cue = "TVStatic", FlickerRadius = 28, LightBrightness = 0.8, LightRange = 12 },
+		TV = { Seconds = 8, Cue = "TVStatic", FlickerRadius = 28, LightBrightness = 0.8, LightRange = 12 },
 		Key = { Seconds = 2, Cue = "Whisper", Word = "Mine.", Voice = "2", VoiceVolume = 0.40, VoicePitch = -2, VoiceSpeed = 0.86, BreathLead = 0.25 },
 		Milk = { Seconds = 4, DelaySeconds = 12, Cue = "KolusuSettle", WalkSeconds = 3.4, Far = 11, Close = 2.2, Speed = 0.85, Volume = 0.7 },
 		Clock = { Seconds = 1.5, Cue = "WindowBang", Doors = { "Door_Bedroom", "Door_Front", "Door_Kitchen" },
 			LeadSeconds = 0.75, SlamSeconds = 0.18, Volume = 0.9 },
 		Kolam = { Seconds = 2, Cue = "StepWet1", HoldSeconds = 16, Volume = 0.65, FloorOffset = 0.04, FlickerRadius = 16 },
-		Washing = { Seconds = 13, Cue = "StepWet1", Doors = { "Door_Balcony", "Door_StoreBalcony" }, OpenSeconds = 0.6, AjarDegrees = 60, FlickerRadius = 19,
+		Washing = { Seconds = 22, Cue = "StepWet1", Doors = { "Door_Balcony", "Door_StoreBalcony" }, OpenSeconds = 0.6, AjarDegrees = 60, FlickerRadius = 19,
 			MinDistance = 4.8, MaxDistance = 28, FallbackVolume = 0.66, FallbackSeconds = 1.2 },
 		Oil = { Seconds = 25, Cue = "Whisper", Mirror = "SteelBeero_Mirror", MapFallbackMirror = "Mirror",
 			SeeDistance = 24, MirrorCueVolume = 0.28, FlickerRadius = 20, FallbackDistance = 3.5, FallbackVolume = 0.72, FallbackSeconds = 1.4 },
@@ -824,6 +838,9 @@ Config.HuntRhythm = {
 	CreakCue = "DoorCreak",
 	CreakVolume = 0.8,
 	FlickerRadius = 60,
+	-- She is in every room now: after the clock, entering rooms during a chore she may peek from a doorway ahead.
+	RoomPeekChance = 0.7, -- per chore, per player
+	RoomPeekDelaySeconds = { 5, 12 }, -- after the chore starts, she starts watching the doorways
 }
 
 -- The film timeline is normalized to Seconds, using the chores selected for this round.

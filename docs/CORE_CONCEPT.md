@@ -45,5 +45,12 @@ Every big world scare is a story beat, in this order, getting stronger. Random s
   and players are told to hide (the first time "under the cot"). She searches, leaves, and the next step begins.
 - Hiding under the cot during her search is a scare of its own. She never interrupts a step's scare.
 
+## Unavoidable scares (owner decision, 2026-12-06)
+- Every story scare must happen, whatever the player does, and it must feel natural, never artificial.
+- Each hidden scare first gives a reason to look: a sound where she will be (anklets at the sofa, a wet step in the
+  balcony doorway, a knock inside the beero). If the player doesn't look, the sound comes again, closer; then the
+  character flinches toward it (a gasp, a quick startled head turn). She appears where they are already looking.
+- After the clock, she may peek from a doorway when players walk into rooms during chores (she is in every room now).
+
 ## Proposals for the owner
 (none yet)
