@@ -268,11 +268,167 @@ local function activateStep(idx: number, announceHint: boolean?)
 	RoutineManager.Changed:Fire()
 end
 
+-- HUNT RHYTHM -----------------------------------------------------------------------
+-- From the clock step on (Config.Story.HuntAfterStep), every step goes: the chore -> its story beat (she keeps
+-- away) -> "she's coming" (warning, "Hide!") -> a hunt moment (she searches the hiding spots) -> she leaves ->
+-- the next step. Tune it in Config.HuntRhythm.
+local rhythmStarted = false -- the clock step is done
+local inHuntMoment = false
+local beatHold = false -- a story beat is playing: she stays away
+local huntToken = 0
+local firstHideDone = false
+local huntLine = ""
+local phaseConn: RBXScriptConnection? = nil
+
+local function rhythmOn(): boolean
+	local hr = Config.HuntRhythm
+	return hr ~= nil and hr.Enabled == true and isGuided()
+end
+
+local function freeHuntNow(): boolean
+	local hr = Config.HuntRhythm
+	return (State.get("NightPhase") or 1) >= ((hr and hr.FreeHuntFromPhase) or 2)
+end
+
+-- Between hunt moments: she hunts during chores only from FreeHuntFromPhase on, never while a beat plays.
+local function refreshStepHunting()
+	if not rhythmOn() or not rhythmStarted or inHuntMoment or beatHold or not live or doneFired then
+		return
+	end
+	local want = freeHuntNow()
+	if Ghost.isHunting() ~= want then
+		if want then
+			Ghost.setHunting(true)
+		else
+			Ghost.holdForBeat()
+		end
+	end
+end
+
+-- A story beat started: keep her away until it is over.
+local function holdHuntForBeat()
+	if not rhythmOn() or not rhythmStarted or inHuntMoment then
+		return
+	end
+	beatHold = true
+	Ghost.holdForBeat()
+	local token = roundToken
+	task.delay(Scares.storyBeatRemaining() + 0.5, function()
+		if token == roundToken then
+			beatHold = false
+			refreshStepHunting()
+		end
+	end)
+end
+
+local function hidePart(): BasePart?
+	local hr = Config.HuntRhythm
+	local part = interact and interact:FindFirstChild((hr and hr.HighlightPart) or "Cot")
+	if part and part:IsA("Model") then
+		return part.PrimaryPart or part:FindFirstChildWhichIsA("BasePart", true)
+	end
+	return if part and part:IsA("BasePart") then part else nil
+end
+
+-- "She's coming": warn, tell everyone to hide, let her hunt for a while, then send her away and call `done`.
+local function runHuntMoment(done: () -> ())
+	local hr = Config.HuntRhythm
+	huntToken += 1
+	local myHunt, token = huntToken, roundToken
+	local function valid(): boolean
+		return myHunt == huntToken and token == roundToken and live
+	end
+	inHuntMoment = true
+	beatHold = false
+	local first = not firstHideDone
+	firstHideDone = true
+	huntLine = if first then hr.FirstHideText else hr.HideText
+	RoutineManager.Changed:Fire()
+
+	-- the warning: anklets running toward the flat, the lights stutter, a door creaks
+	local hall = markers and markers:FindFirstChild("Spawn_Hall")
+	local hallPos = if hall and hall:IsA("BasePart") then hall.Position else Vector3.zero
+	local front = map and map:FindFirstChild("Doors") and map.Doors:FindFirstChild("Door_Front")
+	local soundAt: Instance = if front and front:IsA("BasePart") then front else (hall or workspace)
+	SoundUtil.playOnce(soundAt, hr.WarnCue, { Volume = hr.WarnVolume, RollOffMaxDistance = 90 })
+	Lights.flickerNear(hallPos, hr.FlickerRadius)
+	task.delay(hr.WarnSeconds * 0.5, function()
+		if valid() then
+			SoundUtil.playOnce(soundAt, hr.CreakCue, { Volume = hr.CreakVolume, RollOffMaxDistance = 90 })
+		end
+	end)
+	local glow: Highlight? = nil
+	local cot = if first then hidePart() else nil
+	if cot then
+		local h = Instance.new("Highlight")
+		h.Name = "HideHere"
+		h.Adornee = (cot:FindFirstAncestorOfClass("Model") or cot) :: Instance
+		h.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+		h.FillColor = hr.HighlightColor
+		h.FillTransparency = 0.8
+		h.OutlineColor = hr.HighlightColor
+		h.OutlineTransparency = 0.15
+		h.Parent = cot
+		glow = h
+		task.delay(hr.HighlightSeconds, function()
+			h:Destroy()
+		end)
+	end
+
+	local function finish()
+		if glow then
+			glow:Destroy()
+		end
+		if myHunt == huntToken then
+			inHuntMoment = false
+			huntLine = ""
+			RoutineManager.Changed:Fire()
+		end
+	end
+
+	task.delay(hr.WarnSeconds, function()
+		if not valid() then
+			finish()
+			return
+		end
+		Ghost.beginHuntMoment()
+		local started = os.clock()
+		while valid() do
+			task.wait(0.5)
+			local t = os.clock() - started
+			local busy = Ghost.huntBusy()
+			if (t >= hr.HuntMinSeconds and not busy) or t >= hr.HuntMaxSeconds + hr.BusyExtraSeconds then
+				break
+			end
+			if t >= hr.HuntMaxSeconds and not busy then
+				break
+			end
+		end
+		if not valid() then
+			finish()
+			return
+		end
+		Ghost.endHuntMoment(freeHuntNow())
+		finish()
+		done()
+	end)
+end
+
 local function checkAllDone()
 	if doneFired or #running == 0 or remaining() > 0 then
 		return
 	end
 	doneFired = true
+	if rhythmOn() and rhythmStarted then
+		-- the lamp finale is the full hunt, once the last beat (the mirror) has played
+		local token = roundToken
+		task.delay(Scares.storyBeatRemaining() + 0.5, function()
+			if token == roundToken then
+				beatHold = false
+				Ghost.setHunting(true)
+			end
+		end)
+	end
 	RoutineManager.Done:Fire()
 end
 
@@ -528,6 +684,7 @@ local function makeContext(run: Run)
 			beatPos = r and r.Position
 		end
 		Scares.playStoryBeat(def.Id, player, beatPos)
+		holdHuntForBeat()
 		return true
 	end
 
@@ -564,8 +721,11 @@ local function makeContext(run: Run)
 					beatPos = r and r.Position
 				end
 				Scares.playStoryBeat(def.Id, player, beatPos)
+				holdHuntForBeat()
 			end
-			if def.Id == Config.Story.HuntAfterStep and not Ghost.isHunting() then
+			if def.Id == Config.Story.HuntAfterStep and rhythmOn() then
+				rhythmStarted = true -- the hunt moments begin after this step's beat (the door slam)
+			elseif def.Id == Config.Story.HuntAfterStep and not Ghost.isHunting() then
 				local token = roundToken
 				task.delay(Scares.storyBeatRemaining(), function()
 					if token == roundToken and live and run.active then
@@ -591,7 +751,9 @@ local function makeContext(run: Run)
 								activateStep(nextIdx :: number, true)
 							end
 						end
-						if Scares.tryStoryGap(player) then
+						if rhythmOn() and rhythmStarted then
+							runHuntMoment(advance) -- "she's coming", hide, she searches and leaves, then the next step
+						elseif Scares.tryStoryGap(player) then
 							task.delay(Config.Story.StepAdvanceDelaySeconds, advance)
 						else
 							advance()
@@ -877,6 +1039,9 @@ end
 -- The TV serial is over: the routines can be done now.
 function RoutineManager.begin()
 	live = true
+	if not phaseConn then
+		phaseConn = ReplicatedStorage:WaitForChild("GameState"):GetAttributeChangedSignal("NightPhase"):Connect(refreshStepHunting)
+	end
 	if isGuided() then
 		if #running > 0 then
 			activateStep(1, true)
@@ -898,9 +1063,19 @@ function RoutineManager.begin()
 end
 
 -- The night is over: prompts off, timers stop doing anything.
+local function resetRhythm()
+	rhythmStarted = false
+	inHuntMoment = false
+	beatHold = false
+	huntToken += 1
+	firstHideDone = false
+	huntLine = ""
+end
+
 function RoutineManager.stop()
 	live = false
 	roundToken += 1
+	resetRhythm()
 	for _, run in running do
 		refreshPrompts(run)
 	end
@@ -911,6 +1086,7 @@ function RoutineManager.reset()
 	live = false
 	doneFired = false
 	roundToken += 1
+	resetRhythm()
 	suppressBeats = false
 	table.clear(holdingPrompts)
 	table.clear(playerBusyUntil)
@@ -919,6 +1095,21 @@ function RoutineManager.reset()
 	end
 	table.clear(running)
 	RoutineManager.Changed:Fire()
+end
+
+-- Testing helper: start a hunt moment now ("she's coming", hide, she searches and leaves).
+function RoutineManager.debugHuntNow(): (boolean, string)
+	if not live then
+		return false, "Routines have not begun yet (wait for TVDone)."
+	end
+	if inHuntMoment then
+		return false, "A hunt moment is already running."
+	end
+	if not Config.HuntRhythm then
+		return false, "Config.HuntRhythm is missing."
+	end
+	runHuntMoment(refreshStepHunting)
+	return true, "She's coming: hunt moment started."
 end
 
 function RoutineManager.isPlayerBusy(player: Player): boolean
@@ -934,6 +1125,9 @@ end
 -- Urgent active routines (e.g. torn TV picture, incoming washing rain) to show above the normal next chore.
 function RoutineManager.urgentLines(): { string }
 	local lines = {}
+	if huntLine ~= "" then
+		table.insert(lines, huntLine)
+	end
 	for _, run in running do
 		if run.active and not run.done and run.urgent and run.urgent ~= "" then
 			table.insert(lines, run.urgent)

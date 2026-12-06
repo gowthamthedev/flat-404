@@ -159,3 +159,10 @@ In Studio (and for the user ids in `Config.Admin.UserIds` in live games) you get
 - **SCARES:** Door, Footprints, Anklets, Mirror, Whisper, Peek — does that scare on you right now (Door needs an open door 6–25 studs away; Mirror needs a mirror nearby, then look into it; Peek waits until you walk toward an open doorway 7–22 studs away).
 - **TEAM:** Give lamp items, Finish all routines.  **ME:** Kill me, Revive me.  **TELEPORT:** hall and every hiding spot.  **NIGHT:** Win / Lose.
 Scripts: `ServerScriptService/Modules/Admin.luau` (every command is checked on the server) and `ClientModules/AdminPanel.luau`.
+
+## Hunt rhythm (she comes after every scare)
+From the clock step on, each chore goes: do the chore → its scare plays (she stays away so you see it) →
+"She's coming. Hide!" (the first time the cot glows and the line says "under the cot in the bedroom") →
+she comes in and searches the hiding spots → she leaves → the next chore appears.
+Tune it in Explorer: **ReplicatedStorage → Shared → Config → HuntRhythm** (warning seconds, how long she stays, the hide text).
+Test it with the F2 panel button **"She's coming (hunt moment)"**.

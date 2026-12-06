@@ -202,6 +202,7 @@ local function finishRound(result: string)
 	end
 	roundResult = result
 	roundOver = true
+	State.set("NightResult", result) -- read by NightReport (lamp finale card)
 end
 
 -- True if `player` is standing inside the pooja room (on Floor_Pooja).
@@ -723,7 +724,7 @@ function GameManager.start()
 			else
 				State.notifyAll(
 					(hints and hints.AfterChores_NeedMatches)
-						or "Her evening is done. Check the hall wall with your camera (C) for the matchbox!",
+						or "Her evening is done. Shine your torch on the hall wall for the matchbox.",
 					"info"
 				)
 			end

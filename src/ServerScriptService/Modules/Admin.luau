@@ -92,6 +92,9 @@ local function handleCommand(player: Player, name: any, arg: any)
 	elseif name == "ghostAway" then
 		local _, msg = Ghost.debugSendAway()
 		State.notify(player, msg, "info")
+	elseif name == "huntNow" then
+		local _, msg = RoutineManager.debugHuntNow()
+		State.notify(player, msg, "info")
 	elseif name == "ghostFreeze" then
 		if typeof(arg) ~= "boolean" then
 			State.notify(player, "Expected true or false for ghostFreeze.", "info")

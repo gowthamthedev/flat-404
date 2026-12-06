@@ -76,6 +76,9 @@ local struggleToken = 0
 local struggleTaps = 0
 local struggleLastTap = 0
 local hunting = false -- false in early guided steps (stalks/appears only); true once HuntAfterStep finishes
+-- Hunt rhythm (RoutineManager): a "hunt moment" after each story beat. During one she searches every hidden player once.
+local momentActive = false
+local momentSearched: { [Player]: boolean } = {}
 local sofaStalkToken = 0
 local BUSY_STATES = { SofaStalk = true, Chase = true, Extract = true, Approach = true, Search = true, Struggle = true }
 
@@ -825,6 +828,7 @@ local function startSearch(victim: Player, reaches: number, noAbort: boolean): b
 				return false
 			end
 			searchedThisNight[victim] = true
+			momentSearched[victim] = true
 			return Hide.search(victim, reaches, function()
 				return not noAbort and Noise.heardBy(groundPos, since) ~= nil
 			end, function()
@@ -988,7 +992,7 @@ local function think()
 		if
 			(brainState == "Wander" or (brainState == "Investigate" and not rushingLamp and not guaranteedTarget))
 			and State.get("TVDone") == true
-			and (State.get("Clock") or 0) >= (Config.Breath.GuaranteedClockMinutes or 1280)
+			and (momentActive or (State.get("Clock") or 0) >= (Config.Breath.GuaranteedClockMinutes or 1280))
 			and now - lastSearchAt >= (Config.Breath.SearchCooldownSeconds or 15)
 		then
 			local serverNow = workspace:GetServerTimeNow()
@@ -996,8 +1000,9 @@ local function think()
 			local searchRadius = Config.Breath.SearchRadius or 12
 			for _, hp in Hide.getHiddenPlayers() do
 				local entered = Hide.getEnteredAt(hp)
+				local alreadySearched = if momentActive then momentSearched[hp] else searchedThisNight[hp]
 				if
-					not searchedThisNight[hp]
+					not alreadySearched
 					and hp:GetAttribute("AdminGod") ~= true
 					and (hp:GetAttribute("GraceUntil") or 0) <= serverNow
 					and entered
@@ -1306,6 +1311,8 @@ function Ghost.spawn()
 	twitchNext = 0
 	table.clear(searchedThisNight)
 	table.clear(struggledThisNight)
+	momentActive = false
+	table.clear(momentSearched)
 	guaranteedTarget = nil
 	finalePos = nil
 	rushingLamp = false
@@ -1370,6 +1377,71 @@ end
 
 function Ghost.isHunting(): boolean
 	return hunting
+end
+
+-- HUNT RHYTHM (driven by RoutineManager) ---------------------------------------
+
+-- Is she in the middle of something that should not be cut off (chasing, grabbing, searching, struggling)?
+function Ghost.huntBusy(): boolean
+	return grabTarget ~= nil
+		or brainState == "Chase"
+		or brainState == "Extract"
+		or brainState == "Approach"
+		or brainState == "Search"
+		or brainState == "Struggle"
+end
+
+-- "She's coming": she enters from the far side of the flat, hunting, and searches each hidden player once.
+function Ghost.beginHuntMoment()
+	momentActive = true
+	table.clear(momentSearched)
+	lastSearchAt = 0
+	if not active or not model or brainState == "Search" or brainState == "Struggle" then
+		hunting = true
+		return
+	end
+	Ghost.debugSendAway() -- start far from everyone, so they hear her coming
+	hunting = true
+	-- head for the nearest player out in the open; hidden players are found by the search check in think()
+	local best: Vector3? = nil
+	local bestDist = math.huge
+	for _, p in Players:GetPlayers() do
+		local r = getRoot(p)
+		if r and canTarget(p) and p:GetAttribute("Hidden") ~= true then
+			local d = (flat(r.Position) - flat(groundPos)).Magnitude
+			if d < bestDist then
+				best, bestDist = r.Position, d
+			end
+		end
+	end
+	setBrain("Investigate")
+	lingerUntil = 0
+	goTo(best or lairPos, true)
+end
+
+-- She has seen enough: she leaves (stays hunting only if `keepHunting`, e.g. after 10 PM).
+function Ghost.endHuntMoment(keepHunting: boolean)
+	momentActive = false
+	if keepHunting then
+		return
+	end
+	if brainState == "Struggle" then
+		hunting = false -- the struggle finishes on its own; she does not chase afterwards
+		return
+	end
+	Ghost.setHunting(false)
+	if active and model and brainState ~= "Idle" and brainState ~= "Vanished" and brainState ~= "SofaStalk" then
+		Ghost.debugSendAway()
+	end
+end
+
+-- A story beat is playing: she stops hunting so the scare is seen as written (not during a search or struggle).
+function Ghost.holdForBeat(): boolean
+	if not hunting or brainState == "Search" or brainState == "Struggle" then
+		return false
+	end
+	Ghost.setHunting(false)
+	return true
 end
 
 -- After the broadcast cuts to static, place Valli right behind the sofa,
@@ -1510,6 +1582,58 @@ function Ghost.onLampHold(pos: Vector3)
 	end
 end
 
+-- LAMP FINALE (Modules/LampFinale.luau): hold her outside the pooja door while hands are on the lamp.
+-- Reuses the "SofaStalk" brain, which think() and step() already skip: she neither moves nor grabs.
+local heldGeneration: number? = nil
+
+function Ghost.holdAt(pos: Vector3, lookAtPos: Vector3): boolean
+	if not active or not model or debugFrozen then
+		return false
+	end
+	if heldGeneration == generation and brainState == "SofaStalk" then
+		return true
+	end
+	if brainState ~= "Wander" and brainState ~= "Investigate" and brainState ~= "Chase" then
+		return false -- Search / Extract / Approach / Struggle / Vanished / a story beat: LampFinale retries
+	end
+	grabTarget = nil
+	target = nil
+	model:SetAttribute("ReachAt", nil)
+	searchToken += 1 -- a think() paused in goTo/ComputeAsync stops at its next thinkInterrupted()
+	setBrain("SofaStalk")
+	teleportTo(pos)
+	local dir = flat(lookAtPos) - flat(groundPos)
+	if dir.Magnitude > 0.05 then
+		facing = dir.Unit
+	end
+	placeModel(0)
+	heldGeneration = generation
+	return true
+end
+
+-- rushTo: she bursts toward it at the lamp-rush speed; nil: back to wandering.
+function Ghost.releaseHold(rushTo: Vector3?)
+	local wasHeld = heldGeneration == generation
+	heldGeneration = nil
+	if not wasHeld or not active or not model or brainState ~= "SofaStalk" then
+		return
+	end
+	if rushTo then
+		finalePos = toGround(rushTo)
+		setBrain("Investigate")
+		rushingLamp = true
+		lingerUntil = 0
+		goTo(rushTo, true)
+	else
+		setBrain("Wander")
+		pickWander()
+	end
+end
+
+function Ghost.isHeld(): boolean
+	return heldGeneration == generation and model ~= nil and brainState == "SofaStalk"
+end
+
 -- Win: brief moment of relief at the pooja lamp wick, then she rises and fades away.
 function Ghost.banish()
 	if not model then
@@ -1612,6 +1736,8 @@ function Ghost.despawn()
 	table.clear(lastSpottedScare)
 	table.clear(searchedThisNight)
 	table.clear(struggledThisNight)
+	momentActive = false
+	table.clear(momentSearched)
 	guaranteedTarget = nil
 	finalePos = nil
 	rushingLamp = false

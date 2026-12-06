@@ -804,6 +804,28 @@ Config.Story = {
 	},
 }
 
+-- Hunt rhythm (owner decision 2026-12-06). From the clock step on, every step goes:
+-- do the chore -> its scare plays (she keeps away) -> "she's coming" -> hide -> she searches and leaves -> next step.
+-- Explorer: ReplicatedStorage -> Shared -> Config -> HuntRhythm.
+Config.HuntRhythm = {
+	Enabled = true,
+	WarnSeconds = 6, -- anklets running, lights flicker, a door creaks: time to get under the cot
+	HuntMinSeconds = 25, -- she stays at least this long (unless she is still busy, then she finishes first)
+	HuntMaxSeconds = 40, -- then she leaves as soon as she is not chasing, searching or grabbing
+	BusyExtraSeconds = 20, -- the longest she may stay past HuntMaxSeconds to finish a search or struggle
+	FreeHuntFromPhase = 2, -- from Config.Phases[2] (10:00 PM) she also hunts during chores (never during a scare)
+	FirstHideText = "She's coming. Hide! Under the cot in the bedroom.",
+	HideText = "She's coming. Hide!",
+	HighlightPart = "Cot", -- Map.Interact part that glows through walls the first time
+	HighlightSeconds = 14,
+	HighlightColor = Color3.fromRGB(255, 196, 120),
+	WarnCue = "Kolusu",
+	WarnVolume = 0.9,
+	CreakCue = "DoorCreak",
+	CreakVolume = 0.8,
+	FlickerRadius = 60,
+}
+
 -- The film timeline is normalized to Seconds, using the chores selected for this round.
 Config.TVFilm = {
 	Enabled = true,
@@ -835,6 +857,50 @@ Config.TVFallbackSlides = {
 	"Unplugged at the wall.\nYet the screen remembers\nwhat happened at 1:30 AM.",
 	"Follow her wet footprints.\n403 never opened.\nPaati left a lamp for us.",
 	"SHE IS BEHIND THE SOFA.\n\nTURN AROUND.",
+}
+
+-- LAMP FINALE + MORNING REPORT (Modules/LampFinale, NightReport, LampBest; ClientModules/LampFinale, LampRing, LampFilm, MorningReport, FinaleUI)
+Config.LampFinale = {
+	Enabled = true, -- false = the teammate's own 4 s hold (Config.Lamp.HoldSeconds) lights the lamp; the report still runs
+	ReportEnabled = true, -- false = no report, film or card
+	PromptHoldSeconds = 3600, -- set at runtime on GameManager's lamp prompt so its own Triggered never wins by itself
+	ActionText = "Hold with your family", -- prompt text when the lamp is ready ("Light the lamp" otherwise)
+	TeamSeconds = 6, -- fill time when every standing player holds
+	SoloSeconds = 16, -- the slowest fill: one hand among many (fill = clamp(Team*need/hands, Team, Solo))
+	AloneSeconds = 8, -- fill time when need == 1 (solo server or last one standing)
+	DrainPerSecond = 0.05, -- the ring empties this fast when nobody holds
+	HandReach = 8.5, -- studs from PoojaLamp for a hand to count (prompt range is 7)
+	CheckSeconds = 0.5, -- server re-check tick, runs only while the finale is live
+	GraceSeconds = 1.5, -- LampGraceUntil = now + this for counted hands, each tick
+	HintCooldownSeconds = 4, -- per-player "not ready" hints sent on a grip
+	CreditMinSeconds = 1, -- seconds of counted holding to be named
+	ParkAfterSeconds = 2, -- park her at the pooja door at most this long after the first hand
+	ParkRadius = 12, -- or sooner once she is this close to the park spot (or inside the pooja room)
+	ParkStudsFromDoor = 3, -- park spot: this far outside Door_Pooja, on the side away from Floor_Pooja
+	ReleaseAfterSeconds = 2.5, -- nobody holding this long: she is released and rushes the lamp
+	DoorAutoClose = true, -- while she is parked, an open pooja door swings shut once the doorway is clear
+	DoorClearStuds = 4, -- no character root this close (flat) to the doorway
+	DoorBurstSeconds = 1.0, -- after the flame catches, the pooja door swings open
+	HammerSlowSeconds = 1.6, -- bang interval at 0%
+	HammerFastSeconds = 0.8, -- bang interval near HammerStopAt
+	HammerStopAt = 0.9, -- she goes silent from this progress
+	HammerVolume = 0.9, -- WindowBang base volume
+	RattleDegrees = 2.5, -- inward door shudder per bang (closed door only)
+	DarkFrom = 0.15, DarkTo = 0.85, -- progress marks spread over the lit lamps, farthest first
+	DarkMaxLamps = 8, -- at most this many lit lamps (the nearest to the lamp) take part
+	DarkFlickerSeconds = 0.7, -- FlickerUntil before a lamp goes dark
+	FillLightning = true, -- one 'Near' strike on every client when she is first parked
+	DimBrightness = -0.08, DimSaturation = -0.3, -- client grade at a full ring
+	EmberMaxBrightness = 1.4, -- client-local wick glow at a full ring (steady, no flicker)
+	FilmEnabled = true,
+	FilmSkipAfterSeconds = 1.0,
+	FilmLiveWindowSeconds = 3, -- the film plays only if LampLitAt is this fresh
+	LightWaveStepSeconds = 0.25,
+	LossCardDelaySeconds = 2.5, -- the HUD's MIDNIGHT / SHE TOOK EVERYONE shows first
+	LobbyConfirmSeconds = 3,
+	RingDisplayOrder = 30, CardDisplayOrder = 45, FilmDisplayOrder = 58,
+	UIMinScale = 0.85, UIMaxScale = 1.3,
+	BestStoreName = "Flat404LampBest", -- key "u_"..UserId, value {v=1, c=minutes, t=os.time()}; "_Studio" is appended in Studio
 }
 
 return Config
