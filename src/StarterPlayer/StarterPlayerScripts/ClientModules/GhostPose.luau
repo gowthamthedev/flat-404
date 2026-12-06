@@ -27,12 +27,10 @@ local GhostPose = {}
 local TAU = 2 * math.pi
 local NEEDED = { "Chest", "Head", "UpperArm_R", "Forearm_R", "Hand_R", "UpperArm_L", "Forearm_L", "Hand_L" }
 
-type Arm = { upper: Bone, fore: Bone, hand: Bone, upperDir: Vector3, foreDir: Vector3, phase: number }
+type Arm = { upper: Bone, fore: Bone, hand: Bone, upperToFore: CFrame, foreToHand: CFrame, phase: number }
 type Rig = {
 	model: Model,
 	order: { Bone }, -- parents before children
-	rest: { [Bone]: CFrame }, -- each bone's rest frame, relative to the model pivot
-	parentRest: { [Instance]: CFrame }, -- rest frames of the parts the top bones hang from
 	bones: { [string]: Bone },
 	right: Arm,
 	left: Arm,
@@ -56,6 +54,9 @@ local function turnToward(a: Vector3, b: Vector3, maxAngle: number, share: numbe
 end
 
 local function bind(model: Model): Rig?
+	if not model.PrimaryPart then
+		return nil -- wait for PrimaryPart (Root) to replicate before binding
+	end
 	local bones: { [string]: Bone } = {}
 	for _, d in model:GetDescendants() do
 		if d:IsA("Bone") then
@@ -67,24 +68,17 @@ local function bind(model: Model): Rig?
 			return nil -- not replicated yet, or not the rigged body
 		end
 	end
-	local pivot = model:GetPivot()
 	local order: { Bone } = {}
-	local rest: { [Bone]: CFrame } = {}
-	local parentRest: { [Instance]: CFrame } = {}
 	local queue: { Bone } = {}
 	for _, bone in bones do
 		local parent = bone.Parent
 		if parent and not parent:IsA("Bone") then
 			table.insert(queue, bone)
-			if parent:IsA("BasePart") then
-				parentRest[parent] = pivot:ToObjectSpace(parent.CFrame)
-			end
 		end
 	end
 	while #queue > 0 do
 		local bone = table.remove(queue, 1) :: Bone
 		table.insert(order, bone)
-		rest[bone] = pivot:ToObjectSpace(bone.WorldCFrame) -- WorldCFrame leaves Transform out
 		for _, child in bone:GetChildren() do
 			if child:IsA("Bone") then
 				table.insert(queue, child)
@@ -97,16 +91,14 @@ local function bind(model: Model): Rig?
 			upper = upper,
 			fore = fore,
 			hand = hand,
-			upperDir = (rest[fore].Position - rest[upper].Position).Unit,
-			foreDir = (rest[hand].Position - rest[fore].Position).Unit,
+			upperToFore = if fore.Parent == upper then fore.CFrame else upper.WorldCFrame:ToObjectSpace(fore.WorldCFrame),
+			foreToHand = if hand.Parent == fore then hand.CFrame else fore.WorldCFrame:ToObjectSpace(hand.WorldCFrame),
 			phase = phase,
 		}
 	end
 	return {
 		model = model,
 		order = order,
-		rest = rest,
-		parentRest = parentRest,
 		bones = bones,
 		right = arm("R", 0),
 		left = arm("L", 2.1),
@@ -119,7 +111,7 @@ local function bind(model: Model): Rig?
 end
 
 -- Turns for one arm: sway while hanging, and reaching towards rig.point by `share`.
-local function armTurns(rig: Rig, a: Arm, share: number, t: number, turns: { [Bone]: CFrame })
+local function armTurns(rig: Rig, a: Arm, upperBase: CFrame, share: number, t: number, turns: { [Bone]: CFrame })
 	local sway = math.rad(cfg.SwayDegrees) * (1 - share)
 	local hang = CFrame.Angles(
 		sway * math.sin(TAU * t / cfg.SwaySeconds + a.phase),
@@ -131,15 +123,23 @@ local function armTurns(rig: Rig, a: Arm, share: number, t: number, turns: { [Bo
 	local point = rig.point
 	if point and share > 0.001 then
 		local r = cfg.Reach
-		local shoulder = rig.rest[a.upper].Position
-		-- each hand aims beside the point, so the arms stay apart instead of crossing
-		local want = point + Vector3.new(shoulder.X * r.HandSpread, 0, 0) - shoulder
-		if want.Magnitude > 0.1 then
-			upper = turnToward(a.upperDir, want.Unit, math.rad(r.MaxDegrees), share) * hang
-			-- straighten the elbow: the forearm turns onto the line of the upper arm
-			local upperNow = upper:VectorToWorldSpace(a.upperDir)
-			local foreNow = upper:VectorToWorldSpace(a.foreDir)
-			fore = turnToward(foreNow, upperNow, math.pi, share * r.Straighten)
+		local forePos = (upperBase * a.upperToFore).Position
+		local handPos = (upperBase * a.upperToFore * a.foreToHand).Position
+		local upperDiff = forePos - upperBase.Position
+		local foreDiff = handPos - forePos
+		if upperDiff.Magnitude > 1e-4 and foreDiff.Magnitude > 1e-4 then
+			local upperDir = upperDiff.Unit
+			local foreDir = foreDiff.Unit
+			local shoulder = upperBase.Position
+			-- each hand aims beside the point, so the arms stay apart instead of crossing
+			local want = point + Vector3.new(shoulder.X * r.HandSpread, 0, 0) - shoulder
+			if want.Magnitude > 0.1 then
+				upper = turnToward(upperDir, want.Unit, math.rad(r.MaxDegrees), share) * hang
+				-- straighten the elbow: the forearm turns onto the line of the upper arm
+				local upperNow = upper:VectorToWorldSpace(upperDir)
+				local foreNow = upper:VectorToWorldSpace(foreDir)
+				fore = turnToward(foreNow, upperNow, math.pi, share * r.Straighten)
+			end
 		end
 	end
 	turns[a.upper] = upper
@@ -183,6 +183,9 @@ local function pose(rig: Rig, dt: number, t: number, serverNow: number)
 		rig.reach = math.min(1, rig.reach + dt * r.EaseIn)
 	else
 		rig.reach = math.max(0, rig.reach - dt * r.EaseOut)
+		if rig.reach <= 0 then
+			rig.point = nil
+		end
 	end
 	if caught then
 		rig.lunge = math.min(1, rig.lunge + dt * cfg.Lunge.EaseIn)
@@ -211,8 +214,6 @@ local function pose(rig: Rig, dt: number, t: number, serverNow: number)
 			drift * 0.6 * math.sin(TAU * t / (cfg.HeadDriftSeconds * 0.8) + 2)
 		)
 	local share = math.max(rig.reach, rig.lunge)
-	armTurns(rig, rig.right, share, t, turns)
-	armTurns(rig, rig.left, math.max(rig.reach * r.OtherArm, rig.lunge), t, turns)
 	-- her wrist twists and claws while she feels around your spot
 	if stoop > 0.01 and rig.reach > 0.01 then
 		local w = math.rad(sc.WristDegrees) * math.min(stoop, rig.reach)
@@ -222,22 +223,28 @@ local function pose(rig: Rig, dt: number, t: number, serverNow: number)
 	-- walk the bones from the root out: each one keeps its parent's motion, then turns about its joint
 	local posed: { [Bone]: CFrame } = {}
 	for _, bone in rig.order do
-		local parent = bone.Parent :: Instance
-		local parentPosed, parentRest
-		if parent:IsA("Bone") then
-			parentPosed, parentRest = posed[parent], rig.rest[parent]
+		local parent = bone.Parent
+		local base: CFrame
+		if parent and parent:IsA("Bone") and posed[parent] then
+			base = posed[parent] * bone.CFrame
+		elseif parent and parent:IsA("BasePart") then
+			base = pivot:ToObjectSpace(parent.CFrame) * bone.CFrame
 		else
-			parentPosed = rig.parentRest[parent] or CFrame.identity
-			parentRest = parentPosed
+			base = pivot:ToObjectSpace(bone.WorldCFrame)
 		end
-		local frame = parentPosed * parentRest:Inverse() * rig.rest[bone]
+		if bone == rig.right.upper then
+			armTurns(rig, rig.right, base, share, t, turns)
+		elseif bone == rig.left.upper then
+			armTurns(rig, rig.left, base, math.max(rig.reach * r.OtherArm, rig.lunge), t, turns)
+		end
 		local turn = turns[bone]
 		if turn then
-			local joint = frame.Position
-			frame = CFrame.new(joint) * turn * CFrame.new(-joint) * frame
+			posed[bone] = CFrame.new(base.Position) * turn * base.Rotation
+			bone.Transform = base.Rotation:Inverse() * turn * base.Rotation
+		else
+			posed[bone] = base
+			bone.Transform = CFrame.identity
 		end
-		posed[bone] = frame
-		bone.Transform = bone.CFrame:Inverse() * parentPosed:Inverse() * frame
 	end
 end
 
