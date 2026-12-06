@@ -668,7 +668,10 @@ local function slamStoryDoors(beat)
 		for _, part in selected do
 			if Doors.isOpen(part.Name) and not someoneNearDoor(part.Position, cfg.Door.KeepClear) then
 				Doors.setOpen(part.Name, false, true, true, beat.SlamSeconds)
-				SoundUtil.playOnce(part, "WindowBang", { Volume = beat.Volume, RollOffMaxDistance = story.CoopNearStuds })
+				SoundUtil.playOnce(part, if SoundUtil.has("DoorSlam") then "DoorSlam" else "WindowBang", {
+					Volume = beat.Volume,
+					RollOffMaxDistance = story.CoopNearStuds,
+				})
 				played = true
 			end
 		end

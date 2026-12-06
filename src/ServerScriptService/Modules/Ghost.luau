@@ -339,11 +339,14 @@ local function setBrain(newState: string)
 		model:SetAttribute("Manifest", hunting and newState ~= "Idle" and newState ~= "Vanished")
 	end
 	if kolusu then
-		kolusu.PlaybackSpeed = if newState == "Chase" then 1.5
-			elseif newState == "Investigate" then 1.15
-			elseif newState == "Approach" then 0.8 -- slow, heavy steps up to your hiding spot
-			elseif newState == "SofaStalk" then 0.75
-			else 1
+		SoundUtil.setSpeed(
+			kolusu,
+			if newState == "Chase" then 1.5
+				elseif newState == "Investigate" then 1.15
+				elseif newState == "Approach" then 0.8 -- slow, heavy steps up to your hiding spot
+				elseif newState == "SofaStalk" then 0.75
+				else 1
+		)
 		if not hunting or newState == "Vanished" or newState == "Idle" or newState == "SofaStalk" then
 			kolusu:Stop()
 		elseif not kolusu.IsPlaying then

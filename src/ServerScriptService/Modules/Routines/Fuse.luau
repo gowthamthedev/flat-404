@@ -72,6 +72,9 @@ function Fuse.Setup(ctx)
 		ctx.State.set("PoweredWing", wing)
 		ctx.Noise.emit(board.Position, Config.Noise.Fuse)
 		ctx.SoundUtil.playOnce(board, "FuseFit", { Volume = 0.9 })
+		task.delay(0.35, function() -- the tube lights buzzing back on
+			ctx.SoundUtil.playOnce(board, "PowerOn", { Volume = Config.Audio.PowerOnVolume or 0.8 })
+		end)
 		ctx.complete(
 			player,
 			player.DisplayName .. " fixed the fuse. The lights are back in " .. (if def then def.Label else "one wing") .. "."

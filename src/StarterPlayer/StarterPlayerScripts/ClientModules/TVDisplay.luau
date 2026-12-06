@@ -5,6 +5,10 @@
 -- then animate the static locally so it's smooth for everyone.
 -- GameState PictureTorn (Routines/TVPicture.luau): the picture tears, bands of static slide
 -- sideways until someone holds the tracking knob (slower and smaller with Reduce flashes).
+-- The film itself is drawn by TVFilm.luau.
+-- Studio only, for looking at the film: the Workspace attribute TVFilmTest = a number holds the
+-- film at that many seconds on this screen (change it to step through), = "play" runs it in a
+-- loop; every chore of Config.Story.StepOrder is in it. Clear the attribute to end the test.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -29,10 +33,10 @@ local COLS, ROWS = 24, 16
 local STATIC_INTERVAL = 1 / 12
 -- Reduce flashes (player attribute ReduceFlashes): slower static with less contrast
 local REDUCED_STATIC_INTERVAL = 1 / 3
-local REDUCED_MIN_SHADE, REDUCED_MAX_SHADE = 60, 120
+local REDUCED_MIN_SHADE, REDUCED_MAX_SHADE = 80, 130
 local STATIC_DISTANCE = 45
 local MIN_VIEW_DOT = 0.5
-local MIN_SHADE, MAX_SHADE = 20, 230
+local MIN_SHADE, MAX_SHADE = 55, 185 -- the coarse cells only mottle the snow
 local shades: { Color3 } = {}
 for value = MIN_SHADE, MAX_SHADE do
 	shades[value] = Color3.fromRGB(value, value, value)
@@ -46,7 +50,7 @@ function TVDisplay.init()
 	gui.Adornee = screen
 	gui.Face = Enum.NormalId.Front
 	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
-	gui.PixelsPerStud = 60
+	gui.PixelsPerStud = filmConfig.PixelsPerStud or 60
 	gui.LightInfluence = 0
 	gui.Brightness = 1.2
 	gui.ResetOnSpawn = false
@@ -79,6 +83,22 @@ function TVDisplay.init()
 			cellRow[#cells] = y
 			cellCol[#cells] = x
 		end
+	end
+
+	-- Fine snow over the coarse cells: the film grain tile (white and black specks) twice, at two
+	-- sizes, thrown to a new place every time the cells change.
+	local snow: { ImageLabel } = {}
+	local snowFade = 0
+	for i, tile in { 760, 430 } do
+		local image = Instance.new("ImageLabel")
+		image.Size = UDim2.fromScale(2, 2)
+		image.BackgroundTransparency = 1
+		image.Image = Config.Shaders.GrainImage
+		image.ScaleType = Enum.ScaleType.Tile
+		image.TileSize = UDim2.fromOffset(tile, tile)
+		image.ZIndex = 2
+		image.Parent = staticFrame
+		snow[i] = image
 	end
 
 	-- The serial's slide
@@ -165,6 +185,11 @@ function TVDisplay.init()
 					end
 				end
 			end
+			for _, image in snow do
+				image.Position = UDim2.fromScale(-math.random(), -math.random())
+				image.ImageTransparency = math.max(snowFade, if calm then 0.55 else 0)
+				image.ImageColor3 = if scareSlide then Color3.fromRGB(255, 90, 90) else Color3.new(1, 1, 1)
+			end
 		end
 	end
 
@@ -190,6 +215,16 @@ function TVDisplay.init()
 			stopNudge()
 		end
 	end)
+
+	-- Studio test (see the top of this file): the seconds to hold, "play", or nil.
+	local testStart = 0
+	local function filmTest(): (number | string)?
+		if not RunService:IsStudio() then
+			return nil
+		end
+		local value = workspace:GetAttribute("TVFilmTest")
+		return if type(value) == "number" or value == "play" then value else nil
+	end
 
 	local filmLayer: Frame? = nil
 	local filmThread: thread? = nil
@@ -287,6 +322,10 @@ function TVDisplay.init()
 			local interval = 1 / math.clamp(filmConfig.FramesPerSecond, 1, 30)
 			while alive and playingStart == startedAt do
 				local elapsed = workspace:GetServerTimeNow() - startedAt
+				local test = filmTest()
+				if test ~= nil then
+					elapsed = if type(test) == "number" then math.clamp(test, 0, filmConfig.Seconds - 0.05) else elapsed % filmConfig.Seconds
+				end
 				if elapsed >= filmConfig.Seconds then
 					filmThread = nil
 					stopFilm()
@@ -317,12 +356,23 @@ function TVDisplay.init()
 		local stateNow = screen:GetAttribute("TVState") or "off"
 		local startedAt = screen:GetAttribute("FilmStartedAt")
 		local steps = screen:GetAttribute("FilmSteps")
+		local testing = filmTest() ~= nil
+		if testing then
+			if testStart == 0 then
+				testStart = workspace:GetServerTimeNow()
+			end
+			stateNow, startedAt, steps = "film", testStart, table.concat(Config.Story.StepOrder, ",")
+		else
+			testStart = 0
+		end
 		local isFilm = stateNow == "film" and typeof(startedAt) == "number" and typeof(steps) == "string"
 		if isFilm and playingStart ~= startedAt then
 			stopFilm()
 			playingStart = startedAt
 			filmEnd = nil
-			nudge(startedAt)
+			if not testing then
+				nudge(startedAt)
+			end
 			playFilm(startedAt, steps)
 		elseif not isFilm and playingStart then
 			stopFilm()
@@ -352,6 +402,10 @@ function TVDisplay.init()
 			for _, cell in cells do
 				cell.BackgroundTransparency = fade
 			end
+			snowFade = fade
+			for _, image in snow do
+				image.ImageTransparency = math.max(fade, image.ImageTransparency)
+			end
 			wasSlide = isSlide
 			wasScare = scareSlide
 		end
@@ -377,6 +431,7 @@ function TVDisplay.init()
 	end
 
 	local attributeConnection = screen.AttributeChanged:Connect(refresh)
+	local testConnection = workspace:GetAttributeChangedSignal("TVFilmTest"):Connect(refresh)
 	local tornConnection = gameState:GetAttributeChangedSignal("PictureTorn"):Connect(refresh)
 	local screenConnection = screen.Destroying:Once(function()
 		gui:Destroy()
@@ -387,6 +442,7 @@ function TVDisplay.init()
 		stopNudge()
 		stopFilm()
 		attributeConnection:Disconnect()
+		testConnection:Disconnect()
 		tornConnection:Disconnect()
 		screenConnection:Disconnect()
 		stopStatic()

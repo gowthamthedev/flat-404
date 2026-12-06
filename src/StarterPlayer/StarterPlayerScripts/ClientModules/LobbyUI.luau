@@ -1,7 +1,7 @@
 -- LobbyUI: the lobby screen (lobby servers only; ClientMain starts it when ServerMode is "Lobby").
 --   PLAY (bottom middle) or the lift's "Call the lift" prompt opens the panel:
 --     home    CREATE ROOM / JOIN WITH CODE, and the open public rooms in this lobby
---     create  private (join by code) or public (listed here), 1-4 players
+--     create  private (join by code) or public (listed here), 1-4 players; on a computer, what happens next
 --     join    type a friend's code
 --     room    the code, who is in, START (host) / LEAVE; the host can switch private/public, change
 --             the size and remove someone
@@ -608,6 +608,46 @@ local function build()
 		Size = UDim2.new(1, 0, 0, 48),
 		Position = UDim2.fromOffset(0, 96),
 	})
+	-- computer only: what happens after CREATE (refresh fills the steps; the phone panel has no room)
+	local nextBox = make("Frame", { Name = "Next", BackgroundTransparency = 1 }, create)
+	adapt(nextBox, {
+		Visible = true,
+		Size = UDim2.new(1, 0, 0, 150),
+		Position = UDim2.fromOffset(0, 182),
+	}, { Visible = false })
+	rule(nextBox, UDim2.fromOffset(0, 0), UDim.new(1, 0))
+	label({
+		Size = UDim2.new(1, 0, 0, 30),
+		Position = UDim2.fromOffset(0, 10),
+		Font = TYPE_FONT,
+		TextSize = 24,
+		TextColor3 = DIM,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		Text = "WHAT HAPPENS NEXT",
+	}, nextBox)
+	local nextSteps: { TextLabel } = {}
+	for i = 1, 3 do
+		local y = 46 + (i - 1) * 34
+		label({
+			Size = UDim2.fromOffset(30, 32),
+			Position = UDim2.fromOffset(2, y),
+			Font = TYPE_FONT,
+			TextSize = 24,
+			TextColor3 = DIM,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			Text = i .. ".",
+		}, nextBox)
+		table.insert(nextSteps, label({
+			Size = UDim2.new(1, -36, 0, 32),
+			Position = UDim2.fromOffset(36, y),
+			Font = HAND_FONT,
+			TextSize = 26,
+			TextColor3 = Color3.fromRGB(220, 212, 196),
+			TextXAlignment = Enum.TextXAlignment.Left,
+			TextWrapped = false,
+			TextTruncate = Enum.TextTruncate.AtEnd,
+		}, nextBox))
+	end
 	local makeBtn = button("CREATE", RED, UDim2.new(0.62, -8, 0, 72), create, 28)
 	local backCreate = button("BACK", CARD, UDim2.new(0.38, -8, 0, 72), create, 22)
 	bottomPair(backCreate, makeBtn)
@@ -909,6 +949,25 @@ local function build()
 		privBtn.BackgroundColor3 = if createPrivate then RED else CARD
 		pubBtn.BackgroundColor3 = if createPrivate then CARD else RED
 		maxValue.Text = tostring(createMax)
+		local steps = if createMax <= 1
+			then {
+				"A room just for you. Nobody else can join.",
+				"Want friends with you? Press + for more spots.",
+				"Press START when you are ready.",
+			}
+			elseif createPrivate then {
+				"You get a room code.",
+				"Send it to your friends. They press JOIN WITH CODE.",
+				"Press START when everyone is in.",
+			}
+			else {
+				"Your room shows in the list in this lobby.",
+				"Anyone here can press JOIN on it.",
+				"Press START when everyone is in.",
+			}
+		for i, step in nextSteps do
+			step.Text = steps[i]
+		end
 
 		-- room
 		if r then

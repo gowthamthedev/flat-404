@@ -29,14 +29,14 @@ local function setState(state: string, text: string?)
 		elseif not staticSound.IsPlaying then
 			staticSound:Play()
 		end
-		staticSound.Volume = if state == "static" then staticBaseVolume else 0.15
+		SoundUtil.setVolume(staticSound, if state == "static" then staticBaseVolume else 0.15)
 	end
 end
 
 function TV.setStaticVolume(volume: number)
 	staticBaseVolume = volume
 	if staticSound and screen and screen:GetAttribute("TVState") == "static" then
-		staticSound.Volume = staticBaseVolume
+		SoundUtil.setVolume(staticSound, staticBaseVolume)
 	end
 end
 

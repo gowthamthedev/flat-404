@@ -36,6 +36,7 @@
 --   ctx.folder                                 that folder (workspace.Routines.<Id>), destroyed at reset()
 --   ctx.glow(target)                           the gold glow on a part or model
 --   ctx.glowDecor(room, name, partName?)       the glow on the biggest part of a Map.Decor piece
+--                                              (or on the Blender prop that has replaced it)
 --   ctx.clue(plate, text, opts?)               gold writing on a Map.Markers plate (its name)
 --                                              or on any part; opts = { face, font, rotation }
 --   ctx.track(instance)                        destroyed at reset() (things parented outside the folder)
@@ -593,6 +594,25 @@ local function makeContext(run: Run)
 				if v > volume then
 					best, volume = p, v
 				end
+			end
+		end
+		-- A piece that has a Blender prop now: tools/studio/dress-props.luau made its blocks
+		-- invisible (attribute DressOldTransparency) and put the prop in Map.Dressing. Glow the
+		-- prop that stands where the block is.
+		if best and best:GetAttribute("DressOldTransparency") ~= nil then
+			local dressing = map:FindFirstChild("Dressing")
+			local nearest: Model? = nil
+			local distance = 3
+			for _, model in if dressing then dressing:GetChildren() else {} do
+				if model:IsA("Model") then
+					local d = (model:GetBoundingBox().Position - best.Position).Magnitude
+					if d < distance then
+						nearest, distance = model, d
+					end
+				end
+			end
+			if nearest then
+				return ctx.glow(nearest)
 			end
 		end
 		return ctx.glow(best)

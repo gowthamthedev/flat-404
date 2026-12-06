@@ -8,6 +8,18 @@ local StarterGui = game:GetService("StarterGui")
 
 local Modules = script.Parent:WaitForChild("ClientModules")
 
+-- Developer tool: in Studio, the Workspace attribute SoundLab = true (everyone) or = a UserId (only
+-- that person; the place is Team Create) runs only the Sound Lab, a board for choosing the game's
+-- sounds by ear (ClientModules/SoundLab.luau).
+local soundLab = workspace:GetAttribute("SoundLab")
+if
+	game:GetService("RunService"):IsStudio()
+	and (soundLab == true or soundLab == game:GetService("Players").LocalPlayer.UserId)
+then
+	require(Modules:WaitForChild("SoundLab")).init()
+	return
+end
+
 local mode = ReplicatedStorage:GetAttribute("ServerMode")
 while mode == nil do
 	ReplicatedStorage:GetAttributeChangedSignal("ServerMode"):Wait()
@@ -47,6 +59,7 @@ else
 	task.spawn(LightFlicker.init)
 	task.spawn(GhostPose.init)
 	task.spawn(SoundUtil.preloadAll)
+	task.spawn(require(Modules:WaitForChild("Ambience")).init) -- the night around the flat: city, wind, creaks
 	require(Modules:WaitForChild("Breath")).init() -- hold your breath when her hand reaches into your hiding spot
 	require(Modules:WaitForChild("AdminPanel")).init() -- developer testing panel (only builds for admins)
 	require(Modules:WaitForChild("Scares")).init() -- her face in a mirror, a whisper behind you

@@ -201,6 +201,10 @@ function Hide.search(player: Player, reaches: number, shouldStop: (() -> boolean
 		end
 		player:SetAttribute("HandIn", true)
 		SoundUtil.playOnce(spot.furniture, "HandReach", { Volume = 0.9, RollOffMaxDistance = 30 })
+		SoundUtil.playOnce(spot.furniture, "HandReachGlass", {
+			Volume = (Config.Audio :: any).HandReachGlassVolume or 0.5,
+			RollOffMaxDistance = 30,
+		})
 		local t = 0
 		while t < reachSeconds and not found and stillHere() do
 			t += step(t)

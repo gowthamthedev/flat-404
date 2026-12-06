@@ -21,7 +21,7 @@
 --                        (store room, wash area, balcony; ConcreteMaterials).
 --              tile      everything else (the marble, mosaic and red-oxide rooms, the granite corridor).
 --            In the lobby (the ground-floor parking) every step is concrete.
---   Sounds   Config.Sounds StepTile1..3, StepConcrete1..3, StepWet1..3. Empty ids are skipped. A
+--   Sounds   Config.Sounds StepTile1..5, StepConcrete1..5, StepWet1..5. Missing keys are skipped. A
 --            surface with none uses the tile ones (or, without those, any surface's). With none at
 --            all this module does nothing and Roblox's own footsteps stay as they are. The same
 --            variation never plays twice in a row for one character; pitch and volume vary a little.
@@ -106,9 +106,9 @@ end
 
 local SURFACES = { "tile", "concrete", "wet" }
 local SOUND_KEYS: { [string]: { string } } = {
-	tile = { "StepTile1", "StepTile2", "StepTile3" },
-	concrete = { "StepConcrete1", "StepConcrete2", "StepConcrete3" },
-	wet = { "StepWet1", "StepWet2", "StepWet3" },
+	tile = { "StepTile1", "StepTile2", "StepTile3", "StepTile4", "StepTile5" },
+	concrete = { "StepConcrete1", "StepConcrete2", "StepConcrete3", "StepConcrete4", "StepConcrete5" },
+	wet = { "StepWet1", "StepWet2", "StepWet3", "StepWet4", "StepWet5" },
 }
 
 -- cfg.ConcreteMaterials as a set (a misspelt name in Config.Footsteps is skipped with a warning)
@@ -184,11 +184,6 @@ local rayParams = RaycastParams.new()
 rayParams.FilterType = Enum.RaycastFilterType.Exclude
 rayParams.RespectCanCollide = true -- skip parts you walk through (zone boxes, grille bars, decals laid on the floor)
 
-local function soundId(key: string): string
-	local sounds = Config.Sounds
-	local id = if type(sounds) == "table" then sounds[key] or "" else ""
-	return if type(id) == "string" then id else ""
-end
 
 -- Which keys each surface plays. Returns every key that has an id (none = no footsteps at all).
 local function buildVariants(): { string }
@@ -197,7 +192,7 @@ local function buildVariants(): { string }
 	for _, surface in SURFACES do
 		local keys: { string } = {}
 		for _, key in SOUND_KEYS[surface] do
-			if soundId(key) ~= "" then
+			if SoundUtil.has(key) then
 				table.insert(keys, key)
 				table.insert(all, key)
 			end
@@ -229,12 +224,14 @@ local function keepLoaded(keys: { string })
 	folder.Name = "FootstepSounds"
 	local sounds: { Instance } = {}
 	for _, key in keys do
-		local sound = Instance.new("Sound")
-		sound.Name = key
-		sound.SoundId = soundId(key)
-		sound.Volume = 0
-		sound.Parent = folder
-		table.insert(sounds, sound)
+		for _, take in SoundUtil.takes(key) do
+			local sound = Instance.new("Sound")
+			sound.Name = key
+			sound.SoundId = take.id
+			sound.Volume = 0
+			sound.Parent = folder
+			table.insert(sounds, sound)
+		end
 	end
 	folder.Parent = SoundService
 	task.spawn(function()
@@ -540,8 +537,8 @@ local function step(rec: Record, root: BasePart, humanoid: Humanoid, feet: Attac
 	local volume = if speed >= sprintAt
 		then cfg.SprintVolume
 		else cfg.Volume * math.max(cfg.SlowVolumeScale, math.min(speed / cfg.WalkSpeed, 1))
-	sound.Volume = volume * (1 + rng:NextNumber(-1, 1) * cfg.VolumeJitter)
-	sound.PlaybackSpeed = 1 + rng:NextNumber(-1, 1) * cfg.PitchJitter
+	SoundUtil.setVolume(sound, volume * (1 + rng:NextNumber(-1, 1) * cfg.VolumeJitter))
+	SoundUtil.setSpeed(sound, 1 + rng:NextNumber(-1, 1) * cfg.PitchJitter)
 	sound.TimePosition = 0
 	sound:Play()
 	return true

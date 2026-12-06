@@ -524,6 +524,12 @@ local function strike(s: Strike)
 	-- thunder: later and duller the further off the strike was
 	task.delay(s.delay, function()
 		SoundUtil.playOnce(SoundService, "Thunder", { Volume = kind.Volume, PlaybackSpeed = s.pitch })
+		if kind.Name == "Near" then -- close thunder shakes a window in its frame
+			local ambience = (Config.Audio :: any).Ambience or {}
+			task.delay(0.15, function()
+				SoundUtil.playOnce(SoundService, "WindowRattle", { Volume = ambience.WindowRattleVolume or 0.6 })
+			end)
+		end
 	end)
 end
 
@@ -581,7 +587,7 @@ function Weather.init(mode: string)
 	if roof then
 		roof:Play()
 		player:GetAttributeChangedSignal("TapeStation"):Connect(function()
-			roof.Volume = if inTape() then 0 else roofVolume
+			SoundUtil.setVolume(roof, if inTape() then 0 else roofVolume)
 		end)
 	end
 

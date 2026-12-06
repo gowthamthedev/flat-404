@@ -68,6 +68,17 @@ function Radio.Setup(ctx)
 				RollOffMaxDistance = 70,
 			})
 			if song then
+				-- a small old radio speaker: no deep bass, no crisp top, a little grit
+				local audio = ctx.Config.Audio :: any
+				local eq = audio.RadioEq or {}
+				local filter = Instance.new("EqualizerSoundEffect")
+				filter.LowGain = eq.Low or -10
+				filter.MidGain = eq.Mid or 2
+				filter.HighGain = eq.High or -8
+				filter.Parent = song
+				local grit = Instance.new("DistortionSoundEffect")
+				grit.Level = audio.RadioGrit or 0.08
+				grit.Parent = song
 				ctx.track(song)
 				song:Play()
 			end

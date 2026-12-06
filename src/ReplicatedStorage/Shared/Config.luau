@@ -3,50 +3,112 @@
 local Config = {}
 
 -- SOUND IDS -------------------------------------------------------------
--- The files in assets/audio/ (made by tools/make_sounds.py), uploaded to Roblox as
--- Audio assets; ids as "rbxassetid://123456789". assets/audio/README.md says which file is which.
--- Empty string = that sound is silently skipped, the game still works.
+-- Library recordings Roblox licenses for every experience (creators ProSoundEffects and APM),
+-- chosen by ear in the Sound Lab (ClientModules/SoundLab.luau). An entry is an id string, one take
+-- { id, gain, speed?, from?, to? } or a list of takes (SoundUtil picks one at random); SoundUtil
+-- explains the fields. Empty string = that sound is silently skipped, the game still works.
 Config.Sounds = {
-	Kolusu = "rbxassetid://90052697207576", -- anklet jingle that follows the ghost (looped)
-	ShelfScrape = "rbxassetid://94957334121934", -- a carton dragged along a steel shelf (store room, StoreShift)
-	FuseFit = "rbxassetid://81526819916334", -- a kit-kat fuse pushed home and the main switch thrown (store room, Fuse)
-	TVStatic = "rbxassetid://135889357983680", -- cursed TV static (looped)
-	TVOn = "rbxassetid://122973291652421", -- TV switching itself on
-	Heartbeat = "rbxassetid://118117550812627", -- plays when the ghost is close (looped, client only)
-	Jumpscare = "rbxassetid://113342057246927", -- synthetic screech: the phantom-face flash, and under her scream when she catches you
+	-- BEGIN gen_sound_config (tools/gen_sound_config.py writes everything down to END)
+	-- her and the scares
+	Kolusu = { id = 9114826043, speed = 1.4, gain = 2.69 }, -- her anklet bells, following the ghost (looped; stand-in: sleigh bells, sped up)
+	KolusuSettle = { id = 9113580892, gain = 25.12 }, -- her anklets settling to silence: she has stopped right outside your hiding spot
+	-- GhostStep: her bare feet on the floor, close by (stand-in: hand slaps on tile, slowed) (one take at random each time)
+	GhostStep = {
+		{ id = 9114772395, speed = 0.85, gain = 1.04 },
+		{ id = 9114772631, speed = 0.85, gain = 1.02 },
+		{ id = 9114772781, speed = 0.85, gain = 1.74 },
+	},
+	-- Whisper: whispers near the ghost (one take at random each time)
+	Whisper = {
+		{ id = 9126213995, gain = 3.47 },
+		{ id = 9126214321, gain = 1.84 },
+		{ id = 9126213992, gain = 1.86 },
+		{ id = 9114228524, gain = 2.95 },
+	},
+	Jumpscare = { id = 9041752524, gain = 0.92 }, -- a horror hit: the phantom-face flash, and under her scream when she catches you
 	JumpscareScream = "rbxassetid://87567865339238", -- her real scream when she catches you (assets/audio/jumpscare_scream.ogg, 2.6 s)
-	DoorCreak = "rbxassetid://113782178548900", -- doors opening / closing
-	Ambient = "rbxassetid://98872507871048", -- background drone (looped, client only)
-	LampLight = "rbxassetid://88982256412489", -- lighting the pooja lamp
-	Pickup = "rbxassetid://101546289327842", -- picking up an item
-	Whisper = "rbxassetid://79919834214676", -- random whispers near the ghost
-	Banish = "rbxassetid://72861344756011", -- ghost banished (win)
-	StoveClick = "rbxassetid://86265056460214", -- the gas stove's knob clicks and the flame catches (routines: milk, cooker)
-	MilkBoilOver = "rbxassetid://138002509289356", -- milk foaming over onto the hot stove, a loud hiss
-	CookerWhistle = "rbxassetid://73281754454155", -- a pressure cooker whistle
-	WindowBang = "rbxassetid://122722668758257", -- a wooden window banging open or shut
-	ClockChime = "rbxassetid://82060744055653", -- the pendulum clock striking (a wrong time on the clock routine)
-	TapWater = "rbxassetid://116762506785742", -- water running from the wash area tap into the brass pot
-	Splash = "rbxassetid://119994669396537", -- a brass pot of water spilling on the floor
-	RadioStatic = "rbxassetid://102275371673679", -- an old valve radio between stations (also the loud burst on a wrong station)
-	RadioSong = "rbxassetid://136802398268885", -- her song on the radio (looped; an old film-song style tune, original)
-	Thunder = "rbxassetid://75146351969614", -- a crack and a long roll of thunder (the storm, and the washing routine's warning)
-	Rain = "rbxassetid://123280008756933", -- heavy rain (looped): the storm all night, and the washing routine's downpour
-	IntercomBuzz = "rbxassetid://108350858525995", -- the flat's old intercom buzzer
-	KnobTurn = "rbxassetid://75965062413682", -- a stiff knob clicked round (the TV's tracking knob, the radio dial)
-	Gasp = "rbxassetid://135322173248326", -- you ran out of breath in a hiding spot (assets/audio/gasp.ogg)
-	HandReach = "rbxassetid://123672709614313", -- her saree over the wood and glass bangles: her hand reaching into your hiding spot (assets/audio/hand_reach.ogg)
-	KolusuSettle = "rbxassetid://138867742608954", -- her anklets settling to silence: she has stopped right outside your hiding spot (assets/audio/kolusu_settle.ogg)
-	-- footsteps (ClientModules/Footsteps.luau): three takes per floor
-	StepTile1 = "rbxassetid://85112117113294", -- the flat's marble / mosaic / red-oxide floors and the granite corridor
-	StepTile2 = "rbxassetid://97726088898540",
-	StepTile3 = "rbxassetid://101328603376155",
-	StepConcrete1 = "rbxassetid://75631720441628", -- concrete: store room, wash area, balcony, the lobby
-	StepConcrete2 = "rbxassetid://113241379984293",
-	StepConcrete3 = "rbxassetid://109466388625961",
-	StepWet1 = "rbxassetid://124894798470462", -- a rain-wet floor: the corridor's open ends, a spilled brass pot
-	StepWet2 = "rbxassetid://110254802473332",
-	StepWet3 = "rbxassetid://92046271840691",
+	-- ScareStingers: a sting under a scare (client Effects.playScare) (one take at random each time)
+	ScareStingers = {
+		{ id = 9043344382, gain = 2.88 },
+		{ id = 9043338973, gain = 0.38 },
+		{ id = 9043364223, gain = 1.72 },
+	},
+	Banish = { id = 9114570209, gain = 4.17 }, -- the ghost banished (win)
+	HandReach = { id = 9120205039, gain = 3.59 }, -- her saree brushing the wood: her hand reaching into your hiding spot
+	HandReachGlass = { id = 9114596148, gain = 1.53 }, -- her glass bangles, played with HandReach
+	Gasp = { id = 9114555699, gain = 13.8 }, -- you ran out of breath in a hiding spot
+	Heartbeat = { id = 9043365727, gain = 0.44 }, -- plays when the ghost is close (looped, client only)
+	HuntMusic = { id = 1839903607, gain = 0.43 }, -- low dread music while she chases you (looped, client only)
+	StalkBed = { id = 9113586520, gain = 0.83 }, -- a breathing presence while she is near (looped, client only)
+	-- the storm and the night
+	Ambient = { id = 9112775414, gain = 4.42 }, -- background drone (looped, client only)
+	Rain = { id = 9112856768, gain = 25.12 }, -- heavy rain (looped): the storm all night, and the washing routine's downpour
+	RainOnWindow = { id = 9112856121, gain = 25.12 }, -- rain on the window glass, heard indoors (looped, client only)
+	-- Thunder: thunder (the storm, and the washing routine's warning) (one take at random each time)
+	Thunder = {
+		{ id = 9120016241, gain = 1.16 },
+		{ id = 9120021540, gain = 1.04 },
+		{ id = 9120016488, gain = 1.95 },
+	},
+	Wind = { id = 9113203785, gain = 6.68 }, -- cold wind through the old building (looped, client only)
+	WindowRattle = { id = 9120764646, gain = 3.63 }, -- a window rattling in its frame after close thunder (client only)
+	CityNight = { id = 9112834179, gain = 1.43 }, -- the neighbourhood at night outside (looped, client only)
+	-- DistantDogs: dogs barking far away (stand-in: coyotes, with echo; client only) (one take at random each time)
+	DistantDogs = {
+		{ id = 9113950199, gain = 1.41 },
+		{ id = 9113950201, gain = 1.36 },
+	},
+	-- the flat
+	FridgeHum = { id = 9125446564, gain = 0.46 }, -- the flat's electric hum (looped, client only; silent in a power cut)
+	-- HouseCreaks: the old building settling: a creak or knock now and then (client only) (one take at random each time)
+	HouseCreaks = {
+		{ id = 9114840380, gain = 25.12 },
+		{ id = 9114838022, gain = 2.51 },
+		{ id = 9125563876, gain = 8.32 },
+		{ id = 9114745538, gain = 1.62 },
+		{ id = 9126090973, gain = 1.5 },
+	},
+	PowerOff = { id = 9116983921, gain = 0.92 }, -- the power dying (kept for a power-cut moment; nothing plays it yet)
+	PowerOn = { id = 9116266188, gain = 10.23 }, -- the power coming back after the fuse is fitted
+	-- DoorCreak: doors opening / closing (one take at random each time)
+	DoorCreak = {
+		{ id = 9114135682, gain = 25.12 },
+		{ id = 9120839010, gain = 8.41 },
+		{ id = 9120839174, gain = 19.5 },
+	},
+	DoorSlam = { id = 9114136719, gain = 1.55 }, -- a door slammed shut by her (story beat)
+	-- WindowBang: a wooden window banging open or shut (one take at random each time)
+	WindowBang = {
+		{ id = 9120753314, gain = 2.63 },
+		{ id = 9120753244, gain = 3.55 },
+	},
+	ClockChime = { id = 1842214068, gain = 3.24 }, -- the pendulum clock striking (stand-in: a tubular bell)
+	TapWater = { id = 9119949755, gain = 2.88 }, -- water running from the wash area tap into the brass pot
+	Splash = { id = 9113370153, gain = 5.69 }, -- a brass pot of water spilling on the floor
+	StoveClick = { id = 9120193260, to = 1.6, gain = 1.53 }, -- the gas stove's knob clicks and the flame catches (routines: milk, cooker)
+	MilkBoilOver = { id = 9120500145, gain = 14.29 }, -- milk foaming over onto the hot stove, a loud hiss
+	CookerWhistle = { id = 9119627875, speed = 1.45, gain = 9.02 }, -- a pressure cooker whistle (stand-in: a steam whistle, sped up)
+	IntercomBuzz = { id = 9113085321, gain = 1.74 }, -- the flat's old intercom buzzer
+	KnobTurn = { id = 9118727603, gain = 2.45 }, -- a stiff knob clicked round (the TV's tracking knob, the radio dial)
+	TVOn = { id = 9119969546, gain = 1.41 }, -- TV switching itself on
+	TVStatic = { id = 9126097384, gain = 0.7 }, -- cursed TV static (looped)
+	RadioStatic = { id = 9120626227, gain = 9.55 }, -- an old valve radio between stations (also the loud burst on a wrong station)
+	RadioSong = { id = 1839872498, gain = 3.27 }, -- her song on the radio (looped)
+	LampLight = { id = 9120193260, to = 2, gain = 1.53 }, -- lighting the lamp
+	Pickup = { id = 9116193825, gain = 1.82 }, -- picking up an item
+	ShelfScrape = { id = 9113721416, gain = 1.38 }, -- a carton dragged along a steel shelf (store room, StoreShift)
+	FuseFit = { id = 9116729158, gain = 1.82 }, -- a fuse pushed home and the main switch thrown (store room, Fuse)
+	-- footsteps (ClientModules/Footsteps.luau): three to five takes per floor
+	StepTile1 = { id = 103125125508232, gain = 0.68 }, -- the flat's marble / mosaic / red-oxide floors and the granite corridor (Kenney, CC0)
+	StepTile2 = { id = 90921460277544, gain = 0.92 },
+	StepTile3 = { id = 97172719118119, gain = 0.95 },
+	StepConcrete1 = { id = 103125125508232, gain = 0.89 }, -- concrete: store room, wash area, balcony, the lobby (Kenney, CC0)
+	StepConcrete2 = { id = 90921460277544, gain = 1.2 },
+	StepConcrete3 = { id = 97172719118119, gain = 1.2 },
+	StepWet1 = { id = 9120650049, gain = 3.63 }, -- a rain-wet floor: the corridor's open ends, a spilled brass pot
+	StepWet2 = { id = 9120650064, gain = 25.12 },
+	StepWet3 = { id = 9117942459, gain = 6.68 },
+	-- END gen_sound_config
 }
 
 Config.Audio = {
@@ -54,6 +116,43 @@ Config.Audio = {
 	-- ~0.5 s loading gap (SoundUtil.preloadAll). Longer ones (the ambient drone, rain, the
 	-- radio song) are loops where that gap does not matter.
 	KeepLoadedMaxSeconds = 6,
+
+	-- Volumes below are what a script asks for; each take's gain (Config.Sounds) goes on top.
+	-- Her layers on your screen (ClientModules/Effects.luau):
+	HuntMusicVolume = 0.8, -- the chase music while she chases someone near you
+	HuntHoldSeconds = 4, -- it keeps going this long after the chase leaves you
+	StalkVolume = 0.7, -- the breathing presence at its loudest (she is right next to you)
+	StalkFearStart = 0.15, -- how near she must be (fear 0-1) before you hear it
+	LayerFadeInSeconds = 1.2,
+	LayerFadeOutSeconds = 3.5,
+	StingerVolume = 0.8, -- the sting under a scare (spotted, the TV ending, ...)
+	GhostStepVolume = 0.7, -- her bare feet, while you can see her walking
+	GhostStepStuds = 4.5, -- one step every this many studs she walks
+	GhostStepMinSeconds = 0.3, -- never faster than this
+	GhostStepRange = 30, -- studs: further away you do not hear them
+	-- Server:
+	HandReachGlassVolume = 0.5, -- her bangles, with her hand in your hiding spot (Hide.luau)
+	PowerOnVolume = 0.8, -- the lights buzzing back after the fuse is fitted (Routines/Fuse.luau)
+	-- Her song comes out of a small old radio speaker (Routines/Radio.luau): an EQ (dB) and a little grit.
+	RadioEq = { Low = -10, Mid = 2, High = -8 },
+	RadioGrit = 0.08,
+	-- The night around the flat (ClientModules/Ambience.luau), on every screen in a room's game.
+	Ambience = {
+		CityNightVolume = 0.4, -- the neighbourhood outside (looped)
+		WindVolume = 0.35, -- wind through the building (looped)
+		RainOnWindowVolume = 0.45, -- rain on the window glass (looped)
+		HumVolume = 0.35, -- the flat's electric hum, only once a wing has power again (looped)
+		FadeSeconds = 2,
+		CreakVolume = 0.8, -- the old building creaking somewhere near you
+		CreakEveryMin = 20, -- seconds between creaks
+		CreakEveryMax = 55,
+		CreakStudsMin = 8, -- how far from you the creak is
+		CreakStudsMax = 22,
+		DogsVolume = 0.45, -- dogs far away
+		DogsEveryMin = 50,
+		DogsEveryMax = 130,
+		WindowRattleVolume = 0.6, -- a window rattles after close thunder (ClientModules/Weather.luau)
+	},
 }
 
 -- NIGHT CLOCK -----------------------------------------------------------
@@ -851,22 +950,55 @@ Config.TVFilm = {
 	TuneSeconds = 1,
 	SlideBreakSeconds = 0.35,
 	FramesPerSecond = 24,
-	MaxParts = 180, -- includes the miniature actor and up to two Studio props
 	ViewDistance = 38,
-	FieldOfView = 39,
 	PushEnabled = true,
 	PushSeconds = 2,
 	PushStuds = 0.45,
 	PullSeconds = 0.8,
 	SkipKey = Enum.KeyCode.Space,
+	-- The picture (ClientModules/TVFilm.luau): the flat itself.
+	Colour = true, -- false = black and white: plain grey parts, she is a black figure
+	ColourExposure = 1, -- colour: brightness of the map parts
+	HerColourShade = 0.7, -- colour: how bright her own skin and saree are (0-1); she is only in the live shot
+	Tint = Color3.fromRGB(228, 244, 232), -- colour: the old tube's cast over the whole picture
+	AmbientColour = Color3.fromRGB(92, 102, 122), -- colour: light on faces turned away from the lamp
+	SunColour = Color3.fromRGB(255, 236, 208), -- colour: the camera's lamp
+	PixelsPerStud = 96, -- sharpness of the TV's picture (the screen is 3.1 x 2.4 studs)
+	FieldOfView = 50, -- the lens of a shot that does not set its own
+	MaxParts = 260, -- map parts cloned for one shot, the biggest on screen first
+	ClonesPerFrame = 24, -- the next shot's parts are cloned this many per frame
+	FarStuds = 40, -- parts further from the camera are left out; the picture falls to dark here
+	DarkestShare = 0.14, -- how dark the far end gets (share of a part's own brightness)
+	BlackLift = 0.25, -- black and white: the darkest map part is still this bright, so she stays the darkest thing
+	Exposure = 0.8, -- black and white: brightness of the map parts
+	Contrast = 1.15, -- above 1 the greys get darker and the picture harder
+	Ambient = 0.42, -- black and white: light on faces turned away from the camera's lamp (0-1)
+	Sun = 0.95, -- black and white: the camera's lamp
+	HerShade = 0.06, -- black and white: she is nearly black
+	Push = 0.1, -- the camera moves this share of the way to what it looks at during a shot
+	ClockStopsAt = 0.6, -- share of the clock's shot at which its hands stop at 1:30
+	LampLitAt = 0.45, -- share of the lamp's shot at which the flame catches
+	BurstSeconds = 0.14, -- the burst of static at a cut (none with Reduce flashes)
+	UnlitLight = 0.42, -- brightness of the pooja room before the lamp burns, and of the store room before the fuse
+	SofaFarStuds = 9, -- live shot: she first stands this far behind her place at the sofa
+	SofaZoomDegrees = 20, -- and at the end the camera closes in on her by this much
 	Scanlines = 52,
 	GrainOpacity = 0.15,
 	VignetteOpacity = 0.48,
 	Flicker = 0.06,
 	Roll = 0.009,
+	LiveText = "LIVE",
+	TitleLine = "9:00 PM  ·  FLAT 404",
+	-- How long each shot lasts, as shares of Seconds. Title = the serial's name card.
 	ShotWeights = {
-		Key = 3, Milk = 5, Clock = 4, Kolam = 3, TVPicture = 2,
+		Title = 3, Key = 3, Milk = 5, Clock = 4, Kolam = 3, TVPicture = 2,
 		Washing = 5, Garland = 2, Fuse = 2, Oil = 2, Matchbox = 2, PoojaLamp = 4, Sofa = 7,
+	},
+	-- The words under each shot (a chore's number is put in front).
+	Captions = {
+		Key = "THE KEY", Milk = "THE MILK", Clock = "THE CLOCK", Kolam = "THE KOLAM", TVPicture = "THE TV",
+		Washing = "THE WASHING", Garland = "THE GARLAND", Fuse = "THE FUSE", Oil = "THE OIL",
+		Matchbox = "THE MATCHES", PoojaLamp = "THE LAMP", Sofa = "",
 	},
 }
 

@@ -1,7 +1,9 @@
 -- Effects: the scary bits that only happen on YOUR screen.
 --   * Her kolusu (anklets) is quieter under the rain (GameState Raining) and near her song on
 --     the radio (GameState RadioAt): the washing and radio routines.
---   * Heartbeat + red vignette + glitch bars + shake when she is close.
+--   * Heartbeat + red vignette + glitch bars + shake when she is close; a breathing presence
+--     (StalkBed) as she comes near, music (HuntMusic) while she chases someone near you, and her
+--     bare feet (GhostStep) while you can see her walk. Tunables: Config.Audio.
 --   * Intense strobe/lunge jumpscare when she catches you.
 --   * Micro-scares & phantom hallucinations (when spotted, TV ends, in the dark).
 --   * Background drone.
@@ -50,6 +52,13 @@ local scareWord: TextLabel
 local glitchBars: { Frame } = {}
 
 local SCARE_WORDS = { "1:30 AM", "NOBODY OPENED", "403", "VALLI", "TURN AROUND" }
+
+local audio = Config.Audio :: any
+
+-- a sting under a scare
+local function sting()
+	SoundUtil.playOnce(SoundService, "ScareStingers", { Volume = audio.StingerVolume or 0.8 })
+end
 
 local function reduced(): boolean
 	return player:GetAttribute("ReduceFlashes") == true
@@ -345,16 +354,19 @@ local function playScare(kind: string)
 		shakeUntil = os.clock() + 0.46
 		shakePower = 0.1
 	elseif kind == "tv_end" then
+		sting()
 		SoundUtil.playOnce(SoundService, "TVOn", { Volume = 0.8 })
 		SoundUtil.playOnce(SoundService, "Whisper", { Volume = 0.85 })
 		shakeUntil = os.clock() + 0.55
 		shakePower = 0.09
 	elseif kind == "spotted" then
+		sting()
 		SoundUtil.playOnce(SoundService, "Whisper", { Volume = 0.9 })
 		flashSubliminal(0.36, "SHE SEES YOU", Color3.fromRGB(150, 0, 10))
 		shakeUntil = os.clock() + 0.36
 		shakePower = 0.07
 	elseif kind == "extract" then
+		sting()
 		SoundUtil.playOnce(SoundService, "Whisper", { Volume = 1 })
 		flashSubliminal(0.6, "SHE SAW YOU HIDE", Color3.fromRGB(185, 0, 15))
 		shakeUntil = os.clock() + 0.65
@@ -365,6 +377,7 @@ local function playScare(kind: string)
 		shakeUntil = os.clock() + 0.4
 		shakePower = 0.06
 	elseif kind == "warning_grab" then
+		sting()
 		SoundUtil.playOnce(SoundService, "JumpscareScream", { Volume = 0.9 })
 		SoundUtil.playOnce(SoundService, "Jumpscare", { Volume = 0.4 })
 		spawnPhantomFace(0.85)
@@ -386,6 +399,32 @@ function Effects.init(hud: any)
 	if heartbeat then
 		heartbeat:Play()
 	end
+	-- her layers: each fades toward a target level (0-1) and only plays while it is above 0
+	type Layer = { sound: Sound?, full: number, level: number }
+	local stalk: Layer = { sound = SoundUtil.make(SoundService, "StalkBed", { Looped = true, Volume = 0 }), full = audio.StalkVolume or 0.7, level = 0 }
+	local hunt: Layer = { sound = SoundUtil.make(SoundService, "HuntMusic", { Looped = true, Volume = 0 }), full = audio.HuntMusicVolume or 0.8, level = 0 }
+	local function fadeLayer(layer: Layer, target: number, dt: number)
+		local sound = layer.sound
+		if not sound then
+			return
+		end
+		if target > layer.level then
+			layer.level = math.min(target, layer.level + dt / (audio.LayerFadeInSeconds or 1.2))
+		else
+			layer.level = math.max(target, layer.level - dt / (audio.LayerFadeOutSeconds or 3.5))
+		end
+		if layer.level > 0 and not sound.IsPlaying then
+			sound.TimePosition = 0
+			sound:Play()
+		elseif layer.level <= 0 and sound.IsPlaying then
+			sound:Stop()
+		end
+		SoundUtil.setVolume(sound, layer.level * layer.full)
+	end
+	local huntUntil = 0
+	local lastGhostPos: Vector3? = nil
+	local stepTravel = 0
+	local lastStepAt = 0
 	-- her kolusu plays through this group (on this screen only) while something covers it
 	local maskGroup = Instance.new("SoundGroup")
 	maskGroup.Name = "KolusuMasked"
@@ -418,7 +457,7 @@ function Effects.init(hud: any)
 	local sofaParams = RaycastParams.new()
 	sofaParams.RespectCanCollide = true
 	local searchTurnStart: number? = nil -- when your view started turning to her at your hiding spot
-	RunService.RenderStepped:Connect(function()
+	RunService.RenderStepped:Connect(function(dt: number)
 		local now = os.clock()
 
 		-- While she walks up to / searches YOUR hiding spot you see her (her feet outside the gap).
@@ -521,17 +560,57 @@ function Effects.init(hud: any)
 		local ghost = getGhost()
 		local root = myRoot()
 		local fear = 0
+		local chasingNear = false
 		if ghost and root and ghost.PrimaryPart then
 			local brain = ghost:GetAttribute("BrainState")
 			if brain ~= "Idle" and brain ~= "Vanished" then
 				local d = (ghost.PrimaryPart.Position - root.Position).Magnitude
 				fear = math.clamp(1 - (d - 6) / 34, 0, 1)
 				if brain == "Chase" then
+					chasingNear = fear > 0
 					fear = math.max(fear, 0.35)
 				end
 			end
 		end
 		hud.setFear(fear)
+
+		-- music while she chases someone near you; the breathing presence as she comes near otherwise
+		if chasingNear then
+			huntUntil = now + (audio.HuntHoldSeconds or 4)
+		end
+		local scaring = now < jumpscareUntil
+		local hunting = now < huntUntil and not scaring
+		fadeLayer(hunt, if hunting then 1 else 0, dt)
+		local stalkStart = audio.StalkFearStart or 0.15
+		fadeLayer(stalk, if hunting or scaring then 0 else math.clamp((fear - stalkStart) / (1 - stalkStart), 0, 1), dt)
+
+		-- her bare feet while you can see her walk
+		local ghostRoot = ghost and ghost.PrimaryPart
+		if ghostRoot and root and ghost:GetAttribute("Manifest") == true then
+			local pos = ghostRoot.Position
+			if lastGhostPos then
+				local moved = Vector3.new(pos.X - lastGhostPos.X, 0, pos.Z - lastGhostPos.Z).Magnitude
+				if moved < 5 then -- a bigger jump is her appearing somewhere else, not walking
+					stepTravel += moved
+				end
+			end
+			lastGhostPos = pos
+			if stepTravel >= (audio.GhostStepStuds or 4.5) and now - lastStepAt >= (audio.GhostStepMinSeconds or 0.3) then
+				stepTravel = 0
+				lastStepAt = now
+				local range = audio.GhostStepRange or 30
+				if (pos - root.Position).Magnitude <= range then
+					SoundUtil.playOnce(ghostRoot, "GhostStep", {
+						Volume = audio.GhostStepVolume or 0.7,
+						RollOffMinDistance = 4,
+						RollOffMaxDistance = range,
+					})
+				end
+			end
+		else
+			lastGhostPos = nil
+			stepTravel = 0
+		end
 
 		-- rain, or her song on the radio nearby, covers her anklets
 		local kolusu = ghost and ghost.PrimaryPart and ghost.PrimaryPart:FindFirstChild("Kolusu")
@@ -547,8 +626,8 @@ function Effects.init(hud: any)
 			end
 		end
 		if heartbeat then
-			heartbeat.Volume = fear * 0.9
-			heartbeat.PlaybackSpeed = 0.9 + fear * 0.6
+			SoundUtil.setVolume(heartbeat, fear * 0.9)
+			SoundUtil.setSpeed(heartbeat, 0.9 + fear * 0.6)
 		end
 
 		-- Glitch bars during scares or extreme proximity (never with Reduce flashes)
