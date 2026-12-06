@@ -2,13 +2,11 @@
 --   Key     -> always in the fridge ("where the milk turns sour")
 --   Oil     -> random spot each night
 --   Matches -> random spot each night, revealed by writing on the hall wall
---              that you can ONLY see through the phone camera.
 -- Those three spawn every night (spawnRound). Other items belong to a routine and only spawn
 -- on nights that routine is drawn (spawnExtra): FuseWire (random spot) for the store room's
 -- fuse board (Routines/Fuse.luau), which uses it up. Items.hasAll() does not need them.
 -- Items go into one shared TEAM inventory (co-op!).
 --
--- Also creates the camera-only wall writings (tag "CameraOnly").
 
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -95,7 +93,7 @@ local SPOTS: { [string]: { SpotDef } } = {
 	},
 }
 
--- Flavour writings that never change. Only visible through the phone camera.
+-- Flavour writings that never change.
 local FIXED_WRITINGS = {
 	Writing_Kitchen = "THE MILK CURDLED AT 1:30.\nTHE NIGHT WENT DARK.",
 	Writing_Bathroom = "1:30 AM — I KNOCKED AT 403.\nNOBODY OPENED THE BOLT.",
@@ -360,7 +358,8 @@ end
 
 local function makeWriting(marker: BasePart, text: string)
 	local gui = Instance.new("SurfaceGui")
-	gui.Name = "CameraWriting"
+	gui.Name = "WallWriting"
+	gui.Enabled = false
 	gui.Face = Enum.NormalId.Front
 	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
 	gui.PixelsPerStud = 40
@@ -378,7 +377,7 @@ local function makeWriting(marker: BasePart, text: string)
 	label.Rotation = -4
 	label.Parent = gui
 
-	CollectionService:AddTag(gui, "CameraOnly")
+	CollectionService:AddTag(gui, "WallWriting")
 	writingGuis[marker.Name] = label
 end
 

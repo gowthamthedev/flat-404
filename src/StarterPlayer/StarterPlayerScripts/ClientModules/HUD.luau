@@ -884,15 +884,14 @@ local function build()
 			or (UserInputService.GamepadEnabled and not UserInputService.KeyboardEnabled and not UserInputService.TouchEnabled)
 		then
 			controlsHint.Text = string.format(
-				"%s torch    %s phone camera    %s run    %s interact",
+				"%s torch    %s run    %s interact",
 				gamepadButtonName(Enum.KeyCode.ButtonY),
-				gamepadButtonName(Enum.KeyCode.ButtonL2),
 				gamepadButtonName(Enum.KeyCode.ButtonL3),
 				gamepadButtonName(Enum.KeyCode.ButtonX)
 			)
 			controlsHint.Visible = true
 		else
-			controlsHint.Text = "F torch    C phone camera    Shift run    E interact    J objectives"
+			controlsHint.Text = "F torch    Shift run    E interact    J objectives"
 			controlsHint.Visible = UserInputService.KeyboardEnabled or not UserInputService.TouchEnabled
 				or string.sub(inputName, 1, 5) == "Mouse"
 		end

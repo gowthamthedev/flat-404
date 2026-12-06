@@ -15,7 +15,6 @@ local Debris = game:GetService("Debris")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local SoundUtil = require(Shared:WaitForChild("SoundUtil"))
-local HUD = require(script.Parent:WaitForChild("HUD"))
 
 local player = Players.LocalPlayer
 local gameState = ReplicatedStorage:WaitForChild("GameState")
@@ -39,7 +38,7 @@ local function ghostIsBusy(): boolean
 	return false
 end
 
-local function canShowScare(): boolean
+local function canShowScare(storyBeat: string?): boolean
 	if gameState:GetAttribute("Phase") ~= "Playing" then
 		return false
 	end
@@ -51,7 +50,7 @@ local function canShowScare(): boolean
 	then
 		return false
 	end
-	if ghostIsBusy() then
+	if not storyBeat and ghostIsBusy() then
 		return false
 	end
 	return true
@@ -70,11 +69,11 @@ local function faceTowardCamera(mirror: BasePart, cameraPos: Vector3): (Enum.Nor
 end
 
 -- Is the player really looking into this mirror? (close, near the middle of the screen, nothing in between)
-local function lookingAt(mirror: BasePart): boolean
+local function lookingAt(mirror: BasePart, storyBeat: string?): boolean
 	local camera = workspace.CurrentCamera
 	local camPos = camera.CFrame.Position
 	local toMirror = mirror.Position - camPos
-	if toMirror.Magnitude > cfg.Mirror.SeeDistance then
+	if toMirror.Magnitude > (if storyBeat then Config.Story.Beats.Oil.SeeDistance else cfg.Mirror.SeeDistance) then
 		return false
 	end
 	if camera.CFrame.LookVector:Dot(toMirror.Unit) < cfg.Mirror.LookDot then
@@ -87,43 +86,64 @@ local function lookingAt(mirror: BasePart): boolean
 	return hit == nil or hit.Instance == mirror or (mirror.Position - hit.Position).Magnitude < 0.6
 end
 
-local function showFace(mirror: BasePart)
+local function showFace(mirror: BasePart, storyBeat: string?): boolean
 	local assets = ReplicatedStorage:FindFirstChild("Assets")
 	local props = assets and assets:FindFirstChild("Props")
 	local prefab = props and props:FindFirstChild("Mohini")
 	local anchor = prefab and prefab:GetAttribute("Anchor_head")
 	if not prefab or typeof(anchor) ~= "Vector3" then
-		return
+		return false
 	end
 	local c = cfg.Mirror
 	local face, size = faceTowardCamera(mirror, workspace.CurrentCamera.CFrame.Position)
 
-	local gui = Instance.new("SurfaceGui")
+	-- Project the glass onto the screen so the reflection is visible even when the
+	-- wardrobe's interaction plate sits directly on top of the physical mirror.
+	local gui = Instance.new("ScreenGui")
 	gui.Name = "MirrorScare"
-	gui.Face = face
-	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
-	gui.PixelsPerStud = 80
-	gui.LightInfluence = 0
-	gui.ClipsDescendants = true
-	gui.Adornee = mirror
+	gui.IgnoreGuiInset = true
+	gui.DisplayOrder = 3
+
+	local normal = Vector3.FromNormalId(face)
+	local horizontal = if normal.X ~= 0 then Vector3.zAxis else Vector3.xAxis
+	local vertical = if normal.Y ~= 0 then Vector3.zAxis else Vector3.yAxis
+	local faceCentre = Vector3.new(normal.X * mirror.Size.X, normal.Y * mirror.Size.Y, normal.Z * mirror.Size.Z) * 0.5
 
 	local view = Instance.new("ViewportFrame")
-	view.Size = UDim2.fromScale(1, 1)
+	view.Visible = false
 	view.BackgroundTransparency = 1
 	view.ImageTransparency = 1
-	view.Ambient = Color3.fromRGB(70, 62, 62)
+	view.Ambient = if storyBeat then Color3.fromRGB(136, 124, 120) else Color3.fromRGB(70, 62, 62)
 	view.LightColor = Color3.fromRGB(255, 215, 210)
 	view.LightDirection = Vector3.new(0, 0.35, 1) -- lit from below, from your side
 	view.Parent = gui
 
-	-- her head (and shoulders), moved so the middle of her face is at the origin, facing -Z
-	local shift = CFrame.new(-anchor)
+	local world = Instance.new("WorldModel")
+	world.Parent = view
+	-- Valli leans in over one shoulder of the player's reflection.
+	local shift = if storyBeat then CFrame.new(-anchor + Vector3.new(size.X * 0.19, 0, 0)) else CFrame.new(-anchor)
 	for _, source in prefab:GetDescendants() do
 		if source:IsA("BasePart") then
 			local p = source:Clone()
 			p.Anchored = true
+			p.LocalTransparencyModifier = 0
 			p.CFrame = shift * source.CFrame
-			p.Parent = view
+			p.Parent = world
+		end
+	end
+	local character = storyBeat and player.Character
+	local head = character and character:FindFirstChild("Head")
+	if head and head:IsA("BasePart") then
+		for _, name in { "Head", "UpperTorso", "Torso" } do
+			local source = character:FindFirstChild(name)
+			if source and source:IsA("BasePart") then
+				local part = source:Clone()
+				part:ClearAllChildren()
+				part.Anchored = true
+				part.LocalTransparencyModifier = 0
+				part.CFrame = CFrame.new(-size.X * 0.52, -0.14, -0.8) * head.CFrame:ToObjectSpace(source.CFrame)
+				part.Parent = world
+			end
 		end
 	end
 
@@ -141,16 +161,37 @@ local function showFace(mirror: BasePart)
 	SoundUtil.playOnce(mirror, "Whisper", { Volume = c.Volume, RollOffMinDistance = 4 })
 	TweenService:Create(view, TweenInfo.new(0.12), { ImageTransparency = c.Transparency }):Play()
 	local started = os.clock()
-	local conn = RunService.RenderStepped:Connect(function()
-		local a = math.min(1, (os.clock() - started) / c.ShowSeconds)
-		place(c.StartDistance + (c.EndDistance - c.StartDistance) * a) -- she leans in
-	end)
+	local function update()
+		local gameCamera = workspace.CurrentCamera
+		if not gameCamera or not mirror.Parent or not lookingAt(mirror, storyBeat) then
+			view.Visible = false
+			return
+		end
+		local function screen(x: number, y: number): Vector3
+			local corner = faceCentre + horizontal * (x * size.X / 2) + vertical * (y * size.Y / 2)
+			return gameCamera:WorldToViewportPoint(mirror.CFrame:PointToWorldSpace(corner))
+		end
+		local a, b, d, e = screen(-1, 1), screen(1, 1), screen(-1, -1), screen(1, -1)
+		-- Use the inner bounds so a steep view angle keeps the apparition inside the glass.
+		local left = math.max(math.min(a.X, b.X), math.min(d.X, e.X))
+		local right = math.min(math.max(a.X, b.X), math.max(d.X, e.X))
+		local top = math.min(a.Y, b.Y, d.Y, e.Y)
+		local bottom = math.max(a.Y, b.Y, d.Y, e.Y)
+		view.Visible = math.min(a.Z, b.Z, d.Z, e.Z) > 0 and right > left
+		view.Position = UDim2.fromOffset(left, top)
+		view.Size = UDim2.fromOffset(math.max(0, right - left), bottom - top)
+		local progress = math.min(1, (os.clock() - started) / c.ShowSeconds)
+		place(c.StartDistance + (c.EndDistance - c.StartDistance) * progress)
+	end
+	update()
+	local conn = RunService.RenderStepped:Connect(update)
 	task.wait(c.ShowSeconds)
 	conn:Disconnect()
 	gui:Destroy() -- gone in a blink
+	return true
 end
 
-local function mirrorScare(mirror: Instance, deadline: number?)
+local function mirrorScare(mirror: Instance, deadline: number?, storyBeat: string?)
 	if mirrorBusy then
 		if remote then
 			remote:FireServer("Mirror", "missed")
@@ -166,17 +207,18 @@ local function mirrorScare(mirror: Instance, deadline: number?)
 	mirrorBusy = true
 	local shown = false
 	local c = cfg.Mirror
-	local waitTime = if deadline then math.min(c.WaitSeconds, deadline - workspace:GetServerTimeNow() - c.Delay - c.ShowSeconds) else c.WaitSeconds
+	local fallback = if storyBeat then Config.Story.Beats.Oil.FallbackSeconds else 0
+	local waitTime = if deadline then math.min(c.WaitSeconds, deadline - workspace:GetServerTimeNow() - c.Delay - c.ShowSeconds - fallback) else c.WaitSeconds
 	local untilTime = os.clock() + waitTime
-	while os.clock() < untilTime and mirror.Parent and canShowScare() do
-		if lookingAt(mirror) then
+	while os.clock() < untilTime and mirror.Parent do
+		if canShowScare(storyBeat) and lookingAt(mirror, storyBeat) then
 			task.wait(cfg.Mirror.Delay) -- let you look for a moment first
-			if mirror.Parent and canShowScare() and lookingAt(mirror) then
-				shown = true
-				if remote then
-					remote:FireServer("Mirror", "showing")
+			if mirror.Parent and canShowScare(storyBeat) and lookingAt(mirror, storyBeat) then
+				local ok, err = pcall(showFace, mirror, storyBeat)
+				shown = ok and err == true
+				if shown and remote then
+					remote:FireServer("Mirror", "showing", deadline)
 				end
-				local ok, err = pcall(showFace, mirror)
 				if not ok then
 					warn("Mirror scare failed: " .. tostring(err))
 					local playerGui = player:FindFirstChild("PlayerGui")
@@ -192,11 +234,11 @@ local function mirrorScare(mirror: Instance, deadline: number?)
 	end
 	mirrorBusy = false
 	if remote then
-		remote:FireServer("Mirror", if shown then "done" else "missed")
+		remote:FireServer("Mirror", if shown then "done" else "missed", deadline)
 	end
 end
 
-local function whisperScare(subtitle: any)
+local function whisperScare(storyBeat: any)
 	local character = player.Character
 	local head = character and character:FindFirstChild("Head")
 	if not head then
@@ -205,12 +247,34 @@ local function whisperScare(subtitle: any)
 	local side = if math.random() < 0.5 then -1 else 1
 	local spot = Instance.new("Attachment")
 	spot.Name = "WhisperSpot"
-	spot.Position = Vector3.new(side * 0.7, 0.2, 1.3) -- just behind your ear (a head's back is +Z)
+	spot.Position = Vector3.new(side * 0.7, 0.2, 1.3)
 	spot.Parent = head
 	SoundUtil.playOnce(spot, "Whisper", { Volume = cfg.Whisper.Volume, RollOffMinDistance = 1.5, RollOffMaxDistance = 12 })
 	Debris:AddItem(spot, 12)
-	if typeof(subtitle) == "string" and subtitle ~= "" then
-		HUD.notify(subtitle, "scare")
+	if storyBeat == "Key" then
+		local beat = Config.Story.Beats.Key
+		local audio = Instance.new("Folder")
+		audio.Name = "KeyWhisper"
+		audio.Parent = spot
+		local voice = Instance.new("AudioTextToSpeech")
+		voice.Text = beat.Word
+		voice.VoiceId = beat.Voice
+		voice.Pitch = beat.VoicePitch
+		voice.Speed = beat.VoiceSpeed
+		voice.Volume = beat.VoiceVolume
+		voice.Parent = audio
+		local output = Instance.new("AudioDeviceOutput")
+		output.Player = player
+		output.Parent = audio
+		local wire = Instance.new("Wire")
+		wire.SourceInstance = voice
+		wire.TargetInstance = output
+		wire.Parent = audio
+		task.delay(beat.BreathLead, function()
+			if voice.Parent then
+				voice:Play()
+			end
+		end)
 	end
 end
 
@@ -258,7 +322,7 @@ type PeekPlan = { base: CFrame, lean: number, head: Vector3, door: BasePart, cen
 -- opening, on the far side from you, facing your side, and leans sideways until her head comes past
 -- the door frame. (Server Doors.luau puts each door's closed place in its "ClosedCFrame" attribute:
 -- X = the doorway's width, the hinge on the -X side, and the door swings open to its -Z side.)
-local function planPeek(door: BasePart, anchor: Vector3, ignore: { Instance }): PeekPlan?
+local function planPeek(door: BasePart, anchor: Vector3, ignore: { Instance }, storyBeat: string?): PeekPlan?
 	local c = cfg.Peek
 	local closed = door:GetAttribute("ClosedCFrame")
 	if typeof(closed) ~= "CFrame" then
@@ -279,12 +343,13 @@ local function planPeek(door: BasePart, anchor: Vector3, ignore: { Instance }): 
 	local centre = Vector3.new(closed.Position.X, anchor.Y * 0.6, closed.Position.Z)
 	local toDoor = centre - camPos
 	local flatDistance = Vector3.new(toDoor.X, 0, toDoor.Z).Magnitude
-	if flatDistance < c.MinDistance or flatDistance > c.MaxDistance or camera.CFrame.LookVector:Dot(toDoor.Unit) < c.MinDot then
+	local distanceCfg = if storyBeat then Config.Story.Beats.Washing else c
+	if flatDistance < distanceCfg.MinDistance or flatDistance > distanceCfg.MaxDistance or camera.CFrame.LookVector:Dot(toDoor.Unit) < c.MinDot then
 		return nil
 	end
 	local far = if camLocal.Z > 0 then -1 else 1 -- her side of the wall (local Z sign)
 	-- the open door lies along the wall on its hinge side (-X), on its -Z side: peek from the other edge there
-	local sides = if far < 0 then { 1 } elseif math.random() < 0.5 then { 1, -1 } else { -1, 1 }
+	local sides = if far < 0 and not storyBeat then { 1 } elseif math.random() < 0.5 then { 1, -1 } else { -1, 1 }
 	local half = door.Size.X / 2
 	peekOverlap.FilterDescendantsInstances = seeThrough(door)
 	for _, side in sides do
@@ -304,10 +369,10 @@ local function planPeek(door: BasePart, anchor: Vector3, ignore: { Instance }): 
 		local bodyInner = bodyMiddle + towardOpening * c.BodyHalfWidth -- the edge of her body nearest the opening
 		local box = base.Rotation + bodyMiddle -- turned with her: 1.2 wide, 0.8 deep
 		local roomForHer = #workspace:GetPartBoundsInBox(box, Vector3.new(1.2, anchor.Y * 0.6, 0.8), peekOverlap) == 0
-		if roomForHer
+		if (roomForHer or storyBeat ~= nil)
 			and clearView(camPos, headA, ignore) -- you will see her head when she leans out
 			and not clearView(camPos, bodyMiddle, ignore) -- the wall hides her body
-			and not clearView(camPos, bodyInner, ignore) then
+			and (storyBeat ~= nil or not clearView(camPos, bodyInner, ignore)) then
 			return { base = base, lean = lean, head = headA, door = door, centre = centre }
 		end
 	end
@@ -319,7 +384,7 @@ end
 -- and she snaps back behind the wall and is gone. Nothing else happens.
 local peekModel: Model? = nil -- her model while she is out, so it is always cleaned up
 
-local function runPeek(doorName: string?, deadline: number?): boolean
+local function runPeek(doorName: string?, deadline: number?, storyBeat: string?): boolean
 	local assets = ReplicatedStorage:FindFirstChild("Assets")
 	local props = assets and assets:FindFirstChild("Props")
 	local prefab = props and props:FindFirstChild("Mohini")
@@ -334,11 +399,12 @@ local function runPeek(doorName: string?, deadline: number?): boolean
 
 	-- wait until you walk toward an open doorway she can peek through
 	local plan: PeekPlan? = nil
-	local waitTime = if deadline then math.min(c.WaitSeconds, deadline - workspace:GetServerTimeNow() - c.LeanInSeconds - c.HoldSeconds - c.PullBackSeconds) else c.WaitSeconds
+	local fallback = if storyBeat then Config.Story.Beats.Washing.FallbackSeconds else 0
+	local waitTime = if deadline then math.min(c.WaitSeconds, deadline - workspace:GetServerTimeNow() - c.LeanInSeconds - c.HoldSeconds - c.PullBackSeconds - fallback) else c.WaitSeconds
 	local untilTime = os.clock() + waitTime
-	while not plan and os.clock() < untilTime and canShowScare() do
+	while not plan and os.clock() < untilTime do
 		task.wait(0.25)
-		if canShowScare() and os.clock() < untilTime then
+		if canShowScare(storyBeat) and os.clock() < untilTime then
 			local authoredDoor = doorName and doors:FindFirstChild(doorName)
 			local list = if doorName then (if authoredDoor then { authoredDoor } else {}) else doors:GetChildren()
 			for i = #list, 2, -1 do -- shuffled, so it is not always the same door
@@ -347,7 +413,7 @@ local function runPeek(doorName: string?, deadline: number?): boolean
 			end
 			for _, door in list do
 				if door:IsA("BasePart") then
-					plan = planPeek(door, anchor, seeThrough())
+					plan = planPeek(door, anchor, seeThrough(), storyBeat)
 					if plan then
 						break
 					end
@@ -355,11 +421,11 @@ local function runPeek(doorName: string?, deadline: number?): boolean
 			end
 		end
 	end
-	if not plan or not canShowScare() then
+	if not plan or not canShowScare(storyBeat) then
 		return false
 	end
 	if remote then
-		remote:FireServer("Peek", "showing")
+		remote:FireServer("Peek", "showing", deadline)
 	end
 	local p = plan :: PeekPlan
 
@@ -437,7 +503,7 @@ local function runPeek(doorName: string?, deadline: number?): boolean
 		end
 		hiddenFor = if clearView(cp, p.head, seeThrough(her)) then 0 else hiddenFor + dt
 		if lookedFor >= c.LookSeconds or near or hiddenFor > 0.5 or now - held > c.HoldSeconds
-			or not canShowScare() then
+			or not canShowScare(storyBeat) then
 			break
 		end
 	end
@@ -451,7 +517,7 @@ local function runPeek(doorName: string?, deadline: number?): boolean
 	return true
 end
 
-local function peekScare(doorName: string?, deadline: number?)
+local function peekScare(doorName: string?, deadline: number?, storyBeat: string?)
 	if peekBusy then
 		if remote then
 			remote:FireServer("Peek", "missed")
@@ -459,7 +525,7 @@ local function peekScare(doorName: string?, deadline: number?)
 		return
 	end
 	peekBusy = true
-	local ok, result = pcall(runPeek, doorName, deadline)
+	local ok, result = pcall(runPeek, doorName, deadline, storyBeat)
 	if not ok then
 		warn("Peek scare failed: " .. tostring(result))
 	end
@@ -476,13 +542,13 @@ end
 function Scares.init()
 	local r = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("WorldScare") :: RemoteEvent
 	remote = r
-	r.OnClientEvent:Connect(function(kind: string, payload: any, deadline: number?)
+	r.OnClientEvent:Connect(function(kind: string, payload: any, deadline: number?, storyBeat: string?)
 		if kind == "Mirror" then
-			task.spawn(mirrorScare, payload, deadline)
+			task.spawn(mirrorScare, payload, deadline, storyBeat)
 		elseif kind == "Whisper" then
 			whisperScare(payload)
 		elseif kind == "Peek" then
-			task.spawn(peekScare, payload, deadline)
+			task.spawn(peekScare, payload, deadline, storyBeat)
 		elseif kind == "DistantCue" then
 			distantCue(payload)
 		end

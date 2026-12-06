@@ -1,5 +1,5 @@
 -- Routine "Draw the kolam" (Hall, inside the front door). Nine rice-flour dots on the floor in a
--- 3 x 3 grid. Through the phone camera, gold numbers show tonight's line: 1 to 5, each dot next to
+-- 3 x 3 grid. Gold numbers show tonight's line: 1 to 5, each dot next to
 -- the last. Kneel at dot 1 and hold E, then at dot 2, and so on: every right dot draws the line
 -- on. A wrong dot smudges it all and you start again from 1. You kneel with your back to the
 -- room while you draw; she may come in through the hall.
@@ -99,7 +99,7 @@ function Kolam.Setup(ctx)
 				Color = FLOUR,
 			})
 			part.Parent = dots
-			-- its number in tonight's line, camera only, on the floor beside the dot
+			-- its number in tonight's line, on the floor beside the dot
 			local step = table.find(path, dot)
 			if step then
 				local plate = ctx.part({
@@ -143,7 +143,7 @@ function Kolam.Setup(ctx)
 					ctx.setProgress("0/" .. #path)
 					ctx.State.notify(
 						player,
-						"Wrong dot: the line wanders off and smudges. Start again from dot 1 (phone camera).",
+						"Wrong dot: the line wanders off and smudges. Start again from dot 1.",
 						"warn"
 					)
 				end

@@ -1,6 +1,6 @@
 -- Movement: walking is quiet, running (Shift) is fast but LOUD - the ghost
 -- hears it (the server checks your real speed). Stamina limits running.
--- Holding the phone camera up slows you down. Carrying something in both hands (player
+-- Carrying something in both hands (player
 -- attribute Carrying, the brass pot) is slower still and you cannot run: the server spills it
 -- if you move faster.
 -- Also keeps the view steady while you hide (see applyHidden below).
@@ -21,7 +21,7 @@ local wantsSprint = false
 local stamina = cfg.StaminaSeconds
 local exhausted = false
 
-function Movement.init(hud: any, phone: any)
+function Movement.init(hud: any)
 	ContextActionService:BindAction("Sprint", function(_, inputState)
 		if inputState == Enum.UserInputState.Begin then
 			wantsSprint = true
@@ -44,7 +44,7 @@ function Movement.init(hud: any, phone: any)
 			or player:GetAttribute("Struggling") == true
 		local moving = humanoid.MoveDirection.Magnitude > 0.1
 		local carrying = player:GetAttribute("Carrying") ~= nil
-		local sprinting = not stunned and wantsSprint and moving and not exhausted and not phone.isCameraUp() and not carrying
+		local sprinting = not stunned and wantsSprint and moving and not exhausted and not carrying
 
 		if sprinting then
 			stamina = math.max(0, stamina - dt)
@@ -63,8 +63,7 @@ function Movement.init(hud: any, phone: any)
 			speed = 0
 		elseif carrying then
 			speed = cfg.CarryWalkSpeed
-		elseif phone.isCameraUp() then
-			speed = cfg.CameraWalkSpeed
+
 		elseif sprinting then
 			speed = cfg.SprintSpeed
 		end

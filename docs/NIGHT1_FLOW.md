@@ -2,23 +2,20 @@
 
 The opening film holds the clock at 8:45 PM. After the film, the team has about a minute to explore before Nizhal TV starts at 9:00 PM. Four real seconds advance the clock by one game minute.
 
-| Step | What players do | What they experience | What it reveals |
-| --- | --- | --- | --- |
-| Arrival | Explore floor four and enter Flat 404. Try the neighbours, lift and stopped hall clock. | Doors stay shut, a single anklet taps by the lift and the flat is dark. | The clock marks the 1:30 AM backup power failure on Valli’s last night. |
-| Nizhal TV | Watch the 38-second film *Pudhu Veedu* on the hall CRT. Look around when the picture cuts to static. | The front door bolts. Valli briefly flickers into view behind the sofa and lingers through the phone camera. | The CRT is replaying Valli’s unfinished evening in this flat. |
-| Key | Search the fridge. | The light flickers, a nearby door moves where available, and a cold whisper follows the pickup. | The brass pooja key is behind the milk. |
-| Milk | Light the stove and turn it off when the milk rises. Relight on a failed attempt. | While heating, anklets walk up behind the cook and stop. Look through the phone to catch a brief sighting when there is room. | Boiling milk was part of Valli’s evening before pooja. The hall clock is next. |
-| Clock | Read the clue through C. Turn the hands to 8:30 and hold R to confirm. | The clock chimes, the pendulum restarts and a voice whispers “Open.” Valli starts hunting. | The puzzle target is 8:30 PM. The clock was found stopped at 1:30 AM. |
-| Kolam | Use C to see the numbered dots. Hold E on each dot in order. | A wet bare footprint from the threshold smudges the finished kolam. | The wet footprint leads into the hall. |
-| TV picture (3–4 players) | Hold E on the tracking knob after the picture tears. | Phones lose their camera feed until the CRT clears. A whisper and a possible camera glimpse follow the repair. | The broadcast reaches beyond the CRT. |
-| Washing | Bring in all five pieces. Wring out the already wet saree. | Thunder starts the balcony beat. Wet footprints lead from the line through the balcony doorway and rain can soak the remaining clothes. | Valli ran from the balcony across the flat. She asked for help at 403, and nobody opened. |
-| Garland (2–4 players) | Pick jasmine and finish the garland at Paati’s photo. | The lights flicker, a voice repeats Paati’s rule and a mirror or the phone may show Valli. | Valli kept Paati’s Amavasai lamp ritual. |
-| Fuse (4 players) | Find wire and fit it in the store room. | A wing’s lights return, a carton can scrape behind a rack and a whisper recalls 1:30 AM. | The flat’s backup circuits failed that night. |
-| Oil | Collect Paati’s lamp oil. | A scrape or door movement and a whisper point players toward the missing fire. | The next clue is the matchbox location on the hall wall. |
-| Matchbox and lamp | Read the hall wall through C, take the matchbox and hold E at the lamp for four seconds. | Lighting makes noise and gives brief start protection. At success Valli pauses, fades and releases the flat. The bolt at 403 moves again. | Finishing the evening and lighting Paati’s lamp before midnight settles Valli for tonight. |
+| Beat | What players do | What happens |
+| --- | --- | --- |
+| 1. Corridor arrival | Walk out by the lift on floor four. | A single anklet jingle comes from the lift, then silence. |
+| 2. Nizhal TV | Watch *Pudhu Veedu* on the hall CRT. | When the picture cuts to static, a light flicker reveals Valli behind the sofa. She disappears when someone looks at her directly. |
+| 3. Key | Take the brass key from the fridge. | A whisper breathes “Mine.” behind the player. |
+| 4. Milk | Light the stove and turn it off when the milk rises. | Anklets walk up behind the cook and stop. |
+| 5. Clock | Read the gold clue, set the hands to 8:30 PM, and hold R to confirm. | A door slams and Valli starts hunting. The clock was found stopped at 1:30 AM. |
+| 6. Kolam | Hold E on the numbered dots in order by the front door. | A wet bare footprint smudges the finished kolam. |
+| 7. Washing | Bring in the washing and wring out the wet saree. | The balcony door opens ajar and Valli leans out to watch. |
+| 8. Oil | Take Paati’s oil from the store room, then pass the beero. | Valli appears over the player’s shoulder in the beero mirror. |
+| 9. Lamp | Illuminate the hall writing with the torch, collect the matchbox, and hold E at the lamp. | Anklets run, doors slam, and Valli rushes the lamp. At success she fades and a bolt slides behind Flat 403. |
 
-The shared route is Key → Milk → Clock → Kolam → Washing → Oil in solo. Two players add Garland after Washing. Three add TV picture before Washing. Four also add Fuse before Oil. The current step and urgent instructions are shared. Nearby teammates can see or hear the beat, and distant teammates get a sound or notification. During transitions after hunting starts, a nearby door can move before the next step opens.
+Two players add Garland after Washing. Three also repair the TV picture before Washing while the flat’s lights stutter. Four also fit the Fuse before Oil. These chores leave the scare order intact. Nearby players can share the scare and players farther away hear a quiet cue. A quiet creak can fill a gap between steps.
 
-Before the clock puzzle is finished, Valli can appear and stalk. After it is finished, a grab before 10:00 PM warns and releases the player. At 10:00 PM the first grab can start a struggle, and pressure rises again at 11:00 PM. The guaranteed first hiding search is eligible after 9:20 PM when hunting is active. See [the test plan](NIGHT1_TESTPLAN.md) for the full catch, breath and finale checks.
+A grab before 10:00 PM warns and releases the player. At 10:00 PM the first grab can start a struggle, and pressure rises again at 11:00 PM. The guaranteed first hiding search is eligible after 9:20 PM when hunting is active. See [the test plan](NIGHT1_TESTPLAN.md) for the catch, breath, and finale checks.
 
-In Explorer, **ReplicatedStorage → Shared → Config** contains `Config.Story`, `Config.Catch` and `Config.Phases`. **ServerScriptService → Modules → RoutineManager** opens each step, and **ServerScriptService → Modules → Scares** runs its effects.
+In Explorer, **ReplicatedStorage → Shared → Config** contains `Config.Story`, `Config.Catch`, and `Config.Phases`. **ServerScriptService → Modules → RoutineManager** opens each step, and **ServerScriptService → Modules → Scares** runs the beats.

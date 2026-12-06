@@ -1,6 +1,6 @@
 -- Routine "Fill the brass pot" (Wash area -> Kitchen). Her brass kudam stands empty under the
 -- wash area tap. Hold E to fill it: whoever fills it lifts it and carries it in both hands
--- (player attribute Carrying = "BrassPot": a slow walk, no running, no torch, no phone camera;
+-- (player attribute Carrying = "BrassPot": a slow walk, no running, no torch;
 -- see Movement.luau and Phone.luau). Set it down by the kitchen counter. Move too fast, get
 -- caught or hide with it and the water spills with a loud clang: the pot is back at the tap,
 -- empty. The server checks the carrier's real speed, so a modified client cannot run with it.

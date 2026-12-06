@@ -17,7 +17,6 @@
 - **No phantom floor:** Thendral Apartments has **4 floors**. The lift chimes at **Floor 4** with an empty landing and a single *kolusu* tap.
 - **1:30 AM vs Midnight:** **1:30 AM** is the historical moment Flat 404's power and wall clock died during Valli's last evening. **12:00 AM (Midnight)** is the playable deadline before the replay traps the new tenants for the night. Avoid claiming she died when the mystery is what happened to her.
 - **Valli's route:** **Balcony** (wet *saree* on the line) → **Hall & Front Door** (wet bare footprints) → **Corridor & Flat 403** (nobody opened, bolt slid shut) → **4th-floor Lift Landing** (empty cabin, one *kolusu* left behind).
-- **Phone camera (`C`):** Reveals lingering traces, Valli's unfinished chore marks, and her presence when she isn't manifesting to bare eyes.
 - **Ending hook:** At the pooja lamp wick, Valli shows a brief moment of relief before settling; after the flat lights snap on, one heavy bolt slides behind **Flat 403**.
 
 ---
@@ -52,7 +51,6 @@
 ### How the TV Broadcast (*Pudhu Veedu* on Nizhal TV) Connects
 - At **9:00 PM**, the unplugged TV turns on by itself to **Nizhal TV**, airing ***"Pudhu Veedu"* ("The New House")**.
 - The short film shows Valli’s unfinished chores and Paati’s lamp. A wet footprint smudges the doorstep kolam. The film ends with Valli behind the sofa, and she appears there in the hall.
-- The phone camera (`C`) reveals lingering traces, gold chore marks, and Valli when she isn't manifesting to bare eyes.
 
 ### What Stays Unanswered for Later Nights (Night 2 & Night 3)
 Night 1 should leave players creeped out and asking **four big questions**—do **not** answer these on Night 1:

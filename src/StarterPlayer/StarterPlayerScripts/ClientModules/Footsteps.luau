@@ -4,7 +4,7 @@
 --   Cadence  follows the character's real speed along the floor, measured from how far its
 --            HumanoidRootPart moved each frame (so other players' characters work the same way):
 --            about 2 steps a second at the walk (WalkSpeed 10), faster and louder when running,
---            softer when creeping (phone camera up, carrying the pot). No steps when standing, in the
+--            softer when creeping (carrying the pot). No steps when standing, in the
 --            air, sitting, anchored, hiding (player attribute Hidden) or down (Downed). A move the
 --            server makes is not walking either: a move further than anyone could run in one frame
 --            (a respawn), and anything in the first moment after being held in place (anchored,
@@ -54,7 +54,7 @@ local lobbyCfg = Config.Lobby or {}
 local DEFAULTS = {
 	Volume = 0.5, -- a walking step
 	SprintVolume = 0.8, -- a running step
-	SlowVolumeScale = 0.6, -- creeping (phone camera up: 7, carrying the pot: 6) is quieter, down to this share of Volume
+	SlowVolumeScale = 0.6, -- creeping (carrying the pot: 6) is quieter, down to this share of Volume
 	SprintSpeed = noiseCfg.SprintSpeedThreshold or 13, -- faster than this (studs/s) = running, as the ghost hears it
 	WalkSpeed = playerCfg.WalkSpeed or 10, -- the normal walk (studs/s)
 	RunSpeed = playerCfg.SprintSpeed or 17, -- a full run (studs/s)

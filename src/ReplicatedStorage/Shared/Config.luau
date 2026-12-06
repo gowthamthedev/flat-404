@@ -21,7 +21,6 @@ Config.Sounds = {
 	Pickup = "rbxassetid://101546289327842", -- picking up an item
 	Whisper = "rbxassetid://79919834214676", -- random whispers near the ghost
 	Banish = "rbxassetid://72861344756011", -- ghost banished (win)
-	PhoneCamera = "rbxassetid://128649160637091", -- raising the phone camera
 	StoveClick = "rbxassetid://86265056460214", -- the gas stove's knob clicks and the flame catches (routines: milk, cooker)
 	MilkBoilOver = "rbxassetid://138002509289356", -- milk foaming over onto the hot stove, a loud hiss
 	CookerWhistle = "rbxassetid://73281754454155", -- a pressure cooker whistle
@@ -263,7 +262,6 @@ Config.Cutscene = {
 Config.Player = {
 	WalkSpeed = 10,
 	SprintSpeed = 17,
-	CameraWalkSpeed = 7, -- speed while holding the phone camera up
 	CarryWalkSpeed = 6, -- speed while carrying something in both hands (the brass pot); no running
 	StaminaSeconds = 5, -- how long you can sprint from full
 	StaminaRegenPerSecond = 0.6, -- fraction of seconds regained per second
@@ -297,7 +295,7 @@ Config.Breath = {
 Config.Lamp = {
 	HoldSeconds = 4, -- hold E this long to light it
 	HoldToleranceSeconds = 0.35, -- server allows this much network slack on the hold
-	AlarmCooldownSeconds = 3, -- "she can hear it" warning + noise at most this often per player
+	AlarmCooldownSeconds = 3, -- time between noise pulses for the same player
 	FinalePatrolRadius = 65, -- studs from PoojaLamp: once unlocked with all items, she patrols near here
 	RushSpeed = 9.5, -- studs/s when rushing to stop someone lighting the lamp
 }
@@ -314,11 +312,10 @@ Config.Catch = {
 	LampStartGraceSeconds = 3, -- grab grace during the first seconds of holding the pooja lamp
 }
 
--- PHONE (torch + camera share one battery) ------------------------------
+-- PHONE TORCH (rechargeable battery) ------------------------------
 Config.Phone = {
 	MaxBattery = 100,
 	TorchDrainPerSecond = 0.6, -- about 2 min 45 s of torch from a full battery
-	CameraDrainPerSecond = 4.5, -- camera drains faster
 	RechargePerSecond = 1.5, -- while both are off
 	MinBatteryToTurnOn = 3,
 	LowBattery = 20,
@@ -337,10 +334,9 @@ Config.Phone = {
 	-- from a wall you stand against.
 	TorchHandOffset = Vector3.new(0.4, -0.3, -0.8),
 	TorchAimSmoothing = 14, -- higher = the beam follows your look faster
-	-- Close to a wall the beam dims (like a phone camera's exposure) instead of turning it white.
+	-- Close to a wall the beam dims (like a real torch) instead of turning it white.
 	TorchNearDimDistance = 7, -- studs
 	TorchNearDimMin = 0.4, -- brightness multiplier right up against a wall
-	CameraFOV = 52,
 }
 
 -- GHOST -----------------------------------------------------------------
@@ -461,7 +457,7 @@ Config.Routines = {
 	-- how many routines a night has, by number of players (1, 2, 3, 4+); never more than exist
 	PerRun = { 6, 7, 8, 9 },
 	HoldToleranceSeconds = 0.35, -- server allows this much network slack on every routine hold
-	GlowColor = Color3.fromRGB(255, 196, 64), -- the camera-only gold glow on her routines
+	GlowColor = Color3.fromRGB(255, 196, 64), -- the gold glow on her routines
 	DoneDelaySeconds = 3, -- after the last routine, wait this long before "the pooja room opens"
 	MaskedKolusuVolume = 0.3, -- her anklets are this loud (0-1) under the rain or near her song on the radio
 
@@ -486,7 +482,7 @@ Config.Routines = {
 		HoldSeconds = 1.2,
 		WindSeconds = 25, -- a shut window blows open again unless all three are shut by then
 	},
-	-- Wind the wall clock (Hall): set the hands to the time written in gold (camera only).
+	-- Wind the wall clock (Hall): set the hands to the time written in gold.
 	Clock = {
 		StepMinutes = 30, -- each turn of the hands moves them this far
 		SetHoldSeconds = 1,
@@ -505,7 +501,7 @@ Config.Routines = {
 		LeaveHoldSeconds = 1,
 		MaskStuds = 36, -- her song covers the anklets for players this close to the radio
 	},
-	-- Draw the kolam (Hall, inside the front door): join the dots in the order shown (camera only).
+	-- Draw the kolam (Hall, inside the front door): join the dots in the order shown.
 	Kolam = {
 		Dots = 5, -- how many dots the line joins
 		Spacing = 2, -- studs between the 3x3 dots
@@ -532,9 +528,11 @@ Config.Routines = {
 		MaxGapSeconds = 1.8, -- slower: the garland is started again
 		HangHoldSeconds = 2,
 	},
-	-- Fix the picture (Hall TV): the picture tears, and the phone camera shows only static until
+	-- Fix the picture (Hall TV): the picture tears and lights stutter until
 	-- someone holds the tracking knob.
 	TVPicture = {
+		LightStutterSeconds = 0.55,
+		LightStutterInterval = 2.4,
 		TearAfterMin = 20, -- seconds after the serial ends
 		TearAfterMax = 60,
 		HoldSeconds = 6,
@@ -757,24 +755,36 @@ Config.Story = {
 	StepOrder = { "Key", "Milk", "Clock", "Kolam", "TVPicture", "Washing", "Garland", "Fuse", "Oil" },
 	CoreSteps = { "Key", "Milk", "Clock", "Kolam", "Washing", "Oil" }, -- 6 chores for solo
 	ExtraSteps = { "Garland", "TVPicture", "Fuse" }, -- added in StepOrder for 2, 3, 4+ players
-	HuntAfterStep = "Clock", -- she starts hunting once this step completes (step 3)
+	HuntAfterStep = "Clock", -- she starts hunting after the clock door slams
 	StepAdvanceDelaySeconds = 1.6,
 	GapScareChance = 0.2, -- at most one physical scare after a step beat, before the next objective
 	TVViewDistance = 5.2,
 	TVPlayerSpacing = 2.2,
 	SofaOffset = 3.4,
 	SofaFallbackDistance = 11.5,
-	ClockWhisperWord = "Open.",
-	BeatBusySeconds = 6, -- keeps random world scares and phantom away during a story beat
+	BeatOrder = { "Arrival", "TV", "Key", "Milk", "Clock", "Kolam", "Washing", "Oil", "Lamp" },
+	Beats = {
+		Arrival = { Seconds = 1.5, Radius = 24, Cue = "KolusuSettle", Volume = 0.45 },
+		TV = { Seconds = 5.5, Cue = "TVStatic", FlickerRadius = 28, LightBrightness = 0.8, LightRange = 12 },
+		Key = { Seconds = 2, Cue = "Whisper", Word = "Mine.", Voice = "2", VoiceVolume = 0.40, VoicePitch = -2, VoiceSpeed = 0.86, BreathLead = 0.25 },
+		Milk = { Seconds = 4, DelaySeconds = 12, Cue = "KolusuSettle", WalkSeconds = 3.4, Far = 11, Close = 2.2, Speed = 0.85, Volume = 0.7 },
+		Clock = { Seconds = 1.5, Cue = "WindowBang", Doors = { "Door_Bedroom", "Door_Front", "Door_Kitchen" },
+			LeadSeconds = 0.75, SlamSeconds = 0.18, Volume = 0.9 },
+		Kolam = { Seconds = 2, Cue = "StepWet1", HoldSeconds = 16, Volume = 0.65, FloorOffset = 0.04, FlickerRadius = 16 },
+		Washing = { Seconds = 13, Cue = "StepWet1", Doors = { "Door_Balcony", "Door_StoreBalcony" }, OpenSeconds = 0.6, AjarDegrees = 60, FlickerRadius = 19,
+			MinDistance = 4.8, MaxDistance = 28, FallbackVolume = 0.66, FallbackSeconds = 1.2 },
+		Oil = { Seconds = 25, Cue = "Whisper", Mirror = "SteelBeero_Mirror", MapFallbackMirror = "Mirror",
+			SeeDistance = 24, MirrorCueVolume = 0.28, FlickerRadius = 20, FallbackDistance = 3.5, FallbackVolume = 0.72, FallbackSeconds = 1.4 },
+		Lamp = { Seconds = 5, Cue = "Kolusu", WalkSeconds = 3.0, Far = 13, Close = 2, Speed = 1.5, Volume = 0.95,
+			Doors = { "Door_Paati", "Door_Study", "Door_Utility" }, LeadSeconds = 0.85, SlamSeconds = 0.22, FlickerRadius = 32 },
+	},
+	CoopCueVolume = 0.32,
 	CoopNearStuds = 28, -- teammates within this distance share the beat; farther players get a distant cue
-	SofaStalkSeconds = 5.5, -- she stands behind the sofa this long before vanishing
-	SofaFlashSeconds = 0.45, -- brief heartbeat silhouette flash when the hall light flickers behind the sofa
-	SofaLookDot = 0.82, -- how straight you must look at her behind the sofa to make her vanish
+	SofaLookDot = 0.94, -- how straight you must look at her behind the sofa to make her vanish
 	SofaLookHoldSeconds = 0.3,
 	SofaLookRange = 26,
 	SofaLookHeight = 3.3,
 	ClockTargetMinutes = 8 * 60 + 30, -- 8:30: her time (Guided Night 1)
-	MilkBeatDelaySeconds = 12, -- seconds after lighting the milk stove when her kolusu walks behind you
 	TVTearDelayMin = 2, -- seconds after TVPicture step opens before the screen tears
 	TVTearDelayMax = 4,
 	WashingThunderDelay = 1.5, -- seconds after Washing step opens before thunder warns of rain
@@ -782,14 +792,14 @@ Config.Story = {
 	StepHints = {
 		Key = "Search the kitchen fridge.",
 		Milk = "Light the kitchen stove.",
-		Clock = "Set the hall clock. Use the phone camera to check beside it.",
-		Kolam = "Draw the kolam by the front door. Use the phone camera to see the order.",
+		Clock = "Set the hall clock. Check the wall beside it.",
+		Kolam = "Draw the kolam by the front door. Follow the gold numbers.",
 		TVPicture = "Return to the hall. Watch for the CRT picture to tear.",
 		Washing = "Bring in the balcony washing.",
 		Garland = "Pick jasmine on the balcony and garland Paati's photo in her bedroom.",
 		Fuse = "A fuse is blown in the store room — find fuse wire and restore a wing's lights.",
 		Oil = "One last thing before the pooja room: find Paati's lamp oil (ennai).",
-		AfterChores_NeedMatches = "Check the hall wall through your phone for the matchbox.",
+		AfterChores_NeedMatches = "Shine your torch on the hall wall for the matchbox.",
 		AfterChores_ReadyLamp = "Key, oil, and matches ready! Light the kuthu vilakku in the pooja room before 12:00 AM.",
 	},
 }

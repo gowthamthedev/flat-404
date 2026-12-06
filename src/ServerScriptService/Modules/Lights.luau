@@ -73,9 +73,9 @@ end
 
 -- Make lights near `pos` flicker. Dark rooms (power off) blink ON briefly,
 -- which is even scarier.
-function Lights.flickerNear(pos: Vector3, radius: number)
+function Lights.flickerNear(pos: Vector3, radius: number, force: boolean?)
 	for _, lamp in lamps do
-		if (lamp.part.Position - pos).Magnitude <= radius and math.random() < 0.5 then
+		if (lamp.part.Position - pos).Magnitude <= radius and (force or math.random() < 0.5) then
 			flicker(lamp, 0.4 + math.random() * 0.6)
 		end
 	end
@@ -154,6 +154,19 @@ function Lights.init(map: Instance)
 			if #corridor > 0 then
 				flicker(corridor[math.random(1, #corridor)], 0.3 + math.random() * 0.9)
 			end
+		end
+	end)
+
+	task.spawn(function()
+		while true do
+			if State.get("PictureTorn") == true then
+				for _, lamp in lamps do
+					if not lamp.corridor then
+						flicker(lamp, Config.Routines.TVPicture.LightStutterSeconds)
+					end
+				end
+			end
+			task.wait(Config.Routines.TVPicture.LightStutterInterval)
 		end
 	end)
 

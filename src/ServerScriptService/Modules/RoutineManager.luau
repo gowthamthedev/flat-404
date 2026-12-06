@@ -34,9 +34,9 @@
 --   ctx.decor(room, name)                      a piece of furniture in Map.Decor/<room> (tools/furnish.py), or nil
 --   ctx.part(props)                            a new anchored, non-colliding part in this routine's folder
 --   ctx.folder                                 that folder (workspace.Routines.<Id>), destroyed at reset()
---   ctx.glow(target)                           the camera-only gold glow on a part or model
+--   ctx.glow(target)                           the gold glow on a part or model
 --   ctx.glowDecor(room, name, partName?)       the glow on the biggest part of a Map.Decor piece
---   ctx.clue(plate, text, opts?)               camera-only gold writing on a Map.Markers plate (its name)
+--   ctx.clue(plate, text, opts?)               gold writing on a Map.Markers plate (its name)
 --                                              or on any part; opts = { face, font, rotation }
 --   ctx.track(instance)                        destroyed at reset() (things parented outside the folder)
 --   ctx.prompt(parent, opts, onTrigger)        a ProximityPrompt the server validates (below)
@@ -58,7 +58,6 @@
 --   handle.set(opts)       change action / object / hold
 
 local Players = game:GetService("Players")
-local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -219,25 +218,15 @@ local function refreshPrompts(run: Run)
 	end
 end
 
-local function setCameraExtras(run: Run, on: boolean)
+local function setStepClues(run: Run, on: boolean)
 	for _, glow in run.glows do
 		if glow.Parent then
-			if on and not run.done then
-				CollectionService:AddTag(glow, "CameraOnly")
-			else
-				CollectionService:RemoveTag(glow, "CameraOnly")
-				glow.Enabled = false
-			end
+			glow.Enabled = on and not run.done
 		end
 	end
 	for _, clue in run.clues do
 		if clue.Parent then
-			if on and not run.done then
-				CollectionService:AddTag(clue, "CameraOnly")
-			else
-				CollectionService:RemoveTag(clue, "CameraOnly")
-				clue.Enabled = false
-			end
+			clue.Enabled = on and not run.done
 		end
 	end
 end
@@ -248,7 +237,6 @@ local function clearGlows(run: Run)
 	end
 	table.clear(run.glows)
 	for _, clue in run.clues do
-		CollectionService:RemoveTag(clue, "CameraOnly")
 		clue.Enabled = false
 	end
 end
@@ -259,7 +247,7 @@ local function activateStep(idx: number, announceHint: boolean?)
 		return
 	end
 	run.stepActive = true
-	setCameraExtras(run, true)
+	setStepClues(run, true)
 	refreshPrompts(run)
 	if run.def.Id == "Key" or run.def.Id == "Oil" then
 		Items.setCanCollect(run.def.Id, true)
@@ -380,10 +368,7 @@ local function makeContext(run: Run)
 		glow.OutlineColor = Config.Routines.GlowColor
 		glow.OutlineTransparency = 0.1
 		glow.DepthMode = Enum.HighlightDepthMode.Occluded
-		glow.Enabled = false -- Effects.luau shows it while the phone camera is up
-		if run.stepActive then
-			CollectionService:AddTag(glow, "CameraOnly")
-		end
+		glow.Enabled = run.stepActive
 		glow.Parent = run.folder
 		table.insert(run.glows, glow)
 		return glow
@@ -423,7 +408,7 @@ local function makeContext(run: Run)
 		gui.PixelsPerStud = 40
 		gui.LightInfluence = 0
 		gui.Brightness = 1.4
-		gui.Enabled = false -- Effects.luau shows it while the phone camera is up
+		gui.Enabled = run.stepActive
 		local label = Instance.new("TextLabel")
 		label.Size = UDim2.fromScale(1, 1)
 		label.BackgroundTransparency = 1
@@ -433,9 +418,6 @@ local function makeContext(run: Run)
 		label.Text = text
 		label.Rotation = o.rotation or -3
 		label.Parent = gui
-		if run.stepActive then
-			CollectionService:AddTag(gui, "CameraOnly")
-		end
 		gui.Parent = plate
 		table.insert(run.clues, gui)
 		table.insert(run.instances, gui)
@@ -588,7 +570,6 @@ local function makeContext(run: Run)
 				task.delay(Scares.storyBeatRemaining(), function()
 					if token == roundToken and live and run.active then
 						Ghost.setHunting(true)
-						State.notifyAll("The clock restarts. Valli is hunting now.", "warn")
 					end
 				end)
 			end
@@ -903,7 +884,7 @@ function RoutineManager.begin()
 	else
 		for i, run in running do
 			run.stepActive = true
-			setCameraExtras(run, true)
+			setStepClues(run, true)
 			refreshPrompts(run)
 			if run.def.Begin and run.active and not run.done then
 				local ok, err = pcall(run.def.Begin, run.ctx)

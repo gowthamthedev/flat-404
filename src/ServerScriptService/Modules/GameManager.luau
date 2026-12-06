@@ -242,21 +242,24 @@ local function setupLamp()
 			and not player:GetAttribute("Hidden")
 			and Items.hasAll()
 			and RoutineManager.allDone()
+			and Scares.lampBeatReady()
 			and inPoojaRoom(player)
 	end
 
 	prompt.PromptButtonHoldBegan:Connect(function(player)
-		holdStart[player] = os.clock()
-		holdingLamp[player] = true
+		holdStart[player] = nil
 		local now = os.clock()
 		if canLight(player) then
+			holdStart[player] = now
+			holdingLamp[player] = true
 			local catchCfg = Config.Catch or {}
 			player:SetAttribute("LampGraceUntil", workspace:GetServerTimeNow() + (catchCfg.LampStartGraceSeconds or 3))
-			Ghost.onLampHold(lamp.Position)
+			if not Scares.playStoryBeat("Lamp", player, lamp.Position) then
+				Ghost.onLampHold(lamp.Position)
+			end
 			if now - (lastAlarm[player] or 0) >= Config.Lamp.AlarmCooldownSeconds then
 				lastAlarm[player] = now
 				Noise.emit(lamp.Position, Config.Noise.Lamp)
-				State.notifyAll("Someone is lighting the lamp... she can hear it!", "warn")
 			end
 		end
 	end)
@@ -329,7 +332,7 @@ local function updateObjectives()
 		table.insert(lines, "[  ] Listen to the flat")
 	end
 	if not guided or RoutineManager.allDone() then
-		table.insert(lines, box(Items.has("Matches")) .. "Find a matchbox (check the hall wall through your phone)")
+		table.insert(lines, box(Items.has("Matches")) .. "Find a matchbox (shine your torch on the hall wall)")
 		table.insert(lines, box(lampLit) .. "Light the kuthu vilakku before 12:00 AM")
 	end
 	if not guided and not RoutineManager.allDone() then
@@ -364,7 +367,7 @@ local function resetWorld()
 	Noise.clear()
 	local pCount = math.max(1, #Players:GetPlayers())
 	local guided = Config.Story and Config.Story.Guided == true
-	Items.spawnRound(roundFolder, { preferStoreOil = guided and pCount <= 3 })
+	Items.spawnRound(roundFolder, { preferStoreOil = guided })
 	RoutineManager.pick(pCount) -- after the items: the key and oil routines glow them
 	StoreShift.reset()
 	nightNumber += 1
@@ -399,6 +402,7 @@ local function resetWorld()
 end
 
 local function runTVEvent()
+	Scares.tryArrival(true)
 	tvStarted = true
 	State.set("LockedIn", true)
 	updateObjectives()
@@ -450,14 +454,21 @@ local function runTVEvent()
 	elseif tvScreen then
 		behindSofa = tvScreen.Position + tvScreen.CFrame.LookVector * story.SofaFallbackDistance
 	end
-	local completed = TV.playSerial(RoutineManager.ids())
+	TV.playSerial(RoutineManager.ids())
 	if roundOver then
 		return
 	end
-	if completed and behindSofa then
-		Scares.playSofaBeat(behindSofa, lookTarget)
-	end
 	TV.static()
+	if behindSofa then
+		Scares.playStoryBeat("TV", nil, behindSofa, lookTarget)
+	end
+	local sofaSeconds = Scares.storyBeatRemaining()
+	if sofaSeconds > 0 then
+		task.wait(sofaSeconds)
+	end
+	if roundOver then
+		return
+	end
 	State.set("TVDone", true)
 	RoutineManager.begin()
 	updateObjectives()
@@ -503,6 +514,9 @@ local function playNight()
 	local beat10, beat11, beat1130 = false, false, false
 	while not roundOver do
 		task.wait(0.2)
+		if not tvStarted then
+			Scares.tryArrival()
+		end
 		local now = os.clock()
 		acc += now - last
 		last = now
@@ -722,7 +736,7 @@ function GameManager.start()
 		if Items.hasAll() and (name == "Key" or name == "Oil" or name == "Matches") then
 			State.scareAll("pickup_all")
 			if RoutineManager.allDone() then
-				State.notifyAll("You have the key, oil, and matches! Light the kuthu vilakku — she is coming!", "scare")
+				State.notifyAll("Light the kuthu vilakku before midnight.", "scare")
 				Ghost.setFinale(lampPart.Position)
 			end
 		end

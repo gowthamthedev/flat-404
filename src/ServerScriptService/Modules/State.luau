@@ -72,7 +72,7 @@ State.set("LockedIn", false)
 State.set("FlatPower", false) -- written by Lights.setFlatPower; the ceiling fan reads it
 State.set("PoweredWing", "") -- written by Routines/Fuse.luau: the Config.Fuse.Wings key whose lights are back
 State.set("ClockTicking", false) -- written by Routines/Clock.luau: the hall clock was set right tonight
-State.set("PictureTorn", false) -- Routines/TVPicture.luau: the TV picture is torn, the phone camera is blind
+State.set("PictureTorn", false) -- Routines/TVPicture.luau: the TV picture is torn, the flat lights stutter
 State.set("Raining", false) -- Routines/Washing.luau: rain on the balcony, her anklets are hard to hear
 -- "RadioAt" (Vector3, unset when off): Routines/Radio.luau, her song plays there and covers her anklets
 

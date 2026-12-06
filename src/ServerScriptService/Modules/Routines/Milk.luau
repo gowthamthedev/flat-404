@@ -113,7 +113,7 @@ function Milk.Setup(ctx)
 		ctx.Noise.emit(spot.Position, Config.Noise.Stove)
 		ctx.SoundUtil.playOnce(spot, "StoveClick", { Volume = 0.8 })
 		ctx.State.notify(player, "The milk is on. Turn the stove off when it rises, before it boils over.", "info")
-		local beatDelay = (Config.Story and Config.Story.MilkBeatDelaySeconds) or 12
+		local beatDelay = Config.Story.Beats.Milk.DelaySeconds
 		ctx.delay(beatDelay, function()
 			if token == mine and state == "heating" then
 				ctx.triggerBeat(player, spot.Position)

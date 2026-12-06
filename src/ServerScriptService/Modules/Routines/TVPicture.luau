@@ -1,8 +1,4 @@
--- Routine "Fix the TV picture" (Hall). Some time after the serial ends the old TV's picture
--- tears into rolling bands (GameState PictureTorn; TVDisplay.luau draws it). While it is torn
--- every phone camera shows only static: no gold glow, no writing, no ghost (Phone.luau,
--- Effects.luau). Hold E on the TV for HoldSeconds to turn the tracking knob and fix it.
--- Map.Interact.TVScreen. Tunables: Config.Routines.TVPicture.
+-- Repair the CRT tracking while the picture tears and the flat lights stutter.
 
 local TVPicture = {
 	Id = "TVPicture",
@@ -32,7 +28,7 @@ function TVPicture.Setup(ctx)
 		ctx.State.set("PictureTorn", false)
 		ctx.Noise.emit(screen.Position, Config.Noise.KnobTurn)
 		ctx.SoundUtil.playOnce(screen, "KnobTurn", { Volume = 0.6 })
-		ctx.complete(player, player.DisplayName .. " fixed the TV picture. The phone cameras work again.")
+		ctx.complete(player, player.DisplayName .. " fixed the TV picture.")
 	end)
 	knob.want(false)
 
@@ -48,7 +44,7 @@ function TVPicture.Setup(ctx)
 			-- no gold glow: the cameras cannot show it now
 			ctx.State.notifyAll(
 				(Config.Story and Config.Story.ChannelName or "Nizhal TV")
-					.. " surges! Your phone cameras show only static. Steady the TV tracking knob (Hall)!",
+					.. " surges! Steady the TV tracking knob (Hall)!",
 				"warn"
 			)
 		end)

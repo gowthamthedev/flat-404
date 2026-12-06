@@ -1,5 +1,5 @@
 -- Routine "Find the pooja key" (every night). The key is hidden behind the curdled milk in the
--- fridge (Items.luau); the fridge glows gold in the camera. Done when the team picks it up.
+-- fridge (Items.luau); the fridge glows gold during its step. Done when the team picks it up.
 
 local Key = {
 	Id = "Key",

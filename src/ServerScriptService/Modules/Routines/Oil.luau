@@ -1,5 +1,5 @@
 -- Routine "Find the lamp oil" (every night). The oil tin lies at a random spot (Items.luau)
--- and glows gold in the camera. Done when the team picks it up.
+-- and glows gold during its step. Done when the team picks it up.
 -- Later (game plan): carry the tin to the pooja door at walking speed without spilling.
 
 local Oil = {

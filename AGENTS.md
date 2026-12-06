@@ -27,10 +27,9 @@ The owner is new to Roblox Studio and Luau: explain changes in simple English, g
   (`Phase`, `Night`, `NightPhase`, `Clock`, `CutsceneBuffer`, `Objective`, `UrgentObjective`, `Items`, `Title`, `Subtitle`, `TVDone`, `LockedIn`, `FlatPower`, `Result`, `ReviveUntil`, `Raining`)
   and player attributes (`TorchOn`, `Downed` [dead, waiting for a revive], `Hidden`, `HideSpot`, `GraceUntil`, `LampGraceUntil`, `StunUntil`, `Struggling`, `StruggleProgress`, `StruggleUntil`, `Carrying`, `BreathSearch`, `HandIn`, `SearchIncoming`, `ReduceFlashes`, `IsAdmin`).
   RemoteEvents live in `ReplicatedStorage.Remotes` (`TorchToggle`, `Notify`, `Caught`, `Revived`, `Scare`, `SetSetting`, `BackToLobby`, `Breath`, `ReviveRequest`, `LeaveHide`, `AdminCommand`, `WorldScare` [server->client triggers Mirror/Whisper/Peek; client->server reports `"showing"`/`"done"`/`"missed"` or `"SofaLook"` with the active appearance token], `StruggleTap` [client->server mash while `Struggling`]).
-- `Config.Scares` is the older phantom-face / spotted-scare timing (GameManager, Ghost); the world scares use `Config.WorldScares`; the guided Night 1 step order, TV-to-sofa beat, and per-step scripted beats live in `Config.Story`; the 10:00 PM / 11:00 PM 3-phase escalation numbers live in `Config.Phases`; grab wind-up, warning grabs, struggle, and grace timings live in `Config.Catch`. Don't define a Config table twice: the second silently replaces the first.
+- `Config.Scares` is the older phantom-face / spotted-scare timing (GameManager, Ghost); the world scares use `Config.WorldScares`; the guided Night 1 step order and nine scripted beats live in `Config.Story`; the 10:00 PM / 11:00 PM 3-phase escalation numbers live in `Config.Phases`; grab wind-up, warning grabs, struggle, and grace timings live in `Config.Catch`. Don't define a Config table twice: the second silently replaces the first.
 - Door parts carry attribute `ClosedCFrame` (set by `Doors.luau`): the doorway (X = width, hinge on -X, swings open to -Z). The client peek uses it.
-- Anything tagged `CameraOnly` (ghost parts, wall writing SurfaceGuis) is shown by `Effects.luau` only while the phone camera is up
-  or the ghost model has attribute `Manifest = true`.
+- The phone is a rechargeable torch (F). `Effects` draws `ValliBody` when the ghost's `Manifest` attribute is true, and reveals `WallWriting` in the torch beam or during lightning. Routine clues and traces are visible directly.
 - Front of a part = its -Z face; `build_place.py` `FACE` gives the yaw so the Front face points N/S/E/W.
 - Skip macOS `._*` files (this project lives on an exFAT drive).
 
@@ -38,14 +37,14 @@ The owner is new to Roblox Studio and Luau: explain changes in simple English, g
 - In Explorer, `ReplicatedStorage → Shared → Config` contains `Config.Story`. Solo story order is Key, Milk, Clock, Kolam, Washing, Oil, then Matchbox and PoojaLamp. Add Garland for 2–4 players, TVPicture for 3–4, and Fuse for 4.
 - `ServerScriptService → Modules → RoutineManager` gates prompts, clues and pickups. `Scares` coordinates beats and short transition cues. `Ghost` starts hunting after Clock. The CRT is **Nizhal TV**, playing *Pudhu Veedu*. The clock puzzle’s target is 8:30 PM, the historical outage is 1:30 AM, and midnight is the gameplay deadline.
 - The 9:00 PM CRT film is tuned in `Config.TVFilm`. `TV` sets `FilmStartedAt` (server time) and `FilmSteps` (the round's chosen chores) on `Workspace → Map → Interact → TVScreen`. `TVDisplay` and `TVFilm` render it locally, fall back to slides on a rendering error, and free the ViewportFrame and miniature set at static. Space skips the brief camera movement.
-- `Washing` builds the folded clothes and `PropMotion` moves the `WashingCloth` panels on each client. `Scares` lays the trail from the wet saree through `Door_Balcony` using its closed doorway position and floor raycasts.
+- `Washing` builds the folded clothes and `PropMotion` moves the `WashingCloth` panels on each client. `Scares` opens the nearest balcony doorway for the peek, then watches for the beero mirror on Oil. The TV picture repair stutters the flat lights while the picture is torn.
 - `StarterPlayer → StarterPlayerScripts → ClientModules → Footsteps` plays floor-specific sounds for all players. Its Studio source is mirrored locally.
 
 ## Checks before handing back
 - `luau-compile --null <file>` on changed Luau files (syntax).
 - `python3 tools/build_place.py` must succeed.
-- Nothing can be play-tested from the CLI: say so, and ask the owner to test in Studio (Test → Clients and Servers for co-op).
+- Playtest in Roblox Studio. Use Test → Clients and Servers for co-op.
 
 ## Live Studio place
 - The live game is the Studio place "Flat 404" (cloud). Studio's map is NEWER than `build_place.py`'s map: never push the
-  Python map into Studio; push scripts only. `src/` mirrors Studio's scripts (last synced byte-for-byte on 2026-12-06): pull Studio's version before editing a script a teammate may have changed.
+  Python map into Studio; push scripts only. `src/` mirrors Studio's scripts (last synced byte-for-byte on 2026-12-06): compare local and Studio source hashes before editing, pull and merge any divergence, and check the pre-edit hash again before replacing Studio source.

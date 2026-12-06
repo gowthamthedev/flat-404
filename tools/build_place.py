@@ -433,7 +433,7 @@ def build_map():
     K.add(marker("Item_Matches_Cot", (-29.5, 0.15, -16), size=(0.5, 0.5, 0.5)))
     K.add(marker("Item_Matches_Bathroom", (-18.8, 0.15, 25.2), size=(0.5, 0.5, 0.5)))
     K.add(marker("Item_Matches_Dining", (7.5, 0.15, 18), size=(0.5, 0.5, 0.5)))
-    # Camera-only writing (thin plates on walls; FRONT face points into the room)
+    # Torch- and lightning-lit writing (thin plates on walls; FRONT face points into the room)
     K.add(marker("Writing_Hall", (14.44, 6, -22), rot=(0, FACE["W"], 0), size=(7, 3.5, 0.05)))
     K.add(marker("Writing_Kitchen", (27, 6.5, -0.56), rot=(0, FACE["N"], 0), size=(7, 3, 0.05)))
     K.add(marker("Writing_Bathroom", (-27, 6.5, 4.56), rot=(0, FACE["S"], 0), size=(6, 3, 0.05)))

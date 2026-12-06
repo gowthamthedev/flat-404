@@ -5,9 +5,6 @@
 -- (Props.Mohini), else plain parts. She floats a little above the floor and moves with
 -- PathfindingService.
 --
--- Her eyes can't be seen by yours: every part is tagged "CameraOnly", so
--- clients only draw her through the phone camera, or when the model's
--- "Manifest" attribute is true (jumpscares, banishing).
 -- You CAN always hear her kolusu (anklets) and see jasmine petals fall.
 --
 -- Brain (state machine), checked every Config.Ghost.ThinkInterval seconds:
@@ -138,7 +135,7 @@ local function addPart(parent: Model, name: string, props: { [string]: any }, of
 	part:SetAttribute("Offset", offset) -- remembered so we can rebuild the pose
 	part.CFrame = offset
 	part.Parent = parent
-	CollectionService:AddTag(part, "CameraOnly")
+	CollectionService:AddTag(part, "ValliBody")
 	return part
 end
 
@@ -175,7 +172,7 @@ local function addMeshBody(m: Model): boolean
 			part.CanTouch = false
 			part.CastShadow = false
 			part.Massless = true
-			CollectionService:AddTag(part, "CameraOnly")
+			CollectionService:AddTag(part, "ValliBody")
 			part.Parent = m -- a rigged mesh's bones are its children and come along
 			if not rigged and part.Name:find("_Head_", 1, true) then
 				table.insert(rig.parts, { part = part, offset = part.CFrame }) -- the root is at the origin here
@@ -187,7 +184,7 @@ local function addMeshBody(m: Model): boolean
 	local headPos = if typeof(anchor) == "Vector3" then anchor - hem else Vector3.new(0, 3.3, 0)
 	eyeHeight = headPos.Y + ROOT_TO_FEET
 	local head = addPart(m, "Head", { Size = Vector3.new(1, 1, 1), Transparency = 1 }, CFrame.new(headPos))
-	CollectionService:RemoveTag(head, "CameraOnly")
+	CollectionService:RemoveTag(head, "ValliBody")
 	table.insert(rig.parts, { part = head, offset = head.CFrame })
 	local neck = prefab:GetAttribute("Anchor_neck")
 	if not rigged and typeof(neck) == "Vector3" and #rig.parts > 1 then
@@ -288,14 +285,14 @@ local function buildModel(): Model
 	m.Name = "Mohini"
 
 	local r = addPart(m, "Root", { Size = Vector3.new(2, 8, 2), Transparency = 1 }, CFrame.new())
-	CollectionService:RemoveTag(r, "CameraOnly")
+	CollectionService:RemoveTag(r, "ValliBody")
 	m.PrimaryPart = r
 
 	if not addMeshBody(m) then
 		addPartsBody(m)
 	end
 
-	-- Falling jasmine petals: a clue everybody can see, even without the camera.
+	-- Falling jasmine petals: a clue everybody can see.
 	local petals = Instance.new("ParticleEmitter")
 	petals.Name = "Petals"
 	petals.Rate = 3
@@ -336,6 +333,7 @@ local function setBrain(newState: string)
 	brainState = newState
 	if model then
 		model:SetAttribute("BrainState", newState)
+		model:SetAttribute("Manifest", hunting and newState ~= "Idle" and newState ~= "Vanished")
 	end
 	if kolusu then
 		kolusu.PlaybackSpeed = if newState == "Chase" then 1.5
@@ -343,7 +341,7 @@ local function setBrain(newState: string)
 			elseif newState == "Approach" then 0.8 -- slow, heavy steps up to your hiding spot
 			elseif newState == "SofaStalk" then 0.75
 			else 1
-		if newState == "Vanished" or newState == "Idle" or newState == "SofaStalk" then
+		if not hunting or newState == "Vanished" or newState == "Idle" or newState == "SofaStalk" then
 			kolusu:Stop()
 		elseif not kolusu.IsPlaying then
 			kolusu:Play()
@@ -418,7 +416,7 @@ local function toGround(pos: Vector3): Vector3
 end
 
 -- Her head jerks to a new angle now and then, holds it, and slowly comes back: sudden twitches
--- seen through the phone camera. More often while she hunts. Runs inside placeModel (Heartbeat).
+-- visible as she moves. More often while she hunts. Runs inside placeModel (Heartbeat).
 -- On the rigged body the server only picks the angle and the hold (attributes Twitch and
 -- TwitchUntil); every client turns the Head bone and eases it back (GhostPose.luau).
 local function twitchHead(dt: number)
@@ -932,7 +930,7 @@ local function think()
 		if seen then
 			if target ~= seen or brainState ~= "Chase" then
 				SoundUtil.playOnce(root :: BasePart, "Whisper", { Volume = 0.9 })
-				if now - (lastSpottedScare[seen] or 0) >= Config.Scares.SpottedCooldownSeconds then
+				if not Config.Story.Guided and now - (lastSpottedScare[seen] or 0) >= Config.Scares.SpottedCooldownSeconds then
 					lastSpottedScare[seen] = now
 					State.scare(seen, "spotted", model)
 				end
@@ -1357,6 +1355,9 @@ end
 
 function Ghost.setHunting(on: boolean)
 	hunting = on == true
+	if hunting and model and brainState ~= "Vanished" and brainState ~= "Idle" and brainState ~= "SofaStalk" then
+		setBrain(brainState)
+	end
 	if not hunting then
 		grabTarget = nil
 		target = nil
@@ -1372,8 +1373,8 @@ function Ghost.isHunting(): boolean
 end
 
 -- After the broadcast cuts to static, place Valli right behind the sofa,
--- visible through the phone camera (C) and for a heartbeat when the hall light flickers,
--- then vanish as soon as someone looks at her (or after SofaStalkSeconds).
+-- visible when the hall light flickers,
+-- then vanish as soon as someone looks at her (or when the beat ends).
 function Ghost.playSofaStalk(sofaPos: Vector3, lookAtPos: Vector3, onFinish: (() -> ())?)
 	if not model then
 		Ghost.spawn()
@@ -1383,8 +1384,7 @@ function Ghost.playSofaStalk(sofaPos: Vector3, lookAtPos: Vector3, onFinish: (()
 	local myToken = sofaStalkToken
 	local myGeneration = generation
 	local storyCfg = Config.Story or {}
-	local flashSeconds = storyCfg.SofaFlashSeconds or 0.45
-	local stalkSeconds = storyCfg.SofaStalkSeconds or 5.5
+	local stalkSeconds = storyCfg.Beats.TV.Seconds
 
 	setBrain("SofaStalk")
 	teleportTo(sofaPos)
@@ -1393,18 +1393,12 @@ function Ghost.playSofaStalk(sofaPos: Vector3, lookAtPos: Vector3, onFinish: (()
 		facing = dir.Unit
 	end
 	placeModel(0)
-	Lights.flickerNear(sofaPos, 28)
+	Lights.flickerNear(sofaPos, Config.Story.Beats.TV.FlickerRadius, true)
 	if model then
 		model:SetAttribute("SofaFocus", groundPos + Vector3.yAxis * Config.Story.SofaLookHeight)
 		model:SetAttribute("SofaBeat", myToken)
 		model:SetAttribute("Manifest", true)
 	end
-
-	task.delay(flashSeconds, function()
-		if generation == myGeneration and sofaStalkToken == myToken and model and brainState == "SofaStalk" then
-			model:SetAttribute("Manifest", false)
-		end
-	end)
 
 	task.spawn(function()
 		local deadline = os.clock() + stalkSeconds
@@ -1445,7 +1439,7 @@ function Ghost.dismissSofaStalk(player: Player, token: number)
 	end
 end
 
--- Briefly place her nearby (CameraOnly) for a story beat when she isn't actively chasing/searching.
+-- Briefly place her nearby for a story beat when she isn't actively chasing/searching.
 function Ghost.showMoment(pos: Vector3, lookAtPos: Vector3, seconds: number, manifestSeconds: number?)
 	if not active or not model or debugFrozen then
 		return
@@ -1462,6 +1456,7 @@ function Ghost.showMoment(pos: Vector3, lookAtPos: Vector3, seconds: number, man
 		facing = dir.Unit
 	end
 	placeModel(0)
+	model:SetAttribute("Manifest", true)
 	if manifestSeconds and manifestSeconds > 0 then
 		model:SetAttribute("Manifest", true)
 		task.delay(manifestSeconds, function()
@@ -1646,9 +1641,6 @@ function Ghost.debugComeTo(player: Player): (boolean, string)
 	end
 	hunting = true
 	sofaStalkToken += 1
-	if model then
-		model:SetAttribute("Manifest", false)
-	end
 	if debugFrozen then
 		return false, "Valli is frozen. Unfreeze her first."
 	end
@@ -1698,9 +1690,6 @@ function Ghost.debugSearchNow(player: Player): (boolean, string)
 	end
 	hunting = true
 	sofaStalkToken += 1
-	if model then
-		model:SetAttribute("Manifest", false)
-	end
 	if brainState == "Vanished" then
 		return false, "She is vanished right now. Try again in a moment."
 	end

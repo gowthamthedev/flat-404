@@ -8,16 +8,16 @@ Welcome to **Flat 404**! This is a 1–4 player co-op horror game with an origin
 
 1. **Corridor & Intermission:** Players spawn in the apartment corridor while a short countdown runs.
 2. **8:45 PM — Power Cut:** After the opening film (about 28 s buffer before 8:45 starts ticking), players get ~1 minute to explore the dark corridor and Flat 404. Only the corridor lights stay on.
-3. **9:00 PM — Nizhal TV:** The front door bolts and everyone is brought into the hall. Watch *Pudhu Veedu*, a 38-second black-and-white film on the CRT. The camera gently leans toward the screen for about two seconds. Press **Space** to skip that movement. After the picture cuts to static, check behind the sofa, including through the phone camera.
-4. **Guided Chores (One Step at a Time) & Ghost Arc:** After the TV, Valli's chores unlock **one at a time** in a fixed Night 1 story order (`Config.Story.StepOrder` — 6 chores solo, up to 9 in 4-player co-op). Your HUD shows only your current step (plus urgent interruptions like a torn TV picture or incoming rain). Each step triggers its own scripted horror beat and leaves a clue pointing to the next step. Early on (Steps 1–3), Valli only stalks and watches from the dark; once you reset the stopped wall clock at Step 3, she starts actively hunting!
+3. **9:00 PM — Nizhal TV:** The front door bolts and everyone is brought into the hall. Watch *Pudhu Veedu*, a 38-second black-and-white film on the CRT. The camera gently leans toward the screen for about two seconds. Press **Space** to skip that movement. After the picture cuts to static, check behind the sofa.
+4. **Guided Chores (One Step at a Time) & Ghost Arc:** After the TV, Valli's chores unlock **one at a time** in a fixed Night 1 story order (`Config.Story.StepOrder` — 6 chores solo, up to 9 in 4-player co-op). Your HUD shows only your current step (plus urgent interruptions like a torn TV picture or incoming rain). The fridge, milk, clock, kolam, washing, and oil chores each trigger a story scare. A door slams when you fix the stopped clock, and Valli starts hunting.
 5. **10:00 PM & 11:00 PM Escalation:** As the night goes on, she gets faster, hears further, searches hiding spots more often, and tube lights begin flickering around the flat.
 6. **Find 3 Lamp Items (Shared Team Inventory):**
    - **Pooja Room Key (Step 1):** Always inside the **fridge** behind curdled milk.
-   - **Lamp Oil (Final Chore Step):** Spawns in the store room, kitchen, or balcony.
-   - **Matchbox:** Becomes collectible after the oil chore. It spawns in 1 of 4 spots. Its location is written in kumkum red on the hall wall — **visible through your phone camera (`C`)**.
+   - **Lamp Oil (Final Chore Step):** Look in the store room.
+   - **Matchbox:** Becomes collectible after the oil chore. It spawns in 1 of 4 spots. Its location is written in kumkum red on the hall wall — **visible in your torch beam or during lightning**.
 7. **Win or Lose:** Finish her chores to unlock the pooja room (she will start patrolling near it once you have all 3 items!) and hold **E** for 4 seconds on the lamp before **12:00 AM** to win. Holding the lamp alerts her across the entire flat, so lure her away first! You lose if everyone is caught or midnight arrives.
 
-**Solo order:** Key → Milk → Clock → Kolam → Washing → Oil → Matchbox → Lamp. At the clock, use C to read the clue, tap E to turn the hands and hold R to confirm 8:30. Co-op teams add Garland (2–4 players), TV picture (3–4), and Fuse (4).
+**Solo order:** Key → Milk → Clock → Kolam → Washing → Oil → Matchbox → Lamp. At the clock, read the gold clue beside it, tap E to turn the hands and hold R to confirm 8:30. Co-op teams add Garland (2–4 players), TV picture (3–4), and Fuse (4).
 
 To edit the order, open **ReplicatedStorage → Shared → Config** in Explorer and find `Config.Story`. Chore scripts are under **ServerScriptService → Modules → Routines**.
 
@@ -25,7 +25,6 @@ To edit the order, open **ReplicatedStorage → Shared → Config** in Explorer 
 | Action | Key (PC) | Notes |
 | --- | --- | --- |
 | **Torch** | `F` | Lights your way, but makes you visible from further away. |
-| **Phone Camera** | `C` | Reveals the ghost and hidden wall writing. Drains battery faster and slows you down. |
 | **Run** | `Shift` | Uses stamina and makes loud noise the ghost can hear. |
 | **Interact** | `E` | Open doors, pick up items, hide, or light the lamp. |
 | **Hold breath** | `Space` (or the round button) | When she comes to your hiding spot you see her walk up and stand outside (about 1.6 s, `Config.Breath.StandSeconds`), then she bends over your spot (your view turns to her, and a faint cold light shows her only to you) and her own arm reaches in and feels around your spot (sweeping, patting, wrist twisting; `Config.Ghost.Pose.Search`): hold it while her hand is in. Your breath only drains while her hand is in AND you hold, and refills while it is out, so holding the whole time is safe too. Let go while her hand is in and she finds you. |
@@ -35,7 +34,7 @@ To edit the order, open **ReplicatedStorage → Shared → Config** in Explorer 
 *(First-person camera is locked. Touch buttons on mobile and controller bindings are built in.)*
 
 - **Hiding Spots:** Under the cot, inside the *beero* (steel cupboard), behind the store-room chest, and behind the black Sintex tank/drum in the bathroom. If she **sees** you hide nearby, she will drag you out!
-- **Scary moments around the flat:** After the TV serial, each player gets their own scripted deck of all 6 small scares (`Door`, `Whisper`, `Anklets`, `Footprints`, `Peek`, `Mirror`) before repeats, so nobody misses out in 4-player co-op. If a scare needs an open door or a mirror, the director helps set it up (cracking a nearby door ajar before `Door`/`Peek`, or triggering `Mirror` when you're near a mirror) and retries if you didn't see it. Nothing fires while she is chasing, dragging, searching, or while you're in a timed chore, and there's always a breathing gap between scares. Tune in `Config.WorldScares`, `Config.Scares`, and `Config.Phases` (`ServerScriptService > Modules > Scares` and `StarterPlayer > StarterPlayerScripts > ClientModules > Scares`).
+- **Scary moments around the flat:** The lift jingle and sofa figure come first. Then the fridge whisper, anklets by the stove, clock door slam, wet print on the kolam, balcony peek, beero mirror, and pooja lamp rush. Teammates nearby can share the scare. Farther away, they hear a quiet cue. A creak may fill the gap between chores. Tune the sequence in **ReplicatedStorage → Shared → Config**, under `Config.Story`.
 - **Ghost AI States:** `Idle` (before 9 PM), `Wander`, `Investigate` (heard a noise), `Chase` (sees you), `Extract` (drags you out of hiding), `Struggle` (holding a player while they mash to break free), and `Vanished` (pauses briefly after catching or warning someone). Tunables live in `src/ReplicatedStorage/Shared/Config.luau` (`Config.Ghost`, `Config.Catch`, `Config.Phases`).
 
 ---
@@ -69,7 +68,6 @@ To edit the order, open **ReplicatedStorage → Shared → Config** in Explorer 
 | `pickup.ogg` | `Pickup` | Picking up an item |
 | `whisper.ogg` | `Whisper` | Random whispers near the ghost |
 | `ghost_scream_banish.ogg` | `Banish` | Ghost banished on win |
-| `phone_camera.ogg` | `PhoneCamera` | Raising the phone camera |
 
 6. **Publish When Ready:** Open **Game Settings** (**Home > Game Settings**), configure **Basic Info** and **Permissions**, fill out the **Maturity & Compliance** questionnaire honestly (horror content), and switch it to **Public**.
 
@@ -92,7 +90,7 @@ The `src/` folder uses **Rojo-style naming**:
 - `ServerScriptService/Modules/Doors.luau` — Adds hinged door prompts, open/close tweens, and lock checks.
 - `ServerScriptService/Modules/Lights.luau` — Controls flat/corridor tube lights, ghost flicker, and pooja lamp glow.
 - `ServerScriptService/Modules/Hide.luau` — Manages the 4 hiding spots and enter/exit prompts.
-- `ServerScriptService/Modules/Items.luau` — Spawns the key, oil, matches, and camera-only wall clues.
+- `ServerScriptService/Modules/Items.luau` — Spawns the key, oil, matches, and wall writing revealed by the torch or lightning.
 - `ServerScriptService/Modules/Noise.luau` — Tracks loud sounds (running, doors, lamp) so the ghost can hear them.
 - `ServerScriptService/Modules/PlayerService.luau` — Owns player torches, spawning, the dead state, and the REVIVE button and its Robux purchase (`ProcessReceipt`).
 - `ServerScriptService/Modules/TV.luau` — Runs the 9:00 PM *"Pudhu Veedu"* broadcast on Nizhal TV and static audio.
@@ -101,14 +99,14 @@ The `src/` folder uses **Rojo-style naming**:
   the next task as one handwritten line at the top middle (hold **J** or tap it for the whole list; it also shows for a few seconds when it changes),
   a small clock top right with a **MENU** pill under it (Reduce flashes, Back to lobby), messages as subtitles at the bottom,
   a thin stamina line, a small phone-battery line bottom left, and the hiding / death screens. Sizes and fonts are at the top of the file.
-- `StarterPlayer/StarterPlayerScripts/ClientModules/Phone.luau` — Controls `F` torch, `C` night-vision camera, and shared battery.
-- `StarterPlayer/StarterPlayerScripts/ClientModules/Movement.luau` — Handles `Shift` sprinting, stamina, and camera slow-down.
-- `StarterPlayer/StarterPlayerScripts/ClientModules/Effects.luau` — Hides `CameraOnly` objects, plays heartbeat, shake, and jumpscare.
+- `StarterPlayer/StarterPlayerScripts/ClientModules/Phone.luau` — Controls the `F` torch and its rechargeable battery.
+- `StarterPlayer/StarterPlayerScripts/ClientModules/Movement.luau` — Handles `Shift` sprinting, and stamina.
+- `StarterPlayer/StarterPlayerScripts/ClientModules/Effects.luau` — Shows Valli when she manifests, reveals wall writing, and plays heartbeat, shake, and jumpscares.
 - **StarterPlayer → StarterPlayerScripts → ClientModules → TVDisplay** draws the TV picture and handles the brief camera movement. **TVFilm** beside it builds the miniature sets and animates the shots.
 - **ReplicatedStorage → Shared → Config** has `Config.TVFilm` for the film, camera movement, and playback settings. Turn off `Enabled` to use the original slides. If a client cannot build or render the film, it falls back to the slides for the rest of the broadcast.
-- **ServerScriptService → Modules → Routines → Washing** builds the folded clothes on the balcony line. Wring out the saree to see wet footprints lead through the balcony door. **StarterPlayer → StarterPlayerScripts → ClientModules → PropMotion** animates the cloth.
+- **ServerScriptService → Modules → Routines → Washing** builds the folded clothes on the balcony line. Wring out the saree, then watch the balcony doorway. **StarterPlayer → StarterPlayerScripts → ClientModules → PropMotion** animates the cloth.
 
-In Studio, use **Test → Clients and Servers** with two or more clients to check that the TV cuts at the same moments on each screen. Try **Space** during the camera lean, look behind the sofa with the phone, and follow the wet prints inside after wringing the saree. Use the Device Emulator to check that the CRT and footprints are readable at phone size.
+In Studio, use **Test → Clients and Servers** with two or more clients to check that the TV cuts at the same moments on each screen. Try **Space** during the camera lean, watch for Valli behind the sofa, and face the balcony doorway after wringing the saree. Use the Device Emulator to check that the CRT and kolam footprint are readable at phone size.
 
 **Build Tools:**
 - `tools/build_place.py` — Rebuilds `build/Flat404.rbxlx` from `src/` and the Python-defined map (`python3 tools/build_place.py`).

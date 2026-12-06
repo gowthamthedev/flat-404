@@ -1,7 +1,4 @@
 -- Effects: the scary bits that only happen on YOUR screen.
---   * "CameraOnly" things (the ghost, wall writing, the gold glow on her routines) are
---     hidden unless your phone camera is up, or the ghost is "Manifest"ing. While the TV
---     picture is torn (GameState PictureTorn) the camera shows nothing.
 --   * Her kolusu (anklets) is quieter under the rain (GameState Raining) and near her song on
 --     the radio (GameState RadioAt): the washing and radio routines.
 --   * Heartbeat + red vignette + glitch bars + shake when she is close.
@@ -28,6 +25,8 @@ local player = Players.LocalPlayer
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
 local gameState = ReplicatedStorage:WaitForChild("GameState")
 
+local Weather = require(script.Parent:WaitForChild("Weather"))
+
 local Effects = {}
 
 local jumpscareUntil = 0
@@ -35,7 +34,6 @@ local shakeUntil = 0
 local shakePower = 0
 local glitchUntil = 0
 local scareToken = 0
-local phoneRef: any = nil
 
 local flashFrame: Frame
 local scareWord: TextLabel
@@ -47,11 +45,6 @@ local function reduced(): boolean
 	return player:GetAttribute("ReduceFlashes") == true
 end
 
-local function isManifest(inst: Instance): boolean
-	local model = inst:FindFirstAncestorOfClass("Model")
-	return model ~= nil and model:GetAttribute("Manifest") == true
-end
-
 local function getGhost(): Model?
 	local list = CollectionService:GetTagged("Ghost")
 	return list[1] :: Model?
@@ -60,13 +53,6 @@ end
 local function myRoot(): BasePart?
 	local character = player.Character
 	return character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
-end
-
-local function targetBaseFOV(): number
-	if phoneRef and phoneRef.isCameraUp() then
-		return Config.Phone.CameraFOV
-	end
-	return 70
 end
 
 local function buildScareUI(gui: ScreenGui)
@@ -321,7 +307,7 @@ local function playJumpscare(ghost: Model?)
 		if t > 1.7 or not head.Parent then
 			conn:Disconnect()
 			camera.CameraType = Enum.CameraType.Custom
-			camera.FieldOfView = targetBaseFOV()
+			camera.FieldOfView = 70
 			return
 		end
 		-- Camera slams straight into her face and violently shakes/rolls
@@ -378,8 +364,7 @@ local function playScare(kind: string)
 	end
 end
 
-function Effects.init(hud: any, phone: any)
-	phoneRef = phone
+function Effects.init(hud: any)
 	buildScareUI(hud.getGui())
 
 	-- Background drone (2D, local only)
@@ -415,9 +400,7 @@ function Effects.init(hud: any, phone: any)
 	local searchTurnStart: number? = nil -- when your view started turning to her at your hiding spot
 	RunService.RenderStepped:Connect(function()
 		local now = os.clock()
-		local seeAll = (phone.isCameraUp() and not phone.isCameraBlind()) or now < jumpscareUntil
 
-		-- Show / hide camera-only things on this screen only.
 		-- While she walks up to / searches YOUR hiding spot you see her (her feet outside the gap).
 		local searchGhost = if player:GetAttribute("SearchIncoming") or player:GetAttribute("BreathSearch") then getGhost() else nil
 		-- ...lit by a faint cold glow on THIS screen only, so you see her in the dark without a torch
@@ -461,7 +444,10 @@ function Effects.init(hud: any, phone: any)
 				light.Parent = glowRoot
 				glow = light
 			end
-			;(glow :: PointLight).Enabled = searchGhost ~= nil
+			local sofaLit = typeof(token) == "number" and glowGhost:GetAttribute("Manifest") == true
+			glow.Brightness = if sofaLit then Config.Story.Beats.TV.LightBrightness else 1.4
+			glow.Range = if sofaLit then Config.Story.Beats.TV.LightRange else 11
+			glow.Enabled = searchGhost ~= nil or sofaLit
 		end
 		-- When she stops at YOUR spot, your view turns to her once, so you watch her bend over and reach in
 		if searchGhost and searchGhost:GetAttribute("BrainState") == "Search" and player:GetAttribute("Hidden") == true then
@@ -477,12 +463,35 @@ function Effects.init(hud: any, phone: any)
 		elseif not searchGhost then
 			searchTurnStart = nil
 		end
-		for _, inst in CollectionService:GetTagged("CameraOnly") do
-			local visible = seeAll or isManifest(inst) or (searchGhost ~= nil and inst:IsDescendantOf(searchGhost))
-			if inst:IsA("BasePart") then
-				inst.LocalTransparencyModifier = if visible then 0 else 1
-			elseif inst:IsA("SurfaceGui") or inst:IsA("BillboardGui") or inst:IsA("Highlight") then
-				inst.Enabled = visible -- Highlight: the gold glow on Valli's routines (RoutineManager)
+		if glowGhost then
+			local hidden = glowGhost:GetAttribute("Manifest") ~= true and searchGhost == nil and now >= jumpscareUntil
+			for _, part in CollectionService:GetTagged("ValliBody") do
+				if part:IsA("BasePart") and part:IsDescendantOf(glowGhost) then
+					part.LocalTransparencyModifier = if hidden then 1 else 0
+				end
+			end
+		end
+		if camera then
+			local character = player.Character
+			local head = character and character:FindFirstChild("Head")
+			local torch = head and head:FindFirstChild("PhoneLight")
+			local flashing = Weather.isFlashing()
+			local params = sofaParams
+			params.FilterDescendantsInstances = if character then { character } else {}
+			for _, gui in CollectionService:GetTagged("WallWriting") do
+				local plate = gui.Parent
+				local lit = flashing
+				if not lit and plate and plate:IsA("BasePart") and torch and torch:IsA("Attachment")
+					and player:GetAttribute("TorchOn") == true then
+					local toWriting = plate.Position - torch.WorldPosition
+					local distance = toWriting.Magnitude
+					local cosine = math.cos(math.rad(Config.Phone.TorchAngle / 2))
+					if distance > 0.01 and distance <= Config.Phone.TorchRange and torch.WorldCFrame.LookVector:Dot(toWriting.Unit) >= cosine then
+						local hit = workspace:Raycast(torch.WorldPosition, toWriting, params)
+						lit = not hit or hit.Instance == plate
+					end
+				end
+				gui.Enabled = lit
 			end
 		end
 
@@ -526,7 +535,7 @@ function Effects.init(hud: any, phone: any)
 		elseif now < glitchUntil then
 			updateGlitchBars(true, true)
 		elseif fear > 0.72 and math.random() < 0.35 then
-			updateGlitchBars(true, phone.isCameraUp())
+			updateGlitchBars(true, false)
 		else
 			updateGlitchBars(false)
 		end

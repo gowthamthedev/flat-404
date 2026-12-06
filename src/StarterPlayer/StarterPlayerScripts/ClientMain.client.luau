@@ -34,8 +34,8 @@ else
 
 	HUD.init()
 	Phone.init(HUD)
-	Movement.init(HUD, Phone)
-	Effects.init(HUD, Phone)
+	Movement.init(HUD)
+	Effects.init(HUD)
 	task.spawn(TVDisplay.init)
 	task.spawn(PropMotion.init)
 	task.spawn(LightFlicker.init)

@@ -1,5 +1,5 @@
 -- Routine "Set the wall clock" (Hall). The pendulum clock is stopped at 1:30. Tonight a time is
--- written in gold on the hall wall, seen only through the phone camera (Map.Markers.Clue_Clock).
+-- written in gold on the hall wall, visible beside the clock (Map.Markers.Clue_Clock).
 -- Turn the hands (E, a tap: StepMinutes each, they creak) to that time, then hold R to leave
 -- them there (gamepad: X turns, B leaves). The right time: done. A wrong time: the clock
 -- strikes (loud) and the hands spin back to 1:30. The hall has no door to hide behind.
