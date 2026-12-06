@@ -33,20 +33,12 @@ function Fuse.Setup(ctx)
 	local wire = ctx.Items.spawnExtra("FuseWire")
 	ctx.glow(wire)
 	ctx.Items.setCanCollect("FuseWire", false)
-	-- the board's decor (tools/furnish.py fuse_board) is a folder of parts: glow the biggest one,
-	-- the board itself (one Highlight per part, and a screen shows at most 31)
-	local decor = ctx.map:FindFirstChild("Decor")
-	local store = decor and decor:FindFirstChild("Store")
-	local boardDecor = store and store:FindFirstChild("FuseBoard")
-	local biggest: BasePart? = nil
-	if boardDecor then
-		for _, part in boardDecor:GetChildren() do
-			if part:IsA("BasePart") and (not biggest or part.Size.Magnitude > biggest.Size.Magnitude) then
-				biggest = part
-			end
-		end
+	-- the board's decor (tools/furnish.py fuse_board) is a folder of parts: glow the teak board
+	-- itself (one Highlight per part, and a screen shows at most 31), or the Blender prop that
+	-- stands there once the blocks are hidden (ctx.glowDecor finds it)
+	if not ctx.glowDecor("Store", "FuseBoard", "TeakBoard") then
+		ctx.glow(board)
 	end
-	ctx.glow(biggest or board)
 
 	local handle
 	handle = ctx.prompt(board, {

@@ -916,8 +916,19 @@ function TVFilm.build(view: ViewportFrame, map: Instance, stepList: string)
 		local boardFrame = wallFrame(board)
 		local socket = child("Markers", "Fuse_Socket")
 		if boardFrame and socket and socket:IsA("BasePart") then
+			-- the board is furnish.py's blocks (Decor.Store.FuseBoard) until prop batch 9 is in the
+			-- place, then the Blender prop standing there (Dressing.FuseBoard): every part of
+			-- whichever is seen goes into the picture, however small
 			local store = child("Decor", "Store")
 			local boardDecor = store and store:FindFirstChild("FuseBoard")
+			local boardProp = child("Dressing", "FuseBoard")
+			local boardParts: { Instance } = {}
+			if boardDecor then
+				table.insert(boardParts, boardDecor)
+			end
+			if boardProp then
+				table.insert(boardParts, boardProp)
+			end
 			local spec, props = shot(
 				"Fuse",
 				nil,
@@ -925,7 +936,7 @@ function TVFilm.build(view: ViewportFrame, map: Instance, stepList: string)
 				V3(1.7, 0.5, -5.4),
 				boardFrame:PointToObjectSpace(socket.Position),
 				38,
-				if boardDecor then { boardDecor } else nil
+				if #boardParts > 0 then boardParts else nil
 			)
 			if spec then
 				local out = boardFrame.LookVector
