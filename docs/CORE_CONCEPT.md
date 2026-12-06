@@ -40,5 +40,10 @@ Every big world scare is a story beat, in this order, getting stronger. Random s
 8. Oil from the store room: Mirror, in the beero mirror she stands right behind you (she is in every room now).
 9. Lamp finale: everything together, anklets running, doors, she comes for the lamp (the climax).
 
+## Hunt rhythm (owner decision, 2026-12-06)
+- From the clock step on, each step goes: do the chore, its scare plays without her interrupting, then "she's coming",
+  and players are told to hide (the first time "under the cot"). She searches, leaves, and the next step begins.
+- Hiding under the cot during her search is a scare of its own. She never interrupts a step's scare.
+
 ## Proposals for the owner
 (none yet)
