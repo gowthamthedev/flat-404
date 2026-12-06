@@ -140,6 +140,11 @@ function PlayerService.down(player: Player, ghostModel: Model?)
 		Hide.leave(player)
 	end
 	PlayerService.setTorch(player, false)
+	player:SetAttribute("Struggling", nil)
+	player:SetAttribute("StruggleProgress", nil)
+	player:SetAttribute("StruggleUntil", nil)
+	player:SetAttribute("StunUntil", nil)
+	player:SetAttribute("LampGraceUntil", nil)
 	player:SetAttribute("Downed", true)
 
 	local root = getRoot(player)
@@ -165,6 +170,11 @@ local function resetAttributes(player: Player)
 	player:SetAttribute("TorchOn", false)
 	player:SetAttribute("Downed", false)
 	player:SetAttribute("GraceUntil", 0)
+	player:SetAttribute("StunUntil", nil)
+	player:SetAttribute("Struggling", nil)
+	player:SetAttribute("StruggleProgress", nil)
+	player:SetAttribute("StruggleUntil", nil)
+	player:SetAttribute("LampGraceUntil", nil)
 	Hide.release(player)
 end
 
@@ -176,6 +186,9 @@ end
 
 local function onCharacterAdded(player: Player, character: Model)
 	resetAttributes(player)
+	if State.get("Phase") == "Playing" then
+		player:SetAttribute("GraceUntil", workspace:GetServerTimeNow() + (Config.Catch and Config.Catch.GraceSeconds or 5))
+	end
 	for _, inst in character:GetDescendants() do
 		setPlayerGroup(inst)
 	end

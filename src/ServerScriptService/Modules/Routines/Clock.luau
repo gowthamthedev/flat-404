@@ -56,10 +56,14 @@ function Clock.Setup(ctx)
 	local step = cfg.StepMinutes
 	local positions = 720 // step
 
-	-- tonight's time: any step on the dial except the stopped 1:30
+	-- tonight's time: authored lesson time in Guided mode, else any step on the dial except 1:30
 	local target = STOPPED
-	while target == STOPPED do
-		target = math.random(0, positions - 1) * step
+	if Config.Story and Config.Story.Guided and Config.Story.ClockTargetMinutes then
+		target = Config.Story.ClockTargetMinutes
+	else
+		while target == STOPPED do
+			target = math.random(0, positions - 1) * step
+		end
 	end
 	local current = STOPPED
 	setHands(model, current)
@@ -69,8 +73,7 @@ function Clock.Setup(ctx)
 	end)
 
 	ctx.glow(model or wallClock)
-	ctx.clue("Clue_Clock", "SHE WOUND THE CLOCK\nTO " .. timeText(target))
-	ctx.muteFlavour(wallClock) -- its "Look" prompt would take the E key from "Turn the hands"
+	ctx.clue("Clue_Clock", "VALLI'S LAST LESSON\nSET TO " .. timeText(target))
 
 	local turn, set
 	local function showTime()
@@ -110,6 +113,11 @@ function Clock.Setup(ctx)
 		)
 	end)
 	showTime()
+end
+
+function Clock.Begin(ctx)
+	-- Keep the inspection available until the clock routine takes over its prompt.
+	ctx.muteFlavour(ctx.interactPart("WallClock"))
 end
 
 return Clock

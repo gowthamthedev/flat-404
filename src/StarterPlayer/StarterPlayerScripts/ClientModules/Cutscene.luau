@@ -80,11 +80,11 @@ local FADES = {
 
 -- The lines at the bottom: { from, to, text }. They type themselves in.
 local CAPTIONS = {
-	{ 0.4, 1.9, "Chennai. 8:45 PM. It has rained for three days." },
+	{ 0.4, 1.9, "Chennai. 8:45 PM. Amavasai. Three days of rain." },
 	{ 2.8, 5.2, "Thendral Apartments." },
-	{ 5.9, 9.3, "The top flat stood empty for eleven years." },
-	{ 10.6, 15.8, "Flat 404. Furnished. The rent was too low to ask why." },
-	{ 20.5, 24.1, "The broker said one thing only: light the lamp before midnight." },
+	{ 5.9, 9.3, "Flat 404 stood empty—nobody stayed past the first week." },
+	{ 10.6, 15.8, "Flat 404. Furnished. Six thousand rent." },
+	{ 20.5, 24.1, "The broker's note at the door: 'Light Paati's lamp before midnight.'" },
 }
 local TITLE = { 24.9, 27.5 } -- FLAT 404 shows from..to
 
@@ -221,7 +221,7 @@ local function buildGui()
 		Font = Enum.Font.SpecialElite,
 		TextScaled = true,
 		TextColor3 = Color3.fromRGB(214, 206, 190),
-		Text = "Light the lamp before midnight.",
+		Text = "Light Paati's lamp before midnight.",
 		TextTransparency = 1,
 		ZIndex = 3,
 	}, gui)

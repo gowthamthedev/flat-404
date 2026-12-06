@@ -36,8 +36,19 @@ Config.Sounds = {
 	Rain = "rbxassetid://123280008756933", -- heavy rain (looped): the storm all night, and the washing routine's downpour
 	IntercomBuzz = "rbxassetid://108350858525995", -- the flat's old intercom buzzer
 	KnobTurn = "rbxassetid://75965062413682", -- a stiff knob clicked round (the TV's tracking knob, the radio dial)
-	Gasp = "", -- you ran out of breath in a hiding spot (assets/audio/gasp.ogg)
-	HandReach = "", -- her hand reaching into your hiding spot (assets/audio/hand_reach.ogg)
+	Gasp = "rbxassetid://135322173248326", -- you ran out of breath in a hiding spot (assets/audio/gasp.ogg)
+	HandReach = "rbxassetid://123672709614313", -- her saree over the wood and glass bangles: her hand reaching into your hiding spot (assets/audio/hand_reach.ogg)
+	KolusuSettle = "rbxassetid://138867742608954", -- her anklets settling to silence: she has stopped right outside your hiding spot (assets/audio/kolusu_settle.ogg)
+	-- footsteps (ClientModules/Footsteps.luau): three takes per floor
+	StepTile1 = "rbxassetid://85112117113294", -- the flat's marble / mosaic / red-oxide floors and the granite corridor
+	StepTile2 = "rbxassetid://97726088898540",
+	StepTile3 = "rbxassetid://101328603376155",
+	StepConcrete1 = "rbxassetid://75631720441628", -- concrete: store room, wash area, balcony, the lobby
+	StepConcrete2 = "rbxassetid://113241379984293",
+	StepConcrete3 = "rbxassetid://109466388625961",
+	StepWet1 = "rbxassetid://124894798470462", -- a rain-wet floor: the corridor's open ends, a spilled brass pot
+	StepWet2 = "rbxassetid://110254802473332",
+	StepWet3 = "rbxassetid://92046271840691",
 }
 
 Config.Audio = {
@@ -53,15 +64,19 @@ Config.Night = {
 	TVMinutes = 21 * 60, -- 9:00 PM: the cursed serial starts
 	EndMinutes = 24 * 60, -- 12:00 AM: deadline to light the lamp
 	SecondsPerGameMinute = 4, -- 9 PM -> midnight = 180 min * 4 s = 12 real minutes
+	CutsceneBufferSeconds = 28, -- Night 1 opening-film buffer before 8:45 starts ticking (45-60 s calm exploration after film)
 	IntermissionSeconds = 12,
 	EndScreenSeconds = 14,
 	SlideSeconds = 3.3, -- how long each TV serial slide stays on screen
+	LateStaticVolume = 0.85, -- TV static volume after the 11:30 PM warning
 }
 
 -- SCARES ----------------------------------------------------------------
 Config.Scares = {
-	MinPhantomSeconds = 32, -- minimum wait between random phantom scares
-	MaxPhantomSeconds = 55, -- maximum wait between random phantom scares
+	MinPhantomSeconds = 55, -- minimum wait between random phantom scares (fallback / Phase 1)
+	MaxPhantomSeconds = 90, -- maximum wait between random phantom scares (fallback / Phase 1)
+	MinAnyScareGap = 15, -- minimum seconds between any two scares (phantom or WorldScare) on the same player
+	RetrySeconds = 8, -- retry this soon if phantom scare was blocked by a chase, search, or chore
 	SpottedCooldownSeconds = 12, -- cooldown before "spotted" scare stings again
 }
 
@@ -254,7 +269,7 @@ Config.Player = {
 	StaminaSeconds = 5, -- how long you can sprint from full
 	StaminaRegenPerSecond = 0.6, -- fraction of seconds regained per second
 	ReviveWindowSeconds = 15, -- everyone dead: seconds left to press Revive before the night is lost
-	ReviveGraceSeconds = 3, -- seconds of invulnerability after reviving
+	ReviveGraceSeconds = 5, -- seconds of invulnerability after reviving
 	ReviveProductId = 0, -- Robux Developer Product id, set later
 }
 
@@ -273,8 +288,10 @@ Config.Breath = {
 	ExtractReaches = 3, -- she SAW you hide: this many reaches
 	SearchChance = 0.5, -- chance she checks an occupied hiding spot she walks up to (after a noise)
 	SearchCooldownSeconds = 15, -- at least this long between two noise searches
-	SearchRadius = 9, -- studs: a hiding spot this close to where she stops counts as "near"
+	SearchRadius = 12, -- studs: a hiding spot this close to where she stops counts as "near"
 	StandSeconds = 1.6, -- she stands right outside your spot (you see her feet) before the first reach
+	GuaranteedClockMinutes = 21 * 60 + 20, -- 9:20 PM: first time a player hides after this, she comes to search once per night
+	GuaranteedHideGraceSeconds = 4, -- must stay hidden this long before she locks on for the guaranteed search
 }
 
 -- POOJA LAMP ------------------------------------------------------------
@@ -282,6 +299,20 @@ Config.Lamp = {
 	HoldSeconds = 4, -- hold E this long to light it
 	HoldToleranceSeconds = 0.35, -- server allows this much network slack on the hold
 	AlarmCooldownSeconds = 3, -- "she can hear it" warning + noise at most this often per player
+	FinalePatrolRadius = 65, -- studs from PoojaLamp: once unlocked with all items, she patrols near here
+	RushSpeed = 9.5, -- studs/s when rushing to stop someone lighting the lamp
+}
+
+-- CATCHING / STRUGGLE (Ghost.luau, PlayerService.luau, Movement.luau, HUD.luau) --
+Config.Catch = {
+	WindupSeconds = 0.7, -- tell before a grab lands (her arm reaches, scream starts)
+	WindupEscapeMargin = 1.0, -- extra studs beyond CatchDistance to break out of the wind-up
+	ShoveDistance = 8, -- studs shoved back on warning grab or breaking free
+	StunSeconds = 1.5, -- stun duration after a before-10-PM warning grab
+	StruggleSeconds = 2.5, -- window to mash E / tap button to break free (first grab from 10 PM)
+	StruggleTaps = 8, -- taps needed within StruggleSeconds to break free
+	GraceSeconds = 5, -- grab grace after spawn, revive, warning grab, or breaking free
+	LampStartGraceSeconds = 3, -- grab grace during the first seconds of holding the pooja lamp
 }
 
 -- PHONE (torch + camera share one battery) ------------------------------
@@ -429,7 +460,7 @@ Config.StoreShift = {
 -- with Always = true (find the key, the lamp oil) are in every night; the rest are drawn at random.
 Config.Routines = {
 	-- how many routines a night has, by number of players (1, 2, 3, 4+); never more than exist
-	PerRun = { 5, 6, 7, 8 },
+	PerRun = { 6, 7, 8, 9 },
 	HoldToleranceSeconds = 0.35, -- server allows this much network slack on every routine hold
 	GlowColor = Color3.fromRGB(255, 196, 64), -- the camera-only gold glow on her routines
 	DoneDelaySeconds = 3, -- after the last routine, wait this long before "the pooja room opens"
@@ -541,7 +572,7 @@ Config.Noise = {
 	Sprint = 45,
 	Door = 30,
 	Pickup = 16,
-	Lamp = 70, -- lighting the lamp is LOUD: she will come
+	Lamp = 140, -- lighting the lamp is LOUD (whole flat): she is forced to come
 	Knock = 35,
 	Fuse = 40, -- the fuse clicks in and the main switch clunks
 	Stove = 14, -- the stove knob clicks and the gas catches
@@ -558,6 +589,10 @@ Config.Noise = {
 	RadioBurst = 42, -- a wrong station: a loud burst of static
 	IntercomBuzz = 45, -- every buzz
 	KnobTurn = 8, -- the TV's tracking knob
+	-- walls muffle sound (Noise.luau): each wall between a noise and her cuts its radius to this share,
+	-- and behind more than MaxWalls walls she does not hear it at all. An open door is no wall.
+	WallFactor = 0.45,
+	MaxWalls = 3,
 }
 
 -- ADMIN PANEL (server Admin.luau, client AdminPanel.luau) ---------------
@@ -566,15 +601,80 @@ Config.Admin = {
 	AllowInStudio = true,
 }
 
+-- NIGHT PHASES (3-phase escalation tied to 10:00 PM and 11:00 PM) --------
+Config.Phases = {
+	{
+		Name = "Dread", -- 9:09 PM - 10:00 PM
+		StartMinutes = 0,
+		WanderSpeed = 5.5,
+		InvestigateSpeed = 8.5,
+		ChaseSpeed = 11.5,
+		SightRange = 36,
+		TorchSightRange = 52,
+		HearingScale = 0.9,
+		SearchChance = 0.4,
+		WorldScareMinGap = 48,
+		WorldScareMaxGap = 75,
+		PhantomMinSeconds = 60,
+		PhantomMaxSeconds = 95,
+		FlickerChance = 0.15,
+		CorridorFlickerMin = 5,
+		CorridorFlickerMax = 14,
+		FlatFlickerInterval = 0,
+	},
+	{
+		Name = "Pressure", -- 10:00 PM - 11:00 PM
+		StartMinutes = 22 * 60,
+		WanderSpeed = 6.5,
+		InvestigateSpeed = 9.5,
+		ChaseSpeed = 12.5,
+		SightRange = 40,
+		TorchSightRange = 56,
+		HearingScale = 1.05,
+		SearchChance = 0.55,
+		WorldScareMinGap = 35,
+		WorldScareMaxGap = 58,
+		PhantomMinSeconds = 45,
+		PhantomMaxSeconds = 75,
+		FlickerChance = 0.28,
+		CorridorFlickerMin = 3,
+		CorridorFlickerMax = 9,
+		FlatFlickerInterval = 22,
+	},
+	{
+		Name = "Panic", -- 11:00 PM - 12:00 AM
+		StartMinutes = 23 * 60,
+		WanderSpeed = 7.5,
+		InvestigateSpeed = 10.5,
+		ChaseSpeed = 13.5,
+		SightRange = 44,
+		TorchSightRange = 60,
+		HearingScale = 1.25,
+		SearchChance = 0.75,
+		WorldScareMinGap = 25,
+		WorldScareMaxGap = 45,
+		PhantomMinSeconds = 32,
+		PhantomMaxSeconds = 55,
+		FlickerChance = 0.45,
+		CorridorFlickerMin = 2,
+		CorridorFlickerMax = 6,
+		FlatFlickerInterval = 12,
+	},
+}
+
 -- World scares (ServerScriptService/Modules/Scares): small creepy things around the flat during the night.
--- They never hurt anyone. One happens to one player every MinGap..MaxGap seconds, not while she is hunting.
+-- They never hurt anyone. Per-player director deck ensures each kind hits every player once, then repeats.
 Config.WorldScares = {
 	Enabled = true,
-	FirstAfterSeconds = 60, -- the first one comes this long after the TV serial ends
-	MinGap = 45, -- seconds between scares
+	FirstAfterSeconds = 45, -- first player's scare comes this long after the TV serial ends
+	PlayerStaggerSeconds = 8, -- per-player stagger at start so 4-player lobbies spread out naturally
+	GlobalMinGap = 8, -- minimum seconds between world scares across different players
+	MinGap = 45, -- fallback seconds between scares (phase values in Config.Phases override these)
 	MaxGap = 80,
 	RetrySeconds = 8, -- she was busy, or nothing could happen: try again this soon
-	-- how often each kind is picked (0 = never). The same kind never happens twice in a row.
+	AjarLeadSeconds = 3.5, -- seconds after cracking a nearby closed door open before Door/Peek triggers
+	Deck = { "Door", "Whisper", "Anklets", "Footprints", "Peek", "Mirror" }, -- guaranteed once per player per night
+	-- how often each kind is picked in the repeat pool (0 = never). The same kind never happens twice in a row.
 	Weights = { Door = 3, Footprints = 3, Anklets = 2, Mirror = 2, Whisper = 2, Peek = 3 },
 	Door = {
 		MinDistance = 6, -- an OPEN door this far from you (studs) slowly creaks shut
@@ -643,6 +743,53 @@ Config.WorldScares = {
 	},
 	-- mirror glass parts in the map (see-through ones are skipped)
 	MirrorNames = { "Mirror", "SilveredGlass", "ExposedGlass", "SteelBeero_Mirror", "DressingTable_Mirror" },
+}
+
+-- GUIDED NIGHT 1 STORY (RoutineManager, Scares, Ghost, GameManager, TV, TVDisplay)
+-- One clear path after the 9:00 PM TV broadcast: chores unlock one at a time in StepOrder,
+-- each with its own scripted experience and a clue pointing to the next step.
+-- Early steps (until HuntAfterStep completes): she only stalks and appears, never hunting.
+Config.Story = {
+	Guided = true,
+	ChannelName = "Nizhal TV",
+	ChannelTag = "NIZHAL",
+	SerialName = "Pudhu Veedu",
+	StepOrder = { "Key", "Milk", "Clock", "Homework", "TVPicture", "Washing", "Garland", "Fuse", "Oil" },
+	CoreSteps = { "Key", "Milk", "Clock", "Homework", "Washing", "Oil" }, -- 6 chores for solo
+	ExtraSteps = { "Garland", "TVPicture", "Fuse" }, -- added in StepOrder for 2, 3, 4+ players
+	HuntAfterStep = "Clock", -- she starts hunting once this step completes (step 3)
+	StepAdvanceDelaySeconds = 1.6,
+	GapScareChance = 0.2, -- at most one physical scare after a step beat, before the next objective
+	TVViewDistance = 5.2,
+	TVPlayerSpacing = 2.2,
+	SofaOffset = 3.4,
+	SofaFallbackDistance = 11.5,
+	ClockWhisperWord = "Open.",
+	BeatBusySeconds = 6, -- keeps random world scares and phantom away during a story beat
+	CoopNearStuds = 28, -- teammates within this distance share the beat; farther players get a distant cue
+	SofaStalkSeconds = 5.5, -- TV Slide "TURN AROUND": she stands behind the sofa this long before vanishing
+	SofaFlashSeconds = 0.45, -- brief heartbeat silhouette flash when the hall light flickers behind the sofa
+	SofaLookDot = 0.82, -- how straight you must look at her behind the sofa to make her vanish
+	SofaLookHoldSeconds = 0.3,
+	ClockTargetMinutes = 8 * 60 + 30, -- 8:30: her last evening lesson time (Guided Night 1)
+	MilkBeatDelaySeconds = 12, -- seconds after lighting the milk stove when her kolusu walks behind you
+	TVTearDelayMin = 2, -- seconds after TVPicture step opens before the screen tears
+	TVTearDelayMax = 4,
+	WashingThunderDelay = 1.5, -- seconds after Washing step opens before thunder warns of rain
+	WashingRainAfterThunder = 22, -- seconds after thunder before the balcony downpour hits
+	StepHints = {
+		Key = "Check the kitchen fridge — 'Key stays cold.' (Press C for your phone camera.)",
+		Milk = "Receipt by the key: 'Boil milk before pooja.' Light the kitchen stove.",
+		Clock = "The milk settles. In the hall, use C to find Valli’s lesson time beside the stopped clock.",
+		Homework = "Her clock strikes 8:30 — class just ended. Stack the notebooks in the study.",
+		TVPicture = "Return to the hall. Watch for the CRT picture to tear.",
+		Washing = "Thunder shakes the balcony glass. Bring in her washing before the rain.",
+		Garland = "Pick jasmine on the balcony and garland Paati's photo in her bedroom.",
+		Fuse = "A fuse is blown in the store room — find fuse wire and restore a wing's lights.",
+		Oil = "One last thing before the pooja room: find Paati's lamp oil (ennai).",
+		AfterChores_NeedMatches = "Her evening is done. Check the hall wall with your camera (C) for the matchbox!",
+		AfterChores_ReadyLamp = "Key, oil, and matches ready! Light the kuthu vilakku in the pooja room before 12:00 AM.",
+	},
 }
 
 return Config

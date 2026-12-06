@@ -1,20 +1,25 @@
 # 🕯️ Flat 404 — Beginner's Guide to Roblox Studio
 
-Welcome to **Flat 404**! This is a 1–4 player co-op horror game inspired by the mood of *13B / Yavarum Nalam*, with an original story. Night 1 is fully playable right now.
+Welcome to **Flat 404**! This is a 1–4 player co-op horror game with an original Tamil-apartment mystery story. Night 1 plays as one guided step-by-step story from arrival to the pooja lamp finale.
 
 ---
 
 ## 🎮 How Night 1 Plays
 
 1. **Corridor & Intermission:** Players spawn in the apartment corridor while a short countdown runs.
-2. **8:45 PM — Power Cut:** Explore dark Flat 404. Only the corridor lights stay on.
-3. **9:00 PM — The Cursed TV:** The old TV turns on by itself and plays *"Pudhu Veedu"* (Channel 13) with clues. The front door slams and locks.
-4. **The Hunt Begins:** The ghost (a woman in a white saree, with *kolusu* anklet sounds and falling jasmine petals) wakes up and hunts the flat.
-5. **Find 3 Items (Shared Team Inventory):**
-   - **Pooja Room Key:** Always inside the **fridge**.
-   - **Lamp Oil:** Spawns in 1 of 3 random spots (kitchen, balcony, or store room).
-   - **Matchbox:** Spawns in 1 of 3 random spots. Its location is written in red on the hall wall — **visible only through your phone camera**.
-6. **Win or Lose:** Unlock the pooja room and hold **E** for 4 seconds to light the lamp before **12:00 AM** to win (lighting it is loud and attracts her!). You lose if everyone is caught or midnight arrives.
+2. **8:45 PM — Power Cut:** After the opening film (about 28 s buffer before 8:45 starts ticking), players get ~1 minute to explore the dark corridor and Flat 404. Only the corridor lights stay on.
+3. **9:00 PM — Nizhal TV:** Everyone is pulled into the hall as the unplugged CRT turns on to **Nizhal TV** (*"Pudhu Veedu"*) and locks the front door. The short slides foreshadow this flat's chores and end with **"SHE IS BEHIND THE SOFA. TURN AROUND."** — and she really IS standing behind the sofa when you turn around!
+4. **Guided Chores (One Step at a Time) & Ghost Arc:** After the TV, Valli's chores unlock **one at a time** in a fixed Night 1 story order (`Config.Story.StepOrder` — 6 chores solo, up to 9 in 4-player co-op). Your HUD shows only your current step (plus urgent interruptions like a torn TV picture or incoming rain). Each step triggers its own scripted horror beat and leaves a clue pointing to the next step. Early on (Steps 1–3), Valli only stalks and watches from the dark; once you reset the stopped wall clock at Step 3, she starts actively hunting!
+5. **10:00 PM & 11:00 PM Escalation:** As the night goes on, she gets faster, hears further, searches hiding spots more often, and tube lights begin flickering around the flat.
+6. **Find 3 Lamp Items (Shared Team Inventory):**
+   - **Pooja Room Key (Step 1):** Always inside the **fridge** behind curdled milk, with Valli Miss's tuition receipt.
+   - **Lamp Oil (Final Chore Step):** Spawns in the store room, kitchen, or balcony.
+   - **Matchbox:** Becomes collectible after the oil chore. It spawns in 1 of 4 spots. Its location is written in kumkum red on the hall wall — **visible through your phone camera (`C`)**.
+7. **Win or Lose:** Finish her chores to unlock the pooja room (she will start patrolling near it once you have all 3 items!) and hold **E** for 4 seconds on the lamp before **12:00 AM** to win. Holding the lamp alerts her across the entire flat, so lure her away first! You lose if everyone is caught or midnight arrives.
+
+**Solo order:** Key → Milk → Clock → Homework → Washing → Oil → Matchbox → Lamp. At the clock, use C to read the clue, tap E to turn the hands and hold R to confirm 8:30. Co-op teams add Garland (2–4 players), TV picture (3–4), and Fuse (4).
+
+To edit the order, open **ReplicatedStorage → Shared → Config** in Explorer and find `Config.Story`. Chore scripts are under **ServerScriptService → Modules → Routines**.
 
 ### Controls & Co-op Rules
 | Action | Key (PC) | Notes |
@@ -24,13 +29,14 @@ Welcome to **Flat 404**! This is a 1–4 player co-op horror game inspired by th
 | **Run** | `Shift` | Uses stamina and makes loud noise the ghost can hear. |
 | **Interact** | `E` | Open doors, pick up items, hide, or light the lamp. |
 | **Hold breath** | `Space` (or the round button) | When she comes to your hiding spot you see her walk up and stand outside (about 1.6 s, `Config.Breath.StandSeconds`), then she bends over your spot (your view turns to her, and a faint cold light shows her only to you) and her own arm reaches in and feels around your spot (sweeping, patting, wrist twisting; `Config.Ghost.Pose.Search`): hold it while her hand is in. Your breath only drains while her hand is in AND you hold, and refills while it is out, so holding the whole time is safe too. Let go while her hand is in and she finds you. |
+| **Break free** | Mash `E` (or tap button on mobile) | When she reaches for you (`Config.Catch.WindupSeconds`), run or dodge at once to escape. Before 10:00 PM, her grab only flashes her face, shoves you back and stuns you briefly, then she vanishes. From 10:00 PM, your first grab (or being found hiding) gives you ~2.5 s to mash `E` (or tap the mobile button) to break free; later grabs down you. |
 | **Revive** | `REVIVE` button | When she catches you, you are dead. Press REVIVE to come back in the hall. It costs Robux once `Config.Player.ReviveProductId` is set (0 = free, for testing). If everyone is dead, you have 15 s. |
 
 *(First-person camera is locked. Touch buttons on mobile and controller bindings are built in.)*
 
 - **Hiding Spots:** Under the cot, inside the *beero* (steel cupboard), behind the store-room chest, and behind the black Sintex tank/drum in the bathroom. If she **sees** you hide nearby, she will drag you out!
-- **Scary moments around the flat:** about a minute after the TV serial, and then every 45–80 s, one player gets a small scare that never hurts: an open door near you slowly creaks shut, wet bare footprints walk up to your feet and dry away, her anklets jingle past in the next room, her face shows in a mirror you look into, a whisper comes from right behind your head, or (the quiet one) when you walk toward an open doorway, she slowly leans out from behind the wall beside it, so only her tilted head and one shoulder show, and looks at you; look straight at her or walk up and she snaps back out of sight (she only uses doors that are open). Nothing happens while she is chasing, dragging or searching someone. Tune it in `Config.WorldScares` (code: `ServerScriptService > Modules > Scares` and `StarterPlayer > StarterPlayerScripts > ClientModules > Scares`).
-- **Ghost AI States:** `Idle` (before 9 PM), `Wander`, `Investigate` (heard a noise), `Chase` (sees you), `Extract` (drags you out of hiding), and `Vanished` (pauses briefly after catching someone). Tunables live in `src/ReplicatedStorage/Shared/Config.luau`.
+- **Scary moments around the flat:** After the TV serial, each player gets their own scripted deck of all 6 small scares (`Door`, `Whisper`, `Anklets`, `Footprints`, `Peek`, `Mirror`) before repeats, so nobody misses out in 4-player co-op. If a scare needs an open door or a mirror, the director helps set it up (cracking a nearby door ajar before `Door`/`Peek`, or triggering `Mirror` when you're near a mirror) and retries if you didn't see it. Nothing fires while she is chasing, dragging, searching, or while you're in a timed chore, and there's always a breathing gap between scares. Tune in `Config.WorldScares`, `Config.Scares`, and `Config.Phases` (`ServerScriptService > Modules > Scares` and `StarterPlayer > StarterPlayerScripts > ClientModules > Scares`).
+- **Ghost AI States:** `Idle` (before 9 PM), `Wander`, `Investigate` (heard a noise), `Chase` (sees you), `Extract` (drags you out of hiding), `Struggle` (holding a player while they mash to break free), and `Vanished` (pauses briefly after catching or warning someone). Tunables live in `src/ReplicatedStorage/Shared/Config.luau` (`Config.Ghost`, `Config.Catch`, `Config.Phases`).
 
 ---
 
@@ -89,7 +95,7 @@ The `src/` folder uses **Rojo-style naming**:
 - `ServerScriptService/Modules/Items.luau` — Spawns the key, oil, matches, and camera-only wall clues.
 - `ServerScriptService/Modules/Noise.luau` — Tracks loud sounds (running, doors, lamp) so the ghost can hear them.
 - `ServerScriptService/Modules/PlayerService.luau` — Owns player torches, spawning, the dead state, and the REVIVE button and its Robux purchase (`ProcessReceipt`).
-- `ServerScriptService/Modules/TV.luau` — Runs the 9:00 PM *"Pudhu Veedu"* TV broadcast and static audio.
+- `ServerScriptService/Modules/TV.luau` — Runs the 9:00 PM *"Pudhu Veedu"* broadcast on Nizhal TV and static audio.
 - `StarterPlayer/StarterPlayerScripts/ClientMain.client.luau` — Client entry point that starts all UI and camera modules.
 - `StarterPlayer/StarterPlayerScripts/ClientModules/HUD.luau` — Draws the screen, in the reference video's quiet film style (no panels):
   the next task as one handwritten line at the top middle (hold **J** or tap it for the whole list; it also shows for a few seconds when it changes),
@@ -122,7 +128,8 @@ Open `ReplicatedStorage > Shared > Config` (in Studio) or `src/ReplicatedStorage
 3. `Config.Phone.TorchDrainPerSecond = 2.2` — Lower this (e.g., `1.0`) so your phone battery lasts longer.
 4. `Config.Player.SprintSpeed = 17` — Raise this (e.g., `20`) so players run faster.
 5. `Config.Ghost.SightRange = 38` — Lower this (e.g., `28`) if the ghost spots players from too far away.
-6. `Config.WorldScares.MinGap = 45` / `MaxGap = 80` — the seconds between the small scares around the flat. `Weights` sets how often each kind happens (0 = never).
+6. `Config.Phases`, `Config.Story`, and `Config.WorldScares` — adjust the guided Night 1 step order (`Config.Story`), ghost speeds, sight/hearing scales, search chances, flicker intervals, and scare gaps across the 3 night phases (`Dread`, `Pressure` at 10 PM, `Panic` at 11 PM).
+7. `Config.Catch` — adjust grab wind-up time (`WindupSeconds`), warning stun (`StunSeconds`), shove distance (`ShoveDistance`), struggle time and taps (`StruggleSeconds`, `StruggleTaps`), and grace periods (`GraceSeconds`, `LampStartGraceSeconds`).
 
 ---
 

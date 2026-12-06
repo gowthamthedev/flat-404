@@ -11,13 +11,17 @@ local Oil = {
 
 function Oil.Setup(ctx)
 	ctx.glow(ctx.Items.getPickup("Oil"))
+	ctx.whenItem("Oil", function(player)
+		if ctx.isLive() then
+			ctx.complete(player, false) -- Items.luau already told everyone what was found
+		end
+	end)
+end
+
+function Oil.Begin(ctx)
 	if ctx.Items.has("Oil") then
 		ctx.complete(nil, false)
-		return
 	end
-	ctx.whenItem("Oil", function(player)
-		ctx.complete(player, false) -- Items.luau already told everyone what was found
-	end)
 end
 
 return Oil

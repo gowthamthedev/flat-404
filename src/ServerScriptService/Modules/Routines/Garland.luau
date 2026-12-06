@@ -78,16 +78,21 @@ function Garland.Setup(ctx)
 		lastTap = now
 		if strung == 0 then
 			strung = 1
+			ctx.markBusy(player, cfg.MaxGapSeconds + 0.8)
 		elseif gap < cfg.MinGapSeconds then
 			strung = 0
+			ctx.markBusy(player, 0)
 			ctx.State.notify(player, "Too fast: the thread knots. Start again, one flower a second.", "warn")
 		elseif gap > cfg.MaxGapSeconds then
 			strung = 1
+			ctx.markBusy(player, cfg.MaxGapSeconds + 0.8)
 			ctx.State.notify(player, "Too slow: the buds slip off the thread. Start again, one flower a second.", "info")
 		else
 			strung += 1
+			ctx.markBusy(player, cfg.MaxGapSeconds + 0.8)
 		end
 		if strung >= cfg.Flowers then
+			ctx.markBusy(player, 0)
 			thread.want(false)
 			hang.want(true)
 			ctx.State.notify(player, "The garland is ready. Hold E to hang it on the photo.", "info")

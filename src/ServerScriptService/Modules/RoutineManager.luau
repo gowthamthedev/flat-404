@@ -71,6 +71,8 @@ local Noise = require(Modules:WaitForChild("Noise"))
 local Items = require(Modules:WaitForChild("Items"))
 local Lights = require(Modules:WaitForChild("Lights"))
 local PlayerService = require(Modules:WaitForChild("PlayerService"))
+local Scares = require(Modules:WaitForChild("Scares"))
+local Ghost = require(Modules:WaitForChild("Ghost"))
 
 local RoutineManager = {}
 RoutineManager.Changed = Instance.new("BindableEvent") -- a routine was done or made progress
@@ -94,17 +96,23 @@ type Handle = {
 	hold: number,
 	want: (boolean) -> (),
 	set: ({ [string]: any }) -> (),
+	clearHold: (() -> ())?,
 }
 
 type Run = {
 	def: Def,
 	ctx: any,
 	active: boolean, -- false once reset() has undone it
+	stepActive: boolean, -- true when this step is currently unlocked (all at once if not Guided)
 	done: boolean,
+	beatPlayed: boolean,
+	spotPos: Vector3?,
 	progress: string?,
+	urgent: string?,
 	folder: Folder,
 	prompts: { Handle },
 	glows: { Highlight },
+	clues: { SurfaceGui },
 	instances: { Instance }, -- made outside the folder (clue SurfaceGuis on markers)
 	conns: { RBXScriptConnection },
 	threads: { thread },
@@ -115,10 +123,14 @@ local defs: { Def } = {}
 local running: { Run } = {}
 local live = false
 local doneFired = false
+local roundToken = 0
+local suppressBeats = false
 local map: Instance
 local markers: Instance
 local interact: Instance
 local rootFolder: Folder
+local holdingPrompts: { [Player]: number } = {}
+local playerBusyUntil: { [Player]: number } = {}
 
 local function warnf(fmt: string, ...)
 	warn("RoutineManager: " .. string.format(fmt, ...))
@@ -182,9 +194,51 @@ local function remaining(): number
 	return left
 end
 
+local function isGuided(): boolean
+	return Config.Story ~= nil and Config.Story.Guided == true
+end
+
+local function stepOrderIndex(id: string): number
+	local order = Config.Story and Config.Story.StepOrder
+	if typeof(order) == "table" then
+		local idx = table.find(order, id)
+		if idx then
+			return idx
+		end
+	end
+	return 1000
+end
+
 local function refreshPrompts(run: Run)
 	for _, handle in run.prompts do
-		handle.prompt.Enabled = live and run.active and not run.done and handle.wanted
+		local enable = live and run.active and run.stepActive and not run.done and handle.wanted
+		if not enable and handle.clearHold then
+			handle.clearHold()
+		end
+		handle.prompt.Enabled = enable
+	end
+end
+
+local function setCameraExtras(run: Run, on: boolean)
+	for _, glow in run.glows do
+		if glow.Parent then
+			if on and not run.done then
+				CollectionService:AddTag(glow, "CameraOnly")
+			else
+				CollectionService:RemoveTag(glow, "CameraOnly")
+				glow.Enabled = false
+			end
+		end
+	end
+	for _, clue in run.clues do
+		if clue.Parent then
+			if on and not run.done then
+				CollectionService:AddTag(clue, "CameraOnly")
+			else
+				CollectionService:RemoveTag(clue, "CameraOnly")
+				clue.Enabled = false
+			end
+		end
 	end
 end
 
@@ -193,6 +247,37 @@ local function clearGlows(run: Run)
 		glow:Destroy()
 	end
 	table.clear(run.glows)
+	for _, clue in run.clues do
+		CollectionService:RemoveTag(clue, "CameraOnly")
+		clue.Enabled = false
+	end
+end
+
+local function activateStep(idx: number, announceHint: boolean?)
+	local run = running[idx]
+	if not run or not run.active or run.done or run.stepActive then
+		return
+	end
+	run.stepActive = true
+	setCameraExtras(run, true)
+	refreshPrompts(run)
+	if run.def.Id == "Key" or run.def.Id == "Oil" then
+		Items.setCanCollect(run.def.Id, true)
+	end
+	if run.def.Begin then
+		local ok, err = pcall(run.def.Begin, run.ctx)
+		if not ok then
+			warnf("routine %s Begin failed: %s", run.def.Id, tostring(err))
+		end
+	end
+	if announceHint then
+		local hints = Config.Story and Config.Story.StepHints
+		local hint = hints and hints[run.def.Id]
+		if typeof(hint) == "string" and hint ~= "" then
+			State.notifyAll(hint, "info")
+		end
+	end
+	RoutineManager.Changed:Fire()
 end
 
 local function checkAllDone()
@@ -221,7 +306,7 @@ local function makeContext(run: Run)
 	ctx.folder = run.folder -- workspace.Routines.<Id>: anything parented here is destroyed at reset()
 
 	function ctx.isLive(): boolean
-		return live and run.active and not run.done
+		return live and run.active and run.stepActive and not run.done
 	end
 
 	function ctx.isNightLive(): boolean
@@ -237,6 +322,9 @@ local function makeContext(run: Run)
 		if not part then
 			error(string.format("routine %s: Map.Markers.%s is missing", def.Id, name))
 		end
+		if not run.spotPos then
+			run.spotPos = (part :: BasePart).Position
+		end
 		return part :: BasePart
 	end
 
@@ -244,6 +332,9 @@ local function makeContext(run: Run)
 		local part = interact:FindFirstChild(name)
 		if not part then
 			error(string.format("routine %s: Map.Interact.%s is missing", def.Id, name))
+		end
+		if not run.spotPos then
+			run.spotPos = (part :: BasePart).Position
 		end
 		return part :: BasePart
 	end
@@ -290,7 +381,9 @@ local function makeContext(run: Run)
 		glow.OutlineTransparency = 0.1
 		glow.DepthMode = Enum.HighlightDepthMode.Occluded
 		glow.Enabled = false -- Effects.luau shows it while the phone camera is up
-		CollectionService:AddTag(glow, "CameraOnly")
+		if run.stepActive then
+			CollectionService:AddTag(glow, "CameraOnly")
+		end
 		glow.Parent = run.folder
 		table.insert(run.glows, glow)
 		return glow
@@ -340,8 +433,11 @@ local function makeContext(run: Run)
 		label.Text = text
 		label.Rotation = o.rotation or -3
 		label.Parent = gui
-		CollectionService:AddTag(gui, "CameraOnly")
+		if run.stepActive then
+			CollectionService:AddTag(gui, "CameraOnly")
+		end
 		gui.Parent = plate
+		table.insert(run.clues, gui)
 		table.insert(run.instances, gui)
 		return gui
 	end
@@ -411,12 +507,58 @@ local function makeContext(run: Run)
 		end
 	end
 
+	function ctx.setUrgent(text: string?)
+		if run.urgent ~= text then
+			run.urgent = text
+			RoutineManager.Changed:Fire()
+		end
+	end
+
+	function ctx.markBusy(player: Player?, seconds: number)
+		if not player then
+			return
+		end
+		if seconds <= 0 then
+			playerBusyUntil[player] = nil
+		else
+			playerBusyUntil[player] = math.max(playerBusyUntil[player] or 0, os.clock() + seconds)
+		end
+	end
+
+	function ctx.markBusyNear(position: Vector3, studs: number, seconds: number)
+		local untilTime = os.clock() + seconds
+		for _, player in Players:GetPlayers() do
+			local root = rootOf(player)
+			if root and (root.Position - position).Magnitude <= studs then
+				playerBusyUntil[player] = math.max(playerBusyUntil[player] or 0, untilTime)
+			end
+		end
+	end
+
+	function ctx.triggerBeat(player: Player?, pos: Vector3?)
+		if not isGuided() or run.beatPlayed or suppressBeats or not ctx.isLive() then
+			return
+		end
+		run.beatPlayed = true
+		local beatPos = pos or run.spotPos
+		if not beatPos and player then
+			local r = rootOf(player)
+			beatPos = r and r.Position
+		end
+		Scares.playStoryBeat(def.Id, player, beatPos)
+	end
+
 	function ctx.complete(player: Player?, message: (string | boolean)?)
 		if run.done or not run.active then
 			return
 		end
 		run.done = true
+		run.stepActive = false
 		run.progress = nil
+		run.urgent = nil
+		if player then
+			playerBusyUntil[player] = nil
+		end
 		clearGlows(run)
 		refreshPrompts(run)
 		if message ~= false then
@@ -424,11 +566,59 @@ local function makeContext(run: Run)
 			local text = if type(message) == "string"
 				then message
 				else (if player then player.DisplayName .. " finished: " else "Done: ") .. def.Label .. "."
-			if left > 0 then
+			if left > 0 and not isGuided() then
 				text ..= " " .. left .. (if left == 1 then " routine left." else " routines left.")
 			end
 			State.notifyAll(text, "info")
 		end
+
+		if isGuided() and not suppressBeats then
+			if not run.beatPlayed then
+				run.beatPlayed = true
+				local beatPos = run.spotPos
+				if not beatPos and player then
+					local r = rootOf(player)
+					beatPos = r and r.Position
+				end
+				Scares.playStoryBeat(def.Id, player, beatPos)
+			end
+			if def.Id == Config.Story.HuntAfterStep and not Ghost.isHunting() then
+				local token = roundToken
+				task.delay(Scares.storyBeatRemaining(), function()
+					if token == roundToken and live and run.active then
+						Ghost.setHunting(true)
+						State.notifyAll("The clock restarts. Valli is hunting now.", "warn")
+					end
+				end)
+			end
+			local nextIdx: number? = nil
+			for i, r in running do
+				if r.active and not r.done and not r.stepActive then
+					nextIdx = i
+					break
+				end
+			end
+			if nextIdx then
+				local token = roundToken
+				local beatLeft = Scares.storyBeatRemaining()
+				local delaySec = math.max(Config.Story.StepAdvanceDelaySeconds, beatLeft)
+				task.delay(delaySec, function()
+					if token == roundToken and live then
+						local function advance()
+							if token == roundToken and live then
+								activateStep(nextIdx :: number, true)
+							end
+						end
+						if Scares.tryStoryGap(player) then
+							task.delay(Config.Story.StepAdvanceDelaySeconds, advance)
+						else
+							advance()
+						end
+					end
+				end)
+			end
+		end
+
 		RoutineManager.Changed:Fire()
 		checkAllDone()
 	end
@@ -451,35 +641,70 @@ local function makeContext(run: Run)
 		p.Parent = parent
 
 		local holdStart: { [Player]: number } = {}
+		local holdingNow: { [Player]: boolean } = {}
+		local function clearHold()
+			table.clear(holdStart)
+			for player in holdingNow do
+				local count = (holdingPrompts[player] or 1) - 1
+				holdingPrompts[player] = if count > 0 then count else nil
+			end
+			table.clear(holdingNow)
+		end
+
 		local handle: Handle = {
 			prompt = p,
 			wanted = true,
 			hold = opts.hold or 0,
 			want = nil :: any,
 			set = nil :: any,
+			clearHold = clearHold,
 		}
 		function handle.want(on: boolean)
 			handle.wanted = on
 			refreshPrompts(run)
 		end
 		function handle.set(o: { [string]: any })
-			if o.action then
+			if o.action ~= nil then
 				p.ActionText = o.action
 			end
-			if o.object then
+			if o.object ~= nil then
 				p.ObjectText = o.object
 			end
-			if o.hold then
+			if o.hold ~= nil then
+				local changed = o.hold ~= handle.hold
 				handle.hold = o.hold
 				p.HoldDuration = o.hold
+				if changed then
+					clearHold()
+					if p.Enabled then
+						-- Cycle Enabled so clients rebuild ProximityPrompt hold UI cleanly
+						p.Enabled = false
+						task.defer(refreshPrompts, run)
+					end
+				end
 			end
 		end
 
 		ctx.connect(p.PromptButtonHoldBegan, function(player)
 			holdStart[player] = os.clock()
+			if not holdingNow[player] then
+				holdingNow[player] = true
+				holdingPrompts[player] = (holdingPrompts[player] or 0) + 1
+			end
+		end)
+		ctx.connect(p.PromptButtonHoldEnded, function(player)
+			if holdingNow[player] then
+				holdingNow[player] = nil
+				local count = (holdingPrompts[player] or 1) - 1
+				holdingPrompts[player] = if count > 0 then count else nil
+			end
 		end)
 		ctx.connect(Players.PlayerRemoving, function(player)
 			holdStart[player] = nil
+			if holdingNow[player] then
+				holdingNow[player] = nil
+				holdingPrompts[player] = nil
+			end
 		end)
 		ctx.connect(p.Triggered, function(player)
 			local started = holdStart[player]
@@ -548,6 +773,7 @@ local function undo(run: Run)
 	table.clear(run.cleanups)
 	table.clear(run.prompts)
 	table.clear(run.glows)
+	table.clear(run.clues)
 	table.clear(run.instances)
 end
 
@@ -559,35 +785,77 @@ function RoutineManager.pick(playerCount: number)
 	local wanted = perRun[math.clamp(playerCount, 1, #perRun)]
 
 	local picked: { Def } = {}
-	local pool: { Def } = {}
-	for _, def in defs do
-		if def.Always then
-			table.insert(picked, def)
-		else
-			table.insert(pool, def)
+	if isGuided() then
+		local byId: { [string]: Def } = {}
+		for _, def in defs do
+			byId[def.Id] = def
 		end
-	end
-	while #picked < wanted and #pool > 0 do
-		local total = 0
-		for _, def in pool do
-			total += math.max(0, def.Weight or 1)
-		end
-		local roll = math.random() * total
-		local index = #pool
-		for i, def in pool do
-			roll -= math.max(0, def.Weight or 1)
-			if roll <= 0 then
-				index = i
-				break
+		local seenPicked: { [string]: boolean } = {}
+		local function addId(id: string)
+			local d = byId[id]
+			if d and not seenPicked[id] then
+				seenPicked[id] = true
+				table.insert(picked, d)
 			end
 		end
-		table.insert(picked, table.remove(pool, index) :: Def)
+		for _, id in (Config.Story.CoreSteps or {}) do
+			addId(id)
+		end
+		for _, id in (Config.Story.ExtraSteps or {}) do
+			if #picked >= wanted then
+				break
+			end
+			addId(id)
+		end
+		-- Fallback if any core/extra id was missing
+		for _, def in defs do
+			if #picked >= wanted then
+				break
+			end
+			if not seenPicked[def.Id] and def.Always then
+				addId(def.Id)
+			end
+		end
+		table.sort(picked, function(a, b)
+			local sa, sb = stepOrderIndex(a.Id), stepOrderIndex(b.Id)
+			if sa ~= sb then
+				return sa < sb
+			end
+			local oa, ob = a.Order or 50, b.Order or 50
+			return if oa == ob then a.Id < b.Id else oa < ob
+		end)
+	else
+		local pool: { Def } = {}
+		for _, def in defs do
+			if def.Always then
+				table.insert(picked, def)
+			else
+				table.insert(pool, def)
+			end
+		end
+		while #picked < wanted and #pool > 0 do
+			local total = 0
+			for _, def in pool do
+				total += math.max(0, def.Weight or 1)
+			end
+			local roll = math.random() * total
+			local index = #pool
+			for i, def in pool do
+				roll -= math.max(0, def.Weight or 1)
+				if roll <= 0 then
+					index = i
+					break
+				end
+			end
+			table.insert(picked, table.remove(pool, index) :: Def)
+		end
+		table.sort(picked, function(a, b)
+			local oa, ob = a.Order or 50, b.Order or 50
+			return if oa == ob then a.Id < b.Id else oa < ob
+		end)
 	end
-	table.sort(picked, function(a, b)
-		local oa, ob = a.Order or 50, b.Order or 50
-		return if oa == ob then a.Id < b.Id else oa < ob
-	end)
 
+	local startActive = not isGuided()
 	for _, def in picked do
 		local folder = Instance.new("Folder")
 		folder.Name = def.Id
@@ -596,11 +864,16 @@ function RoutineManager.pick(playerCount: number)
 			def = def,
 			ctx = nil,
 			active = true,
+			stepActive = startActive,
 			done = false,
+			beatPlayed = false,
+			spotPos = nil,
 			progress = nil,
+			urgent = nil,
 			folder = folder,
 			prompts = {},
 			glows = {},
+			clues = {},
 			instances = {},
 			conns = {},
 			threads = {},
@@ -622,12 +895,20 @@ end
 -- The TV serial is over: the routines can be done now.
 function RoutineManager.begin()
 	live = true
-	for _, run in running do
-		refreshPrompts(run)
-		if run.def.Begin and run.active and not run.done then
-			local ok, err = pcall(run.def.Begin, run.ctx)
-			if not ok then
-				warnf("routine %s Begin failed: %s", run.def.Id, tostring(err))
+	if isGuided() then
+		if #running > 0 then
+			activateStep(1, true)
+		end
+	else
+		for i, run in running do
+			run.stepActive = true
+			setCameraExtras(run, true)
+			refreshPrompts(run)
+			if run.def.Begin and run.active and not run.done then
+				local ok, err = pcall(run.def.Begin, run.ctx)
+				if not ok then
+					warnf("routine %s Begin failed: %s", run.def.Id, tostring(err))
+				end
 			end
 		end
 	end
@@ -637,6 +918,7 @@ end
 -- The night is over: prompts off, timers stop doing anything.
 function RoutineManager.stop()
 	live = false
+	roundToken += 1
 	for _, run in running do
 		refreshPrompts(run)
 	end
@@ -646,11 +928,36 @@ end
 function RoutineManager.reset()
 	live = false
 	doneFired = false
+	roundToken += 1
+	suppressBeats = false
+	table.clear(holdingPrompts)
+	table.clear(playerBusyUntil)
 	for _, run in running do
 		undo(run)
 	end
 	table.clear(running)
 	RoutineManager.Changed:Fire()
+end
+
+function RoutineManager.isPlayerBusy(player: Player): boolean
+	if player:GetAttribute("Carrying") ~= nil then
+		return true
+	end
+	if (holdingPrompts[player] or 0) > 0 then
+		return true
+	end
+	return os.clock() < (playerBusyUntil[player] or 0)
+end
+
+-- Urgent active routines (e.g. torn TV picture, incoming washing rain) to show above the normal next chore.
+function RoutineManager.urgentLines(): { string }
+	local lines = {}
+	for _, run in running do
+		if run.active and not run.done and run.urgent and run.urgent ~= "" then
+			table.insert(lines, run.urgent)
+		end
+	end
+	return lines
 end
 
 function RoutineManager.remaining(): number
@@ -666,6 +973,8 @@ function RoutineManager.debugCompleteAll(): (boolean, string)
 	if not live then
 		return false, "Routines have not begun yet (wait for TVDone)."
 	end
+	suppressBeats = true
+	roundToken += 1
 	local count = 0
 	for _, run in running do
 		if run.active and not run.done then
@@ -673,25 +982,30 @@ function RoutineManager.debugCompleteAll(): (boolean, string)
 			run.ctx.complete(nil, false)
 		end
 	end
+	suppressBeats = false
+	Ghost.setHunting(true)
 	if count == 0 then
 		return true, "All routines are already done."
 	end
 	return true, string.format("Completed %d remaining routine%s.", count, if count == 1 then "" else "s")
 end
 
--- The objectives lines, in order: "[x] Find the pooja key", "[  ] Shut the windows 1/3 (Bedrooms)".
+-- The objectives lines, in order. In Guided mode, only completed steps and the current active step are shown.
 function RoutineManager.lines(): { string }
 	local lines = {}
+	local guided = isGuided()
 	for _, run in running do
-		local def = run.def
-		local text = (if run.done then "[x] " else "[  ] ") .. def.Label
-		if run.progress and not run.done then
-			text ..= " " .. run.progress
+		if not guided or run.stepActive then
+			local def = run.def
+			local text = (if run.done then "[x] " else "[  ] ") .. def.Label
+			if run.progress and not run.done then
+				text ..= " " .. run.progress
+			end
+			if def.Where then
+				text ..= " (" .. def.Where .. ")"
+			end
+			table.insert(lines, text)
 		end
-		if def.Where then
-			text ..= " (" .. def.Where .. ")"
-		end
-		table.insert(lines, text)
 	end
 	return lines
 end
@@ -716,6 +1030,10 @@ function RoutineManager.init(mapRoot: Instance)
 	if #defs == 0 then
 		warnf("no routines found in Modules/Routines")
 	end
+	Players.PlayerRemoving:Connect(function(player)
+		holdingPrompts[player] = nil
+		playerBusyUntil[player] = nil
+	end)
 end
 
 return RoutineManager

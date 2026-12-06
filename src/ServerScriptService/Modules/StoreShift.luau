@@ -93,6 +93,28 @@ function StoreShift.tryShift(): boolean
 	return false
 end
 
+-- Shift one unseen carton near a specific player (or fall back to tryShift).
+function StoreShift.triggerFor(player: Player): boolean
+	local cfg = Config.StoreShift
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if root and character and inRoom(root.Position) and not player:GetAttribute("Downed") and not player:GetAttribute("Hidden") then
+		local eye = root.Position + Vector3.new(0, 1.5, 0)
+		local candidates = {}
+		for _, carton in cartons do
+			local d = (carton.parts[1].Position - eye).Magnitude
+			if d >= cfg.MinDistance and d <= cfg.MaxDistance and hiddenFrom(eye, carton, character) then
+				table.insert(candidates, carton)
+			end
+		end
+		if #candidates > 0 then
+			slide(candidates[math.random(1, #candidates)])
+			return true
+		end
+	end
+	return StoreShift.tryShift()
+end
+
 function StoreShift.reset()
 	for _, tween in tweens do
 		tween:Cancel()
@@ -140,7 +162,7 @@ function StoreShift.init(map: Instance)
 			end
 		end
 	end
-	if started then
+	if started or Config.Story.Guided then
 		return
 	end
 	started = true
@@ -148,7 +170,7 @@ function StoreShift.init(map: Instance)
 		while true do
 			local cfg = Config.StoreShift
 			task.wait(cfg.MinDelay + math.random() * (cfg.MaxDelay - cfg.MinDelay))
-			if State.get("Phase") == "Playing" then
+			if State.get("Phase") == "Playing" and State.get("CutsceneBuffer") ~= true then
 				StoreShift.tryShift()
 			end
 		end

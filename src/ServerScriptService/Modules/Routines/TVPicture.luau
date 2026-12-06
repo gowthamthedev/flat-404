@@ -37,13 +37,18 @@ function TVPicture.Setup(ctx)
 	knob.want(false)
 
 	ctx.onBegin = function()
-		ctx.delay(math.random(cfg.TearAfterMin, cfg.TearAfterMax), function()
+		local guided = Config.Story and Config.Story.Guided == true
+		local minD = if guided then (Config.Story.TVTearDelayMin or 2) else cfg.TearAfterMin
+		local maxD = if guided then (Config.Story.TVTearDelayMax or 4) else cfg.TearAfterMax
+		ctx.delay(math.random(minD, math.max(minD, maxD)), function()
 			ctx.State.set("PictureTorn", true)
 			knob.want(true)
 			ctx.setProgress(nil)
+			ctx.setUrgent("Fix the TV picture (Hall) — cameras blind")
 			-- no gold glow: the cameras cannot show it now
 			ctx.State.notifyAll(
-				"The TV picture tears into rolling static, and your phone cameras show only static too! Fix the TV (Hall).",
+				(Config.Story and Config.Story.ChannelName or "Nizhal TV")
+					.. " surges! Your phone cameras show only static. Steady the TV tracking knob (Hall)!",
 				"warn"
 			)
 		end)

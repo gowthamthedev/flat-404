@@ -85,19 +85,17 @@ function Cooker.Setup(ctx)
 		glowLight.Enabled = lit
 	end
 
-	local handle
+	local lightPrompt, offPrompt
 	local function setPrompt()
-		if state == "off" then
-			handle.set({ action = "Light the stove", object = "Pressure cooker", hold = cfg.LightHoldSeconds })
-		else
-			handle.set({ action = "Switch off", object = "Pressure cooker", hold = 0 })
-		end
+		lightPrompt.want(state == "off")
+		offPrompt.want(state == "cooking")
 	end
 
 	local function stopCooking()
 		state = "off"
 		whistles = 0
 		token += 1
+		steam.Transparency = 1
 		show()
 		setPrompt()
 	end
@@ -118,38 +116,50 @@ function Cooker.Setup(ctx)
 			ctx.notifyNear(spot.Position, cfg.NearbyStuds, "Another whistle... the dal has burnt. Start the cooker again.", "warn")
 			return
 		end
+		if whistles == cfg.Whistles then
+			ctx.markBusyNear(spot.Position, cfg.NearbyStuds, cfg.WhistleEverySeconds)
+		end
 		ctx.notifyNear(spot.Position, cfg.NearbyStuds, "Pssshht! The cooker whistles.", "info")
 		ctx.delay(cfg.WhistleEverySeconds, function()
 			whistle(mine)
 		end)
 	end
 
-	handle = ctx.prompt(spot, { action = "Light the stove", object = "Pressure cooker", hold = cfg.LightHoldSeconds }, function(player)
-		if state == "off" then
-			state = "cooking"
-			whistles = 0
+	lightPrompt = ctx.prompt(spot, { action = "Light the stove", object = "Pressure cooker", hold = cfg.LightHoldSeconds }, function(player)
+		if state ~= "off" then
+			return
+		end
+		state = "cooking"
+		whistles = 0
+		token += 1
+		local mine = token
+		show()
+		setPrompt()
+		ctx.Noise.emit(spot.Position, Config.Noise.Stove)
+		ctx.SoundUtil.playOnce(spot, "StoveClick", { Volume = 0.8 })
+		ctx.State.notify(player, "The cooker is on. Switch it off after exactly three whistles.", "info")
+		ctx.delay(cfg.FirstWhistleSeconds, function()
+			whistle(mine)
+		end)
+	end)
+	offPrompt = ctx.prompt(spot, { action = "Switch off", object = "Pressure cooker", hold = 0 }, function(player)
+		if state ~= "cooking" then
+			return
+		end
+		if whistles == cfg.Whistles then
+			state = "done"
 			token += 1
-			local mine = token
 			show()
 			setPrompt()
-			ctx.Noise.emit(spot.Position, Config.Noise.Stove)
-			ctx.SoundUtil.playOnce(spot, "StoveClick", { Volume = 0.8 })
-			ctx.State.notify(player, "The cooker is on. Switch it off after exactly three whistles.", "info")
-			ctx.delay(cfg.FirstWhistleSeconds, function()
-				whistle(mine)
-			end)
-		elseif state == "cooking" then
-			if whistles == cfg.Whistles then
-				state = "done"
-				token += 1
-				show()
-				ctx.complete(player, player.DisplayName .. " switched the cooker off after three whistles.")
-			else
-				stopCooking()
-				ctx.State.notify(player, "Too soon. The dal is still hard. Start the cooker again.", "warn")
-			end
+			ctx.SoundUtil.playOnce(spot, "StoveClick", { Volume = 0.6 })
+			ctx.complete(player, player.DisplayName .. " switched the cooker off after three whistles.")
+		else
+			stopCooking()
+			ctx.SoundUtil.playOnce(spot, "StoveClick", { Volume = 0.6 })
+			ctx.State.notify(player, "Too soon. The dal is still hard. Start the cooker again.", "warn")
 		end
 	end)
+	setPrompt()
 end
 
 return Cooker

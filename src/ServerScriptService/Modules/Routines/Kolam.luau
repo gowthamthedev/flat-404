@@ -125,11 +125,15 @@ function Kolam.Setup(ctx)
 					drawn += 1
 					ctx.setProgress(drawn .. "/" .. #path)
 					if drawn == #path then
+						ctx.markBusy(player, 0)
 						ctx.complete(player, player.DisplayName .. " finished the kolam by the front door.")
+					else
+						ctx.markBusy(player, 4)
 					end
 				else
 					clearLines()
 					drawn = 0
+					ctx.markBusy(player, 0)
 					ctx.setProgress("0/" .. #path)
 					ctx.State.notify(
 						player,

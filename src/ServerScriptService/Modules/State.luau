@@ -18,9 +18,9 @@ remoteFolder.Parent = ReplicatedStorage
 State.Folder = folder
 State.Remotes = {} :: { [string]: RemoteEvent }
 
--- Client -> Server: TorchToggle(on), SetSetting(name, value), BackToLobby(), Breath(holding), ReviveRequest(), LeaveHide(), AdminCommand(name, arg)
+-- Client -> Server: TorchToggle(on), SetSetting(name, value), BackToLobby(), Breath(holding), ReviveRequest(), LeaveHide(), AdminCommand(name, arg), StruggleTap()
 -- Server -> Client: Notify(text, style), Caught(ghostModel), Revived(), Scare(kind, payload), WorldScare(kind, payload)
-for _, name in { "TorchToggle", "Notify", "Caught", "Revived", "Scare", "SetSetting", "BackToLobby", "Breath", "ReviveRequest", "LeaveHide", "AdminCommand", "WorldScare" } do
+for _, name in { "TorchToggle", "Notify", "Caught", "Revived", "Scare", "SetSetting", "BackToLobby", "Breath", "ReviveRequest", "LeaveHide", "AdminCommand", "WorldScare", "StruggleTap" } do
 	local remote = Instance.new("RemoteEvent")
 	remote.Name = name
 	remote.Parent = remoteFolder
@@ -58,8 +58,11 @@ end
 -- Defaults
 State.set("Phase", "Intermission") -- Intermission | Playing | Ended
 State.set("Night", 1)
+State.set("NightPhase", 1) -- 1 = Dread, 2 = Pressure (10 PM), 3 = Panic (11 PM)
 State.set("Clock", 20 * 60 + 45)
+State.set("CutsceneBuffer", false) -- true during Night 1 opening-film buffer before 8:45 starts ticking
 State.set("Objective", "")
+State.set("UrgentObjective", "")
 State.set("Items", "")
 State.set("Title", "")
 State.set("Subtitle", "")

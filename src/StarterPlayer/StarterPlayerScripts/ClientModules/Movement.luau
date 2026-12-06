@@ -40,9 +40,11 @@ function Movement.init(hud: any, phone: any)
 			return
 		end
 
+		local stunned = (player:GetAttribute("StunUntil") or 0) > workspace:GetServerTimeNow()
+			or player:GetAttribute("Struggling") == true
 		local moving = humanoid.MoveDirection.Magnitude > 0.1
 		local carrying = player:GetAttribute("Carrying") ~= nil
-		local sprinting = wantsSprint and moving and not exhausted and not phone.isCameraUp() and not carrying
+		local sprinting = not stunned and wantsSprint and moving and not exhausted and not phone.isCameraUp() and not carrying
 
 		if sprinting then
 			stamina = math.max(0, stamina - dt)
@@ -57,7 +59,9 @@ function Movement.init(hud: any, phone: any)
 		end
 
 		local speed = cfg.WalkSpeed
-		if carrying then
+		if stunned then
+			speed = 0
+		elseif carrying then
 			speed = cfg.CarryWalkSpeed
 		elseif phone.isCameraUp() then
 			speed = cfg.CameraWalkSpeed

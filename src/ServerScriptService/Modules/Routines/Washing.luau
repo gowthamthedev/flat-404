@@ -33,6 +33,8 @@ local LEAN_DEGREES = 21
 
 function Washing.Setup(ctx)
 	local cfg = ctx.config
+	local Config = ctx.Config
+	local guided = Config.Story and Config.Story.Guided == true
 	local line = ctx.marker("Routine_Washing")
 	local taken = 0
 	local raining = false
@@ -58,17 +60,22 @@ function Washing.Setup(ctx)
 	for _, c in order do
 		local cx = x + c.size.X / 2
 		x += c.size.X + GAP
+		local isWetSaree = guided and c.name == "saree"
+		local clothColor = if isWetSaree then Color3.new(c.color.R * SOAKED, c.color.G * SOAKED, c.color.B * SOAKED) else c.color
 		local part = ctx.part({
 			Name = "Washing_" .. c.name,
 			Size = c.size,
 			CFrame = CFrame.new(cx, line.Position.Y - c.size.Y / 2, line.Position.Z)
 				* CFrame.Angles(0, 0, math.rad(math.random(-3, 3))),
-			Color = c.color,
+			Color = clothColor,
 			Material = Enum.Material.Fabric,
 		})
 		ctx.glow(part)
 		local cloth: Cloth = { name = c.name, part = part, prompt = nil, taken = false }
-		cloth.prompt = ctx.prompt(part, { action = "Take in the " .. c.name, object = "Washing line" }, function(player)
+		local promptOpts = if isWetSaree
+			then { action = "Wring out the wet saree", object = "Washing line", hold = cfg.SoakedHoldSeconds }
+			else { action = "Take in the " .. c.name, object = "Washing line" }
+		cloth.prompt = ctx.prompt(part, promptOpts, function(player)
 			if cloth.taken then
 				return
 			end
@@ -77,10 +84,13 @@ function Washing.Setup(ctx)
 			part.Transparency = 1
 			cloth.prompt.want(false)
 			progress()
+			if isWetSaree then
+				ctx.triggerBeat(player, part.Position)
+			end
 			if taken == #CLOTHES then
 				ctx.complete(
 					player,
-					player.DisplayName .. " brought in the last of the washing" .. (if raining then ", dripping." else " before the wind turned.")
+					if isWetSaree then false else player.DisplayName .. " brought in the last of the washing" .. (if raining then ", dripping." else " before the wind turned.")
 				)
 			end
 		end)
@@ -163,11 +173,20 @@ function Washing.Setup(ctx)
 				else "The rain blows in! The washing is soaked: wring each cloth out. You can hardly hear her anklets.",
 			"warn"
 		)
+		if not ctx.isDone() then
+			ctx.setUrgent("Wring out the washing (Balcony) — downpour")
+		end
 		ctx.delay(cfg.RainLastsSeconds, stopRain, true)
 	end
 
 	ctx.onBegin = function()
-		ctx.delay(math.random(cfg.ThunderAfterMin, cfg.ThunderAfterMax), function()
+		local thunderWait = if guided
+			then (Config.Story.WashingThunderDelay or 1.5)
+			else math.random(cfg.ThunderAfterMin, cfg.ThunderAfterMax)
+		local rainDelay = if guided
+			then (Config.Story.WashingRainAfterThunder or 22)
+			else cfg.RainAfterThunder
+		ctx.delay(thunderWait, function()
 			ctx.SoundUtil.playOnce(line, "Thunder", { Volume = 1, RollOffMaxDistance = 300 })
 			ctx.State.notifyAll(
 				if ctx.isDone()
@@ -175,7 +194,10 @@ function Washing.Setup(ctx)
 					else "A crash of thunder. The wind is turning: bring in the washing on the balcony before the rain blows in!",
 				"warn"
 			)
-			ctx.delay(cfg.RainAfterThunder, startRain, true)
+			if not ctx.isDone() then
+				ctx.setUrgent("Bring in the washing (Balcony) — rain coming")
+			end
+			ctx.delay(rainDelay, startRain, true)
 		end, true)
 	end
 end

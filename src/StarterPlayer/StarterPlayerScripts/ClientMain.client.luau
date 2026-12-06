@@ -16,6 +16,7 @@ end
 
 task.spawn(require(Modules:WaitForChild("Shaders")).init, mode)
 task.spawn(require(Modules:WaitForChild("Weather")).init, mode) -- the storm
+task.spawn(require(Modules:WaitForChild("Footsteps")).init, mode) -- everyone's footsteps, by floor
 task.spawn(require(Modules:WaitForChild("Cutscene")).init, mode) -- the opening film of a room's first night
 
 if mode == "Lobby" then

@@ -53,6 +53,13 @@ local tvThread: thread? = nil
 local nightNumber = 0 -- counts nights, so a timer from an old night can tell it is stale
 local reviveToken = 0 -- cancels an earlier everyone-dead timer if someone revives
 local roomArrived = false -- the first intermission waits for the whole room from the lobby (Party)
+local nextPhantomAt = math.huge
+local holdingLamp: { [Player]: boolean } = {}
+
+local function getPhase(): { [string]: any }
+	local idx = State.get("NightPhase") or 1
+	return (Config.Phases and Config.Phases[idx]) or {}
+end
 
 -- WORLD SETUP ---------------------------------------------------------------
 
@@ -101,8 +108,9 @@ local function setupSigns()
 			label.BackgroundTransparency = 1
 			label.Font = Enum.Font.GothamBold
 			label.TextScaled = true
-			label.TextColor3 = if sign.Name == "13" then Color3.fromRGB(255, 60, 40) else Color3.fromRGB(230, 220, 190)
-			label.Text = sign.Name
+			local display = if sign.Name == "13" then "4" else sign.Name
+			label.TextColor3 = Color3.fromRGB(230, 220, 190)
+			label.Text = display
 			label.Parent = gui
 		end
 	end
@@ -148,34 +156,39 @@ local function setupFlavour()
 	end
 
 	addPrompt("NeighbourDoor_401", "Knock", "Flat 401", {
-		"An old voice trembles behind the chain lock: \"Light the kuthu vilakku before midnight...\"",
-		"\"We moved in before you. Every Amavasai at 1:30, her anklets walk the hall.\"",
-		"Nobody answers. Only the smell of wet jasmine drifts under the door.",
+		"An old voice trembles behind the chain lock: \"Keep Paati's lamp lit before midnight...\"",
+		"\"Never leave the threshold dark on Amavasai.\"",
+		"Nobody answers. Only the scent of jasmine drifts under the door.",
 	}, Config.Noise.Knock)
 	addPrompt("NeighbourDoor_402", "Knock", "Flat 402", {
-		"You hear a TV inside... playing 'Pudhu Veedu' on Channel 13.",
-		"Heavy footsteps rush away from the peephole. Then dead silence.",
-		"A cold whisper through the keyhole: \"Don't look at the hall wall without your phone.\"",
+		"Behind the locked wood, muffled static hums—then quick footsteps and a bolt sliding shut.",
+		"Heavy footsteps hurry away from the peephole. Then dead silence.",
+		"A cold whisper through the keyhole: \"Keep your phone up if you want to see what's left in 404.\"",
 	}, Config.Noise.Knock)
 	addPrompt("NeighbourDoor_403", "Knock", "Flat 403", {
-		"\"Sorry!\" a voice panics inside. \"When Valli knocked at 1:30, we bolted the door and turned up the TV!\"",
-		"Fingernails scrape softly against the wood from inside.",
-		"Nobody opens 403. Not then. Not tonight.",
+		"\"Nobody opens at night!\" a hoarse voice snaps. \"Go back inside!\"",
+		"Fingernails drag once down the inside of the wood, then a heavy bolt locks.",
+		"Nobody opens 403. Not at 1:30 AM. Not tonight.",
 	}, Config.Noise.Knock)
+	local liftTapped = false
 	addPrompt("LiftDoor", "Call lift", "Lift", {
-		"The display flickers: 13... 4... 13. There is no 13th floor.",
-		"From deep inside the pitch-black shaft, kolusu anklets jingle — coming UP.",
-		"In the dim steel reflection, someone in a white saree is standing right behind you.",
-	}, nil, function(player)
-		if tvStarted and math.random() < 0.35 then
-			State.scare(player, "phantom")
+		"The lift chimes on Floor 4. Nobody steps out into the empty landing.",
+		"A single silver kolusu taps once inside the dark shaft, then goes still.",
+		"The steel gate hums, dead on the backup line.",
+	}, nil, function()
+		if not tvStarted and not liftTapped then
+			liftTapped = true
+			local liftPart = interact:FindFirstChild("LiftDoor")
+			if liftPart and liftPart:IsA("BasePart") then
+				SoundUtil.playOnce(liftPart, "KolusuSettle", { Volume = 0.45, RollOffMaxDistance = 30 })
+			end
 		end
 	end)
 	addPrompt("WallClock", "Look", "Wall clock", {
 		"The clock is stopped at 1:30 AM. The glass is fogged from the inside.",
 		"1:30 AM — the exact minute Flat 404 went silent.",
 	}, nil, function(player)
-		if tvStarted and math.random() < 0.35 then
+		if not Config.Story.Guided and tvStarted and Ghost.isHunting() and math.random() < 0.35 then
 			State.scare(player, "spotted")
 		end
 	end)
@@ -234,19 +247,32 @@ local function setupLamp()
 
 	prompt.PromptButtonHoldBegan:Connect(function(player)
 		holdStart[player] = os.clock()
+		holdingLamp[player] = true
 		local now = os.clock()
-		if canLight(player) and now - (lastAlarm[player] or 0) >= Config.Lamp.AlarmCooldownSeconds then
-			lastAlarm[player] = now
-			Noise.emit(lamp.Position, Config.Noise.Lamp)
-			State.notifyAll("Someone is lighting the lamp... she can hear it!", "warn")
+		if canLight(player) then
+			local catchCfg = Config.Catch or {}
+			player:SetAttribute("LampGraceUntil", workspace:GetServerTimeNow() + (catchCfg.LampStartGraceSeconds or 3))
+			Ghost.onLampHold(lamp.Position)
+			if now - (lastAlarm[player] or 0) >= Config.Lamp.AlarmCooldownSeconds then
+				lastAlarm[player] = now
+				Noise.emit(lamp.Position, Config.Noise.Lamp)
+				State.notifyAll("Someone is lighting the lamp... she can hear it!", "warn")
+			end
 		end
+	end)
+	prompt.PromptButtonHoldEnded:Connect(function(player)
+		holdingLamp[player] = nil
+		player:SetAttribute("LampGraceUntil", nil)
 	end)
 	Players.PlayerRemoving:Connect(function(player)
 		holdStart[player] = nil
 		lastAlarm[player] = nil
+		holdingLamp[player] = nil
 	end)
 
 	prompt.Triggered:Connect(function(player)
+		holdingLamp[player] = nil
+		player:SetAttribute("LampGraceUntil", nil)
 		local started = holdStart[player]
 		holdStart[player] = nil
 		if State.get("Phase") ~= "Playing" or roundOver or lampLit or player:GetAttribute("Downed") then
@@ -284,22 +310,37 @@ local function box(done: boolean): string
 end
 
 local function updateObjectives()
+	local tvDone = State.get("TVDone") == true
+	local channelName = (Config.Story and Config.Story.ChannelName) or "Nizhal TV"
+	local guided = Config.Story and Config.Story.Guided == true
+	State.set("UrgentObjective", if tvDone then table.concat(RoutineManager.urgentLines(), "\n") else "")
 	if not tvStarted then
 		State.set(
 			"Objective",
-			"[  ] Go inside Flat 404\n[  ] Look around your new home\n\nThe power is out. Press F for your phone torch."
+			"[  ] Step inside Flat 404\n[  ] Look around before 9:00 PM\n\nThe power is out. Press F for your phone torch."
 		)
 		return
 	end
-	-- her routines (the key and the oil are always two of them), then the lamp
+	if not tvDone then
+		State.set(
+			"Objective",
+			"[  ] Watch the TV in the hall\n\n" .. channelName .. " is playing on its own."
+		)
+		return
+	end
 	local lines = RoutineManager.lines()
-	table.insert(lines, box(Items.has("Matches")) .. "Find a matchbox")
-	table.insert(lines, box(lampLit) .. "Light the pooja lamp before 12:00 AM")
-	if not RoutineManager.allDone() then
+	if guided and #lines == 0 and not RoutineManager.allDone() then
+		table.insert(lines, "[  ] Listen to the flat")
+	end
+	if not guided or RoutineManager.allDone() then
+		table.insert(lines, box(Items.has("Matches")) .. "Find a matchbox (check the hall wall with C)")
+		table.insert(lines, box(lampLit) .. "Light the kuthu vilakku before 12:00 AM")
+	end
+	if not guided and not RoutineManager.allDone() then
 		table.insert(lines, "The pooja room opens when all her routines are done.")
 	end
 	table.insert(lines, "")
-	table.insert(lines, "C: phone camera. Gold glow = her routines.")
+	table.insert(lines, "C: phone camera. Gold glow = current step.")
 	State.set("Objective", table.concat(lines, "\n"))
 end
 
@@ -326,8 +367,10 @@ local function resetWorld()
 	Lights.setPoojaLamp(false)
 	TV.off()
 	Noise.clear()
-	Items.spawnRound(roundFolder)
-	RoutineManager.pick(#Players:GetPlayers()) -- after the items: the key and oil routines glow them
+	local pCount = math.max(1, #Players:GetPlayers())
+	local guided = Config.Story and Config.Story.Guided == true
+	Items.spawnRound(roundFolder, { preferStoreOil = guided and pCount <= 3 })
+	RoutineManager.pick(pCount) -- after the items: the key and oil routines glow them
 	StoreShift.reset()
 	nightNumber += 1
 	reviveToken += 1
@@ -336,8 +379,13 @@ local function resetWorld()
 	roundOver = false
 	roundResult = ""
 	clockSkip = 0
+	nextPhantomAt = math.huge
+	table.clear(holdingLamp)
+	State.set("NightPhase", 1)
 	State.set("TVDone", false)
 	State.set("LockedIn", false)
+	State.set("CutsceneBuffer", false)
+	State.set("UrgentObjective", "")
 	State.set("ReviveUntil", 0)
 	-- The last routine unlocks it (RoutineManager.Done below); the key alone is not enough.
 	Doors.setLocked("Door_Pooja", true, "Locked. Paati always kept the key somewhere cold...", function()
@@ -360,38 +408,73 @@ local function runTVEvent()
 	State.set("LockedIn", true)
 	updateObjectives()
 
-	-- Anyone still outside gets pulled in, then the front door slams.
-	for _, player in Players:GetPlayers() do
+	local interact = map:FindFirstChild("Interact")
+	local tvScreen = interact and interact:FindFirstChild("TVScreen") :: BasePart?
+	local dressing = map:FindFirstChild("Dressing")
+	local sofa = dressing and dressing:FindFirstChild("WoodenSofa")
+	local decor = map:FindFirstChild("Decor")
+	local sofaBack = decor and decor:FindFirstChild("SofaBack")
+	local spawn = markers:FindFirstChild("Spawn_Hall") :: BasePart?
+
+	-- Pull anyone outside the hall TV area into the hall facing the CRT, then bolt Door_Front.
+	local story = Config.Story
+	local viewPos: Vector3? = if tvScreen then tvScreen.Position + tvScreen.CFrame.LookVector * story.TVViewDistance else nil
+	local lookTarget = if tvScreen then tvScreen.Position else Vector3.zero
+	for i, player in Players:GetPlayers() do
 		local character = player.Character
 		local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
-		if root and not isInsideFlat(root.Position) then
-			local spawn = markers:FindFirstChild("Spawn_Hall") :: BasePart?
-			if spawn then
-				Hide.leave(player)
-				character:PivotTo(spawn.CFrame + Vector3.new(math.random(-3, 3), 3, math.random(-3, 3)))
-				State.notify(player, "Something pulled you inside...", "scare")
+		if root and not player:GetAttribute("Downed") then
+			Hide.leave(player)
+			local right = if tvScreen then tvScreen.CFrame.RightVector else Vector3.zAxis
+			local spread = right * ((i - (#Players:GetPlayers() + 1) / 2) * story.TVPlayerSpacing)
+			local dest = if viewPos
+				then Vector3.new(viewPos.X, 3, viewPos.Z) + spread
+				elseif spawn then spawn.Position + Vector3.new(math.random(-2, 2), 3, math.random(-2, 2))
+				else nil
+			if dest then
+				local flatLook = Vector3.new(lookTarget.X, dest.Y, lookTarget.Z)
+				character:PivotTo(CFrame.lookAt(dest, flatLook))
+				State.notify(player, "The unplugged TV is playing. Watch the screen.", "info")
 			end
 		end
 	end
 	Doors.setOpen("Door_Front", false)
-	Doors.setLocked("Door_Front", true, "It won't open. Something is holding it shut from outside.")
+	Doors.setLocked("Door_Front", true, "It won't open. A heavy bolt slides shut outside.")
 
-	State.notifyAll("The TV turned on by itself... but the power is out.", "scare")
-	Ghost.spawn() -- she is in her lair, silent, while the serial plays
-	TV.playSerial(TV.NIGHT1_SLIDES)
+	local channelName = (Config.Story and Config.Story.ChannelName) or "Nizhal TV"
+	State.notifyAll("The front door bolts from outside. " .. channelName .. " clicks on.", "scare")
+	Ghost.spawn() -- she is in her lair, silent, while the broadcast plays
+	local behindSofa: Vector3? = nil
+	if sofa and sofa:IsA("PVInstance") then
+		local sofaCF = sofa:GetPivot()
+		behindSofa = sofaCF.Position - sofaCF.LookVector * story.SofaOffset
+	elseif tvScreen and sofaBack and sofaBack:IsA("BasePart") then
+		behindSofa = sofaBack.Position + tvScreen.CFrame.LookVector * story.SofaOffset
+	elseif tvScreen then
+		behindSofa = tvScreen.Position + tvScreen.CFrame.LookVector * story.SofaFallbackDistance
+	end
+	TV.playSerial(TV.NIGHT1_SLIDES, function()
+		if behindSofa then
+			Scares.playSofaBeat(behindSofa, lookTarget)
+		end
+		State.notifyAll("Behind the sofa. Turn around or raise your phone camera (C).", "warn")
+	end)
 	if roundOver then
 		return
 	end
 	TV.static()
 	State.set("TVDone", true)
-	RoutineManager.begin() -- her routines can be done from now on
-	State.scareAll("tv_end")
+	RoutineManager.begin()
+	updateObjectives()
 	Ghost.activate()
-	Scares.start() -- small creepy things around the flat from now on
-	State.notifyAll("You hear anklets... kolusu. Valli is inside the flat.", "scare")
-	task.delay(4, function()
+	Scares.start() -- world scares only run in the gaps between steps
+	local phase = getPhase()
+	local minP = phase.PhantomMinSeconds or Config.Scares.MinPhantomSeconds
+	local maxP = phase.PhantomMaxSeconds or Config.Scares.MaxPhantomSeconds
+	nextPhantomAt = os.clock() + math.random(minP, maxP)
+	task.delay(4.5, function()
 		if not roundOver then
-			State.notifyAll("Tip: press C to raise your phone camera. It sees what your eyes can't.", "info")
+			State.notifyAll("Press C for your phone camera — it reveals what the dark hides.", "info")
 		end
 	end)
 end
@@ -406,11 +489,28 @@ local function playNight()
 	updateObjectives()
 	State.notifyAll("Night 1. Your family's new flat: 404. The power is out.", "info")
 
+	-- Opening film buffer: give players who watch the full film 45-60 s of calm exploration before 9:00 PM.
+	local bufferSeconds = if nightNumber == 1 and Config.Cutscene.Enabled then (Config.Night.CutsceneBufferSeconds or 0) else 0
+	if bufferSeconds > 0 then
+		State.set("CutsceneBuffer", true)
+		local bufferUntil = os.clock() + bufferSeconds
+		while not roundOver and clockSkip == 0 and os.clock() < bufferUntil do
+			if #Players:GetPlayers() == 0 then
+				finishRound("empty")
+				break
+			end
+			task.wait(0.2)
+		end
+		State.set("CutsceneBuffer", false)
+		if not roundOver and clockSkip == 0 then
+			State.notifyAll("Night 1. Your family's new flat: 404. The power is out.", "info")
+		end
+	end
+
 	local clock = Config.Night.StartMinutes
 	local acc = 0
 	local last = os.clock()
 	local beat10, beat11, beat1130 = false, false, false
-	local nextPhantomAt = math.huge
 	while not roundOver do
 		task.wait(0.2)
 		local now = os.clock()
@@ -428,29 +528,38 @@ local function playNight()
 		end
 		if not tvStarted and not roundOver and clock >= Config.Night.TVMinutes then
 			tvThread = task.spawn(runTVEvent)
-			nextPhantomAt = now + math.random(Config.Scares.MinPhantomSeconds, Config.Scares.MaxPhantomSeconds)
 		end
-		if tvStarted and not roundOver and now >= nextPhantomAt then
-			nextPhantomAt = now + math.random(Config.Scares.MinPhantomSeconds, Config.Scares.MaxPhantomSeconds)
+		if not Config.Story.Guided and State.get("TVDone") == true and not roundOver and now >= nextPhantomAt then
 			local candidates: { Player } = {}
 			for _, p in Players:GetPlayers() do
 				local root = p.Character and p.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
-				if root and not p:GetAttribute("Downed") and not p:GetAttribute("Hidden") and isInsideFlat(root.Position) then
+				if root and isInsideFlat(root.Position) and Scares.canFirePhantom(p) then
 					table.insert(candidates, p)
 				end
 			end
 			if #candidates > 0 then
-				State.scare(candidates[math.random(1, #candidates)], "phantom")
+				local victim = candidates[math.random(1, #candidates)]
+				State.scare(victim, "phantom")
+				Scares.recordPhantomScare(victim)
+				local phase = getPhase()
+				local minP = phase.PhantomMinSeconds or Config.Scares.MinPhantomSeconds
+				local maxP = phase.PhantomMaxSeconds or Config.Scares.MaxPhantomSeconds
+				nextPhantomAt = now + math.random(minP, maxP)
+			else
+				nextPhantomAt = now + (Config.Scares.RetrySeconds or 8)
 			end
 		end
 		if not beat10 and clock >= 22 * 60 then
 			beat10 = true
-			State.notifyAll("10:00 PM — The flat turns ice cold. Your breath fogs in the dark.", "scare")
+			State.set("NightPhase", 2)
+			State.notifyAll("10:00 PM — The flat turns ice cold. She is moving faster now.", "scare")
 		elseif not beat11 and clock >= 23 * 60 then
 			beat11 = true
-			State.notifyAll("11:00 PM — Channel 13 static swells. She is getting desperate.", "scare")
+			State.set("NightPhase", 3)
+			State.notifyAll("11:00 PM — " .. ((Config.Story and Config.Story.ChannelName) or "Nizhal TV") .. " static swells. Midnight is close!", "scare")
 		elseif not beat1130 and clock >= 23 * 60 + 30 then
 			beat1130 = true
+			TV.setStaticVolume(Config.Night.LateStaticVolume or 0.85)
 			State.notifyAll("11:30 PM — Thirty minutes until midnight. Light the kuthu vilakku!", "warn")
 		end
 		if clock >= Config.Night.EndMinutes then
@@ -478,13 +587,20 @@ local function endNight()
 		Lights.setFlatPower(true)
 		TV.off()
 		State.set("Title", "NIGHT 1 SURVIVED")
-		State.set("Subtitle", "The lamp burns. She is gone... for tonight.\nThe serial continues tomorrow at nine.")
+		State.set("Subtitle", "Paati's lamp burns. Valli settles... for tonight.\nBehind 403, a heavy bolt slides shut.")
+		task.delay(1.2, function()
+			local interact = map and map:FindFirstChild("Interact")
+			local door403 = interact and interact:FindFirstChild("NeighbourDoor_403")
+			if door403 and door403:IsA("BasePart") then
+				SoundUtil.playOnce(door403, "KnobTurn", { Volume = 0.7, RollOffMaxDistance = 120 })
+			end
+		end)
 	elseif roundResult == "midnight" then
 		State.set("Title", "MIDNIGHT")
-		State.set("Subtitle", "The lamp was never lit.\nThe serial has a new family now.")
+		State.set("Subtitle", "The wick stayed cold.\nFlat 404 keeps you until tomorrow.")
 	elseif roundResult == "caught" then
 		State.set("Title", "SHE TOOK EVERYONE")
-		State.set("Subtitle", "Channel 13 thanks you for watching 'Pudhu Veedu'.")
+		State.set("Subtitle", "404 went quiet again.\n" .. ((Config.Story and Config.Story.ChannelName) or "Nizhal TV") .. " hums on in the empty hall.")
 	end
 	if roundResult ~= "win" then
 		local m = Ghost.getModel()
@@ -575,9 +691,13 @@ function GameManager.start()
 	RoutineManager.init(map)
 	Admin.init()
 	Scares.init(map)
+	Scares.setExternalBusyCheck(function(player: Player): boolean
+		return RoutineManager.isPlayerBusy(player) or holdingLamp[player] == true
+	end)
 	setupFlavour()
 	setupLamp()
 
+	local lampPart = map:WaitForChild("Interact"):WaitForChild("PoojaLamp") :: BasePart
 	RoutineManager.Changed.Event:Connect(updateObjectives)
 	-- the last routine is done: the pooja room door unlocks (after its "done" message has been read)
 	RoutineManager.Done.Event:Connect(function()
@@ -587,10 +707,21 @@ function GameManager.start()
 				return
 			end
 			Doors.setLocked("Door_Pooja", false)
+			Items.setCanCollect("Matches", true)
+			local hints = Config.Story and Config.Story.StepHints
 			if Items.hasAll() then
-				State.notifyAll("Her evening is done. The pooja room door has unlocked: light the lamp!", "scare")
+				State.notifyAll(
+					(hints and hints.AfterChores_ReadyLamp)
+						or "Her evening is done. The pooja room door has unlocked: light the lamp!",
+					"scare"
+				)
+				Ghost.setFinale(lampPart.Position)
 			else
-				State.notifyAll("Her evening is done. The pooja room door has unlocked. Find the matchbox!", "info")
+				State.notifyAll(
+					(hints and hints.AfterChores_NeedMatches)
+						or "Her evening is done. Check the hall wall with your camera (C) for the matchbox!",
+					"info"
+				)
 			end
 			updateObjectives()
 		end)
@@ -602,6 +733,7 @@ function GameManager.start()
 			State.scareAll("pickup_all")
 			if RoutineManager.allDone() then
 				State.notifyAll("You have the key, oil, and matches! Light the kuthu vilakku — she is coming!", "scare")
+				Ghost.setFinale(lampPart.Position)
 			end
 		end
 	end)

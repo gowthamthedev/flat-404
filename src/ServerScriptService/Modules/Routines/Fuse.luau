@@ -32,6 +32,7 @@ function Fuse.Setup(ctx)
 
 	local wire = ctx.Items.spawnExtra("FuseWire")
 	ctx.glow(wire)
+	ctx.Items.setCanCollect("FuseWire", false)
 	-- the board's decor (tools/furnish.py fuse_board) is a folder of parts: glow the biggest one,
 	-- the board itself (one Highlight per part, and a screen shows at most 31)
 	local decor = ctx.map:FindFirstChild("Decor")
@@ -81,6 +82,10 @@ function Fuse.Setup(ctx)
 	ctx.whenItem("FuseWire", function()
 		handle.want(true)
 	end)
+end
+
+function Fuse.Begin(ctx)
+	ctx.Items.setCanCollect("FuseWire", true)
 end
 
 function Fuse.Cleanup(ctx)

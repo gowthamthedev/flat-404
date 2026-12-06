@@ -6,6 +6,7 @@
 -- whether it is on (attribute On); every client draws the flicker itself
 -- (ClientModules/LightFlicker.luau), so each player's "Reduce flashes" setting is respected.
 
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
@@ -136,10 +137,14 @@ function Lights.init(map: Instance)
 	end
 	Lights.setPoojaLamp(false)
 
-	-- Corridor tube lights randomly flicker on their own (old building wiring).
+	-- Corridor tube lights randomly flicker on their own (old building wiring; faster in later phases).
 	task.spawn(function()
 		while true do
-			task.wait(math.random(5, 14))
+			local phaseIdx = State.get("NightPhase") or 1
+			local phase = Config.Phases and Config.Phases[phaseIdx]
+			local minWait = (phase and phase.CorridorFlickerMin) or 5
+			local maxWait = (phase and phase.CorridorFlickerMax) or 14
+			task.wait(math.random(minWait, maxWait))
 			local corridor = {}
 			for _, lamp in lamps do
 				if lamp.corridor then
@@ -148,6 +153,40 @@ function Lights.init(map: Instance)
 			end
 			if #corridor > 0 then
 				flicker(corridor[math.random(1, #corridor)], 0.3 + math.random() * 0.9)
+			end
+		end
+	end)
+
+	-- Late-night flat ambient flicker (Phases 2 & 3: 10:00 PM+ pressure & panic).
+	task.spawn(function()
+		while true do
+			task.wait(2)
+			local phaseIdx = State.get("NightPhase") or 1
+			local phase = Config.Phases and Config.Phases[phaseIdx]
+			local interval = (phase and phase.FlatFlickerInterval) or 0
+			if interval > 0 and State.get("Phase") == "Playing" and State.get("TVDone") == true then
+				task.wait(math.max(1, interval * (0.7 + math.random() * 0.6) - 2))
+				if State.get("Phase") == "Playing" and State.get("TVDone") == true then
+					local flatLamps: { Lamp } = {}
+					local nearLamps: { Lamp } = {}
+					for _, lamp in lamps do
+						if not lamp.corridor then
+							table.insert(flatLamps, lamp)
+							for _, player in Players:GetPlayers() do
+								local char = player.Character
+								local r = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
+								if r and (r.Position - lamp.part.Position).Magnitude <= 28 then
+									table.insert(nearLamps, lamp)
+									break
+								end
+							end
+						end
+					end
+					local pool = if #nearLamps > 0 then nearLamps else flatLamps
+					if #pool > 0 then
+						flicker(pool[math.random(1, #pool)], 0.35 + math.random() * 0.65)
+					end
+				end
 			end
 		end
 	end)

@@ -24,15 +24,20 @@ The owner is new to Roblox Studio and Luau: explain changes in simple English, g
   Renaming a part in `build_place.py` means updating the matching Luau.
 - All floors are at y = 0; the ghost assumes one floor (`Ghost.toGround`).
 - Server owns state; clients read `ReplicatedStorage.GameState` attributes
-  (`Phase`, `Night`, `Clock`, `Objective`, `Items`, `Title`, `Subtitle`, `TVDone`, `LockedIn`, `FlatPower`, `Result`, `ReviveUntil`, `Raining`)
-  and player attributes (`TorchOn`, `Downed` [dead, waiting for a revive], `Hidden`, `HideSpot`, `GraceUntil`, `Carrying`, `BreathSearch`, `HandIn`, `SearchIncoming`, `ReduceFlashes`, `IsAdmin`).
-  RemoteEvents live in `ReplicatedStorage.Remotes` (`TorchToggle`, `Notify`, `Caught`, `Revived`, `Scare`, `SetSetting`, `BackToLobby`, `Breath`, `ReviveRequest`, `LeaveHide`, `AdminCommand`, `WorldScare`).
-- `Config.Scares` is the older phantom-face / spotted-scare timing (GameManager, Ghost); the world scares use `Config.WorldScares`. Don't define a Config table twice: the second silently replaces the first.
+  (`Phase`, `Night`, `NightPhase`, `Clock`, `CutsceneBuffer`, `Objective`, `UrgentObjective`, `Items`, `Title`, `Subtitle`, `TVDone`, `LockedIn`, `FlatPower`, `Result`, `ReviveUntil`, `Raining`)
+  and player attributes (`TorchOn`, `Downed` [dead, waiting for a revive], `Hidden`, `HideSpot`, `GraceUntil`, `LampGraceUntil`, `StunUntil`, `Struggling`, `StruggleProgress`, `StruggleUntil`, `Carrying`, `BreathSearch`, `HandIn`, `SearchIncoming`, `ReduceFlashes`, `IsAdmin`).
+  RemoteEvents live in `ReplicatedStorage.Remotes` (`TorchToggle`, `Notify`, `Caught`, `Revived`, `Scare`, `SetSetting`, `BackToLobby`, `Breath`, `ReviveRequest`, `LeaveHide`, `AdminCommand`, `WorldScare` [server->client triggers Mirror/Whisper/Peek; client->server reports `"showing"`/`"done"`/`"missed"`], `StruggleTap` [client->server mash while `Struggling`]).
+- `Config.Scares` is the older phantom-face / spotted-scare timing (GameManager, Ghost); the world scares use `Config.WorldScares`; the guided Night 1 step order, TV-to-sofa beat, and per-step scripted beats live in `Config.Story`; the 10:00 PM / 11:00 PM 3-phase escalation numbers live in `Config.Phases`; grab wind-up, warning grabs, struggle, and grace timings live in `Config.Catch`. Don't define a Config table twice: the second silently replaces the first.
 - Door parts carry attribute `ClosedCFrame` (set by `Doors.luau`): the doorway (X = width, hinge on -X, swings open to -Z). The client peek uses it.
 - Anything tagged `CameraOnly` (ghost parts, wall writing SurfaceGuis) is shown by `Effects.luau` only while the phone camera is up
   or the ghost model has attribute `Manifest = true`.
 - Front of a part = its -Z face; `build_place.py` `FACE` gives the yaw so the Front face points N/S/E/W.
 - Skip macOS `._*` files (this project lives on an exFAT drive).
+
+## Guided Night 1
+- In Explorer, `ReplicatedStorage → Shared → Config` contains `Config.Story`. Solo story order is Key, Milk, Clock, Homework, Washing, Oil, then Matchbox and PoojaLamp. Add Garland for 2–4 players, TVPicture for 3–4, and Fuse for 4.
+- `ServerScriptService → Modules → RoutineManager` gates prompts, clues and pickups. `Scares` coordinates beats and short transition cues. `Ghost` starts hunting after Clock. The CRT is **Nizhal TV**, playing *Pudhu Veedu*. Valli’s lesson time is 8:30 PM, the historical outage is 1:30 AM, and midnight is the gameplay deadline.
+- `StarterPlayer → StarterPlayerScripts → ClientModules → Footsteps` plays floor-specific sounds for all players. Its Studio source is mirrored locally.
 
 ## Checks before handing back
 - `luau-compile --null <file>` on changed Luau files (syntax).

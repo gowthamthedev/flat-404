@@ -66,6 +66,26 @@ local generation = 0 -- bumps on every spawn/despawn so old threads stop
 local searchToken = 0 -- bumps on every search start/cancel so old search threads cannot collide
 local debugFrozen = false
 local lastSpottedScare: { [Player]: number } = {}
+local searchedThisNight: { [Player]: boolean } = {}
+local struggledThisNight: { [Player]: boolean } = {}
+local guaranteedTarget: Player? = nil
+local finalePos: Vector3? = nil
+local rushingLamp = false
+local approachBackoffUntil = 0
+local grabTarget: Player? = nil
+local grabStarted = 0
+local struggleTarget: Player? = nil
+local struggleToken = 0
+local struggleTaps = 0
+local struggleLastTap = 0
+local hunting = false -- false in early guided steps (stalks/appears only); true once HuntAfterStep finishes
+local sofaStalkToken = 0
+local BUSY_STATES = { SofaStalk = true, Chase = true, Extract = true, Approach = true, Search = true, Struggle = true }
+
+local function getPhase(): { [string]: any }
+	local idx = State.get("NightPhase") or 1
+	return (Config.Phases and Config.Phases[idx]) or {}
+end
 -- Her head (the Mohini model's "Head" meshes): turned about the neck for sudden twitches.
 type HeadRig = { neck: CFrame, parts: { { part: BasePart, offset: CFrame } } }
 local headRig: HeadRig? = nil
@@ -302,6 +322,12 @@ local function setBrain(newState: string)
 	if brainState == "Search" and newState ~= "Search" then
 		searchToken += 1
 	end
+	if newState ~= "Investigate" then
+		rushingLamp = false
+	end
+	if newState ~= "Investigate" and newState ~= "Approach" and newState ~= "Search" then
+		guaranteedTarget = nil
+	end
 	-- Leaving her walk-up / search: the hidden player stops seeing her body
 	if searchVictim and newState ~= "Approach" and newState ~= "Extract" and newState ~= "Search" then
 		searchVictim:SetAttribute("SearchIncoming", nil)
@@ -315,8 +341,9 @@ local function setBrain(newState: string)
 		kolusu.PlaybackSpeed = if newState == "Chase" then 1.5
 			elseif newState == "Investigate" then 1.15
 			elseif newState == "Approach" then 0.8 -- slow, heavy steps up to your hiding spot
+			elseif newState == "SofaStalk" then 0.75
 			else 1
-		if newState == "Vanished" or newState == "Idle" then
+		if newState == "Vanished" or newState == "Idle" or newState == "SofaStalk" then
 			kolusu:Stop()
 		elseif not kolusu.IsPlaying then
 			kolusu:Play()
@@ -342,6 +369,23 @@ local function canTarget(player: Player): boolean
 	local character = player.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 	return humanoid ~= nil and humanoid.Health > 0 and getRoot(player) ~= nil
+end
+
+local function canGrab(player: Player): boolean
+	if State.get("TVDone") ~= true or State.get("CutsceneBuffer") == true then
+		return false
+	end
+	if not canTarget(player) then
+		return false
+	end
+	if player:GetAttribute("Struggling") == true then
+		return false
+	end
+	local now = workspace:GetServerTimeNow()
+	if (player:GetAttribute("StunUntil") or 0) > now or (player:GetAttribute("LampGraceUntil") or 0) > now then
+		return false
+	end
+	return true
 end
 
 local function eyePos(): Vector3
@@ -424,15 +468,27 @@ local function updateReach()
 	end
 	lastReachSend = now
 	local point: Vector3? = nil
-	local r = if brainState == "Chase" and target and canTarget(target) then getRoot(target) else nil
-	if r and now - lastSeen < 1 and (r.Position - eyePos()).Magnitude <= rc.Distance then
-		point = r.Position + Vector3.new(0, 0.8, 0) -- chest height
-	end
-	-- Searching a hiding spot: her real arm reaches in while her hand is "in" (Hide.search sets HandIn)
-	if brainState == "Search" and target and target:GetAttribute("HandIn") == true then
-		local tr = getRoot(target)
-		if tr then
-			point = tr.Position
+	if grabTarget and grabTarget.Parent then
+		local gr = getRoot(grabTarget)
+		if gr then
+			point = gr.Position + Vector3.new(0, 0.8, 0)
+		end
+	elseif brainState == "Struggle" and struggleTarget and struggleTarget.Parent then
+		local sr = getRoot(struggleTarget)
+		if sr then
+			point = sr.Position
+		end
+	else
+		local r = if brainState == "Chase" and target and canTarget(target) then getRoot(target) else nil
+		if r and now - lastSeen < 1 and (r.Position - eyePos()).Magnitude <= rc.Distance then
+			point = r.Position + Vector3.new(0, 0.8, 0) -- chest height
+		end
+		-- Searching a hiding spot: her real arm reaches in while her hand is "in" (Hide.search sets HandIn)
+		if brainState == "Search" and target and target:GetAttribute("HandIn") == true then
+			local tr = getRoot(target)
+			if tr then
+				point = tr.Position
+			end
 		end
 	end
 	if model:GetAttribute("ReachAt") ~= point then
@@ -507,41 +563,99 @@ local function pickWander()
 	if #wanderPoints == 0 then
 		return
 	end
+	local pool = wanderPoints
+	if finalePos then
+		local radius = Config.Lamp.FinalePatrolRadius or 42
+		local near = {}
+		for _, p in wanderPoints do
+			if (flat(p) - flat(finalePos)).Magnitude <= radius then
+				table.insert(near, p)
+			end
+		end
+		if #near > 0 then
+			pool = near
+		end
+	end
 	for _ = 1, 4 do
-		local p = wanderPoints[math.random(1, #wanderPoints)]
+		local p = pool[math.random(1, #pool)]
 		if (flat(p) - flat(groundPos)).Magnitude > 10 then
 			goTo(p, true)
 			return
 		end
 	end
-	goTo(wanderPoints[math.random(1, #wanderPoints)], true)
+	goTo(pool[math.random(1, #pool)], true)
 end
 
 local function speedForState(): number
+	local p = getPhase()
 	if brainState == "Chase" or brainState == "Extract" then
-		return cfg.ChaseSpeed
+		return p.ChaseSpeed or cfg.ChaseSpeed
 	elseif brainState == "Investigate" then
-		return cfg.InvestigateSpeed
+		if rushingLamp then
+			return Config.Lamp.RushSpeed or p.ChaseSpeed or cfg.ChaseSpeed
+		end
+		return p.InvestigateSpeed or cfg.InvestigateSpeed
 	end
-	return cfg.WanderSpeed
+	return p.WanderSpeed or cfg.WanderSpeed
 end
 
 -- CATCHING -------------------------------------------------------------------
 
-local function catch(player: Player)
-	if player:GetAttribute("AdminGod") == true then
+local function clearStruggleState(player: Player?)
+	if not player or not player.Parent then
 		return
 	end
-	if brainState == "Vanished" or not model then
+	player:SetAttribute("Struggling", nil)
+	player:SetAttribute("StruggleProgress", nil)
+	player:SetAttribute("StruggleUntil", nil)
+	local r = getRoot(player)
+	if r and r.Anchored and not player:GetAttribute("Downed") and not player:GetAttribute("Hidden") then
+		r.Anchored = false
+	end
+end
+
+local function shovePlayer(player: Player, fromPos: Vector3, distance: number)
+	local victimRoot = getRoot(player)
+	if not victimRoot then
+		return
+	end
+	if victimRoot.Anchored and not player:GetAttribute("Downed") and not player:GetAttribute("Hidden") then
+		victimRoot.Anchored = false
+	end
+	local delta = flat(victimRoot.Position) - flat(fromPos)
+	local dir = if delta.Magnitude > 0.05 then delta.Unit else -facing
+	if dir.Magnitude < 0.05 then
+		dir = Vector3.new(0, 0, -1)
+	end
+	local ignore: { Instance } = {}
+	if player.Character then
+		table.insert(ignore, player.Character)
+	end
+	if model then
+		table.insert(ignore, model)
+	end
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = ignore
+	params.RespectCanCollide = true
+	local hit = workspace:Raycast(victimRoot.Position, dir * distance, params)
+	local travel = if hit then math.max(0, hit.Distance - 2) else distance
+	local dest = victimRoot.Position + dir * travel
+	victimRoot.AssemblyLinearVelocity = Vector3.zero
+	victimRoot.CFrame = CFrame.new(dest) * victimRoot.CFrame.Rotation
+end
+
+local function vanish(player: Player?, manifestSeconds: number?)
+	if not model then
 		return
 	end
 	searchToken += 1
+	grabTarget = nil
 	local myGeneration = generation
 	setBrain("Vanished")
 	target = nil
 	waypoints = {}
-	-- Snap to face the victim so the jumpscare camera is always dead-on
-	local victimRoot = getRoot(player)
+	local victimRoot = if player then getRoot(player) else nil
 	if victimRoot then
 		local look = flat(victimRoot.Position) - flat(groundPos)
 		if look.Magnitude > 0.05 then
@@ -553,9 +667,8 @@ local function catch(player: Player)
 		model:SetAttribute("ReachAt", victimRoot.Position) -- clients throw both arms at her victim
 	end
 	placeModel(0)
-	PlayerService.down(player, model)
 
-	task.delay(1.8, function()
+	task.delay(manifestSeconds or 1.8, function()
 		if generation ~= myGeneration or not model or brainState ~= "Vanished" then
 			return
 		end
@@ -563,10 +676,10 @@ local function catch(player: Player)
 		model:SetAttribute("ReachAt", nil)
 		-- Vanish to a random spot far from her victim
 		local best, bestDist = lairPos, -1
-		local victimRoot = getRoot(player)
+		local vr = if player then getRoot(player) else nil
 		for _ = 1, 6 do
 			local p = wanderPoints[math.random(1, math.max(1, #wanderPoints))] or lairPos
-			local d = if victimRoot then (flat(p) - flat(victimRoot.Position)).Magnitude else 0
+			local d = if vr then (flat(p) - flat(vr.Position)).Magnitude else 0
 			if d > bestDist then
 				best, bestDist = p, d
 			end
@@ -579,6 +692,97 @@ local function catch(player: Player)
 			pickWander()
 		end
 	end)
+end
+
+local function catch(player: Player)
+	if player:GetAttribute("AdminGod") == true then
+		return
+	end
+	if brainState == "Vanished" or not model then
+		return
+	end
+	clearStruggleState(player)
+	vanish(player, 1.8)
+	PlayerService.down(player, model)
+end
+
+local function handleGrab(player: Player)
+	if player:GetAttribute("AdminGod") == true then
+		return
+	end
+	if PlayerService.isDowned(player) or brainState == "Vanished" or brainState == "Struggle" or not model or not active then
+		return
+	end
+	if State.get("TVDone") ~= true or State.get("CutsceneBuffer") == true then
+		return
+	end
+	local catchCfg = Config.Catch or {}
+	local clock = State.get("Clock") or 0
+	local graceSeconds = catchCfg.GraceSeconds or 5
+
+	-- Before 10:00 PM: never downs; warning flash + shove + short stun + vanish.
+	if clock < 22 * 60 then
+		State.scare(player, "warning_grab", model)
+		shovePlayer(player, groundPos, catchCfg.ShoveDistance or 8)
+		local serverNow = workspace:GetServerTimeNow()
+		player:SetAttribute("StunUntil", serverNow + (catchCfg.StunSeconds or 1.5))
+		player:SetAttribute("GraceUntil", serverNow + graceSeconds)
+		State.notify(player, "She shoved you back and vanished... she is only testing you.", "scare")
+		vanish(player, 0.9)
+		return
+	end
+
+	-- From 10:00 PM: each player's first grab of the night is a mash struggle.
+	if not struggledThisNight[player] then
+		struggledThisNight[player] = true
+		struggleToken += 1
+		local myStruggle = struggleToken
+		local myGeneration = generation
+		struggleTarget = player
+		struggleTaps = 0
+		struggleLastTap = 0
+		grabTarget = nil
+		searchToken += 1
+		setBrain("Struggle")
+		target = nil
+		waypoints = {}
+		local victimRoot = getRoot(player)
+		if victimRoot then
+			local look = flat(victimRoot.Position) - flat(groundPos)
+			if look.Magnitude > 0.05 then
+				facing = look.Unit
+			end
+			victimRoot.AssemblyLinearVelocity = Vector3.zero
+			victimRoot.Anchored = true
+		end
+		model:SetAttribute("Manifest", true)
+		if rigged and victimRoot then
+			model:SetAttribute("ReachAt", victimRoot.Position)
+		end
+		placeModel(0)
+		if root then
+			SoundUtil.playOnce(root, "JumpscareScream", { Volume = 0.9, RollOffMinDistance = 12, RollOffMaxDistance = 70 })
+		end
+		local duration = catchCfg.StruggleSeconds or 2.5
+		player:SetAttribute("Struggling", true)
+		player:SetAttribute("StruggleProgress", 0)
+		player:SetAttribute("StruggleUntil", workspace:GetServerTimeNow() + duration)
+		State.notify(player, "She has you! Mash E (or tap) to break free!", "scare")
+		task.delay(duration, function()
+			if generation == myGeneration and struggleToken == myStruggle and struggleTarget == player and brainState == "Struggle" then
+				struggleTarget = nil
+				clearStruggleState(player)
+				if player.Parent and State.get("Phase") == "Playing" and player:GetAttribute("AdminGod") ~= true then
+					catch(player)
+				else
+					vanish(nil, 0.5)
+				end
+			end
+		end)
+		return
+	end
+
+	catch(player)
 end
 
 -- SEARCHING A HIDING SPOT -----------------------------------------------------
@@ -613,10 +817,17 @@ local function startSearch(victim: Player, reaches: number, noAbort: boolean): b
 
 		local ok, found = pcall(function(): boolean
 			-- She stands right outside first: the hidden player sees her feet and hears her kolusu stop
-			task.wait(Config.Breath.StandSeconds or 1.6)
+			local standUntil = os.clock() + (Config.Breath.StandSeconds or 1.6)
+			while os.clock() < standUntil do
+				if not searchStillActive() or not victim.Parent or not victim:GetAttribute("Hidden") then
+					return false
+				end
+				task.wait(0.1)
+			end
 			if not searchStillActive() or not victim.Parent or not victim:GetAttribute("Hidden") then
 				return false
 			end
+			searchedThisNight[victim] = true
 			return Hide.search(victim, reaches, function()
 				return not noAbort and Noise.heardBy(groundPos, since) ~= nil
 			end, function()
@@ -657,7 +868,7 @@ local function startSearch(victim: Player, reaches: number, noAbort: boolean): b
 				return
 			end
 			Hide.leave(victim)
-			catch(victim)
+			handleGrab(victim)
 			return
 		end
 		-- You held on. She goes to whatever she heard, or looks around here.
@@ -672,11 +883,14 @@ end
 -- BRAIN (runs every ThinkInterval) ------------------------------------------
 
 local function think()
-	if debugFrozen or not active or brainState == "Vanished" or brainState == "Idle" or not model then
+	if debugFrozen or not active or brainState == "Vanished" or brainState == "Idle" or brainState == "Struggle" or not model then
 		return
 	end
-	if brainState == "Search" then
-		return -- Hide.search is running: she just stands there, reaching in
+	if State.get("TVDone") ~= true or State.get("CutsceneBuffer") == true then
+		return
+	end
+	if brainState == "Search" or brainState == "SofaStalk" then
+		return -- Hide.search or TV sofa reveal is running: she stands still right there
 	end
 	local myGeneration, mySearch = generation, searchToken
 	local function thinkInterrupted(): boolean
@@ -687,163 +901,233 @@ local function think()
 			or searchToken ~= mySearch
 			or brainState == "Vanished"
 			or brainState == "Search"
+			or brainState == "Struggle"
 			or brainState == "Idle"
 	end
 	local now = os.clock()
 	local eye = eyePos()
+	local phase = getPhase()
 
-	-- 1) Can she SEE anyone?
-	local seen: Player? = nil
-	local seenDist = math.huge
-	for _, player in Players:GetPlayers() do
-		if canTarget(player) then
-			local r = getRoot(player) :: BasePart
-			local d = (r.Position - eye).Magnitude
-			local range = if player:GetAttribute("TorchOn") then cfg.TorchSightRange else cfg.SightRange
-			-- Chasing someone? Prefer to keep chasing them.
-			if player == target then
-				d -= 6
-			end
-			if d < range and d < seenDist and hasLineOfSight(eye, r.Position) then
-				seen, seenDist = player, d
+	-- Early guided steps (before HuntAfterStep): she only stalks and flickers lights; no chasing or searching.
+	if hunting then
+		-- 1) Can she SEE anyone?
+		local seen: Player? = nil
+		local seenDist = math.huge
+		local baseSight = phase.SightRange or cfg.SightRange
+		local torchSight = phase.TorchSightRange or cfg.TorchSightRange
+		for _, player in Players:GetPlayers() do
+			if canTarget(player) then
+				local r = getRoot(player) :: BasePart
+				local d = (r.Position - eye).Magnitude
+				local range = if player:GetAttribute("TorchOn") then torchSight else baseSight
+				-- Chasing someone? Prefer to keep chasing them.
+				if player == target then
+					d -= 6
+				end
+				if d < range and d < seenDist and hasLineOfSight(eye, r.Position) then
+					seen, seenDist = player, d
+				end
 			end
 		end
-	end
 
-	if seen then
-		if target ~= seen or brainState ~= "Chase" then
-			SoundUtil.playOnce(root :: BasePart, "Whisper", { Volume = 0.9 })
-			if now - (lastSpottedScare[seen] or 0) >= Config.Scares.SpottedCooldownSeconds then
-				lastSpottedScare[seen] = now
-				State.scare(seen, "spotted", model)
+		if seen then
+			if target ~= seen or brainState ~= "Chase" then
+				SoundUtil.playOnce(root :: BasePart, "Whisper", { Volume = 0.9 })
+				if now - (lastSpottedScare[seen] or 0) >= Config.Scares.SpottedCooldownSeconds then
+					lastSpottedScare[seen] = now
+					State.scare(seen, "spotted", model)
+				end
 			end
-		end
-		target = seen
-		lastSeen = now
-		lastSeenPos = (getRoot(seen) :: BasePart).Position
-		setBrain("Chase")
-	elseif brainState == "Chase" and target then
-		-- Lost sight. Did they just hide right in front of her?
-		if target:GetAttribute("Hidden") then
-			local exitPos = Hide.getExitPosition(target)
-			if exitPos and lastSeenPos and (flat(lastSeenPos) - flat(groundPos)).Magnitude <= cfg.ExtractDistance and now - lastSeen < 1.5 then
-				setBrain("Extract")
-				State.scare(target, "extract", model)
-				State.notify(target, "She saw you hide. Hold your breath!", "scare")
-				searchVictim = target
-				target:SetAttribute("SearchIncoming", true)
-				goTo(exitPos, true)
-			else
+			target = seen
+			lastSeen = now
+			lastSeenPos = (getRoot(seen) :: BasePart).Position
+			setBrain("Chase")
+		elseif brainState == "Chase" and target then
+			-- Lost sight. Did they just hide right in front of her?
+			if target:GetAttribute("Hidden") then
+				local exitPos = Hide.getExitPosition(target)
+				if exitPos and lastSeenPos and (flat(lastSeenPos) - flat(groundPos)).Magnitude <= cfg.ExtractDistance and now - lastSeen < 1.5 then
+					setBrain("Extract")
+					State.scare(target, "extract", model)
+					State.notify(target, "She saw you hide. Hold your breath!", "scare")
+					searchVictim = target
+					target:SetAttribute("SearchIncoming", true)
+					goTo(exitPos, true)
+				else
+					setBrain("Investigate")
+					goTo(lastSeenPos or groundPos, true)
+				end
+			elseif now - lastSeen > cfg.LoseTargetSeconds or not canTarget(target) then
 				setBrain("Investigate")
 				goTo(lastSeenPos or groundPos, true)
-			end
-		elseif now - lastSeen > cfg.LoseTargetSeconds or not canTarget(target) then
-			setBrain("Investigate")
-			goTo(lastSeenPos or groundPos, true)
-			target = nil
-		end
-	end
-
-	if thinkInterrupted() then
-		return
-	end
-
-	-- 2) Can she HEAR anything? (only if she isn't busy hunting)
-	if brainState ~= "Chase" and brainState ~= "Extract" and brainState ~= "Approach" then
-		local heard = Noise.heardBy(groundPos, lastNoiseCheck)
-		if heard then
-			setBrain("Investigate")
-			goTo(heard, true)
-			lingerUntil = 0
-		end
-	end
-	lastNoiseCheck = now
-
-	if thinkInterrupted() then
-		return
-	end
-
-	-- 3) Act on the current state
-	if brainState == "Chase" and target then
-		-- Track them live only while she can see them; after that she heads
-		-- for where she last saw them, so breaking line of sight matters.
-		local r = getRoot(target)
-		if seen == target and r then
-			goTo(r.Position)
-		elseif lastSeenPos then
-			goTo(lastSeenPos)
-		end
-	elseif brainState == "Extract" and target then
-		if not target.Parent then
-			target = nil -- they left the game
-			setBrain("Wander")
-		elseif not target:GetAttribute("Hidden") then
-			setBrain("Chase") -- they came out on their own
-		elseif reachedGoal(4) then
-			if not startSearch(target, Config.Breath.ExtractReaches or 3, true) then
 				target = nil
+			end
+		end
+
+		if thinkInterrupted() then
+			return
+		end
+
+		-- 2) Can she HEAR anything? (only if she isn't busy hunting or walking to guaranteed search)
+		if brainState ~= "Chase" and brainState ~= "Extract" and brainState ~= "Approach" and not guaranteedTarget then
+			local heard = Noise.heardBy(groundPos, lastNoiseCheck, phase.HearingScale)
+			if heard then
+				rushingLamp = finalePos ~= nil and (flat(heard) - flat(finalePos :: Vector3)).Magnitude <= 10
 				setBrain("Investigate")
+				goTo(heard, true)
 				lingerUntil = 0
 			end
-			return
-		elseif #waypoints == 0 then
-			target = nil -- can't reach the hiding spot; give up
-			setBrain("Investigate")
 		end
-	elseif brainState == "Approach" and target then
-		-- Walking slowly up to an occupied hiding spot she found while looking around
-		if not target.Parent or not target:GetAttribute("Hidden") then
-			target = nil
-			setBrain("Investigate")
-			lingerUntil = 0
-		elseif reachedGoal(3) then
-			if not startSearch(target, approachReaches, false) then
-				target = nil
-				setBrain("Investigate")
-				lingerUntil = 0
-			end
+		lastNoiseCheck = now
+
+		if thinkInterrupted() then
 			return
-		elseif #waypoints == 0 then
-			target = nil -- can't reach the spot; give up
-			setBrain("Investigate")
-			lingerUntil = 0
 		end
-	elseif brainState == "Investigate" then
-		if reachedGoal(3) or #waypoints == 0 then
-			if lingerUntil == 0 then
-				lingerUntil = now + 2.5 -- look around for a moment
-				-- Someone hiding right here? Sometimes she checks.
-				local hidden = Hide.occupantNear(groundPos, Config.Breath.SearchRadius or 9)
+
+		-- 2b) Guaranteed hold-breath search once per player per night when they hide after GuaranteedClockMinutes
+		if guaranteedTarget and (not guaranteedTarget.Parent or not Hide.isHidden(guaranteedTarget)) then
+			guaranteedTarget = nil
+		end
+		if
+			(brainState == "Wander" or (brainState == "Investigate" and not rushingLamp and not guaranteedTarget))
+			and State.get("TVDone") == true
+			and (State.get("Clock") or 0) >= (Config.Breath.GuaranteedClockMinutes or 1280)
+			and now - lastSearchAt >= (Config.Breath.SearchCooldownSeconds or 15)
+		then
+			local serverNow = workspace:GetServerTimeNow()
+			local grace = Config.Breath.GuaranteedHideGraceSeconds or 4
+			local searchRadius = Config.Breath.SearchRadius or 12
+			for _, hp in Hide.getHiddenPlayers() do
+				local entered = Hide.getEnteredAt(hp)
 				if
-					hidden
-					and hidden:GetAttribute("AdminGod") ~= true
-					and now - lastSearchAt > (Config.Breath.SearchCooldownSeconds or 15)
-					and math.random() < (Config.Breath.SearchChance or 0.5)
+					not searchedThisNight[hp]
+					and hp:GetAttribute("AdminGod") ~= true
+					and (hp:GetAttribute("GraceUntil") or 0) <= serverNow
+					and entered
+					and now - entered >= grace
 				then
-					local exitPos = Hide.getExitPosition(hidden)
+					local exitPos = Hide.getExitPosition(hp)
 					if exitPos then
-						-- She walks up slowly (no teleport) so the hidden player watches her come
-						setBrain("Approach")
-						target = hidden
-						approachReaches = Config.Breath.Reaches or 2
-						searchVictim = hidden
-						hidden:SetAttribute("SearchIncoming", true)
-						goTo(exitPos, true)
-						return
+						if (flat(exitPos) - flat(groundPos)).Magnitude <= searchRadius and now >= approachBackoffUntil then
+							setBrain("Approach")
+							target = hp
+							approachReaches = Config.Breath.Reaches or 2
+							searchVictim = hp
+							hp:SetAttribute("SearchIncoming", true)
+							goTo(exitPos, true)
+							return
+						elseif (flat(exitPos) - flat(groundPos)).Magnitude > searchRadius then
+							guaranteedTarget = hp
+							setBrain("Investigate")
+							lingerUntil = 0
+							goTo(exitPos, true)
+							return
+						end
 					end
 				end
-			elseif now > lingerUntil then
-				lingerUntil = 0
-				setBrain("Wander")
-				pickWander()
 			end
 		end
-	elseif brainState == "Wander" then
+
+		-- 3) Act on the current state
+		if brainState == "Chase" and target then
+			local r = getRoot(target)
+			if seen == target and r then
+				goTo(r.Position)
+			elseif lastSeenPos then
+				goTo(lastSeenPos)
+			end
+		elseif brainState == "Extract" and target then
+			if not target.Parent then
+				target = nil -- they left the game
+				setBrain("Wander")
+			elseif not target:GetAttribute("Hidden") then
+				setBrain("Chase") -- they came out on their own
+			elseif reachedGoal(4) then
+				if not startSearch(target, Config.Breath.ExtractReaches or 3, true) then
+					target = nil
+					setBrain("Investigate")
+					lingerUntil = 0
+				end
+				return
+			elseif #waypoints == 0 then
+				target = nil -- can't reach the hiding spot; give up
+				setBrain("Investigate")
+			end
+		elseif brainState == "Approach" and target then
+			-- Walking slowly up to an occupied hiding spot she found while looking around
+			if not target.Parent or not target:GetAttribute("Hidden") then
+				target = nil
+				setBrain("Investigate")
+				lingerUntil = 0
+			elseif reachedGoal(3) then
+				if not startSearch(target, approachReaches, false) then
+					target = nil
+					setBrain("Investigate")
+					lingerUntil = 0
+				end
+				return
+			elseif #waypoints == 0 then
+				target = nil -- can't reach the spot; give up briefly so Investigate doesn't ping-pong
+				approachBackoffUntil = now + 5
+				setBrain("Investigate")
+				lingerUntil = 0
+			end
+		elseif brainState == "Investigate" then
+			if reachedGoal(3) or #waypoints == 0 then
+				rushingLamp = false
+				guaranteedTarget = nil
+				if lingerUntil == 0 then
+					lingerUntil = now + 2.5 -- look around for a moment
+					-- Someone hiding right here? Guaranteed on their first search of the night, else phase SearchChance.
+					local hidden = Hide.occupantNear(groundPos, Config.Breath.SearchRadius or 12)
+					local searchChance = if hidden and not searchedThisNight[hidden]
+						then 1
+						else (phase.SearchChance or Config.Breath.SearchChance or 0.5)
+					if
+						hidden
+						and hidden:GetAttribute("AdminGod") ~= true
+						and (hidden:GetAttribute("GraceUntil") or 0) <= workspace:GetServerTimeNow()
+						and now >= approachBackoffUntil
+						and now - lastSearchAt > (Config.Breath.SearchCooldownSeconds or 15)
+						and math.random() < searchChance
+					then
+						local exitPos = Hide.getExitPosition(hidden)
+						if exitPos then
+							-- She walks up slowly (no teleport) so the hidden player watches her come
+							setBrain("Approach")
+							target = hidden
+							approachReaches = Config.Breath.Reaches or 2
+							searchVictim = hidden
+							hidden:SetAttribute("SearchIncoming", true)
+							goTo(exitPos, true)
+							return
+						end
+					end
+				elseif now > lingerUntil then
+					lingerUntil = 0
+					setBrain("Wander")
+					pickWander()
+				end
+			end
+		elseif brainState == "Wander" then
+			if reachedGoal(3) or #waypoints == 0 then
+				pickWander()
+			end
+			if math.random() < 0.01 then
+				SoundUtil.playOnce(root :: BasePart, "Whisper", { Volume = 0.6 })
+			end
+		end
+	else
+		-- Stalking only: keep her patrolling quietly without chasing or hunting
+		lastNoiseCheck = now
+		if brainState ~= "Wander" then
+			setBrain("Wander")
+		end
 		if reachedGoal(3) or #waypoints == 0 then
 			pickWander()
 		end
-		if math.random() < 0.01 then
-			SoundUtil.playOnce(root :: BasePart, "Whisper", { Volume = 0.6 })
+		if math.random() < 0.008 then
+			SoundUtil.playOnce(root :: BasePart, "Whisper", { Volume = 0.45 })
 		end
 	end
 
@@ -852,7 +1136,8 @@ local function think()
 		return
 	end
 	Doors.openNear(groundPos, 6)
-	if brainState == "Chase" or brainState == "Extract" or math.random() < 0.15 then
+	local flickerChance = phase.FlickerChance or 0.15
+	if brainState == "Chase" or brainState == "Extract" or math.random() < flickerChance then
 		Lights.flickerNear(groundPos, cfg.LightFlickerRadius)
 	end
 end
@@ -863,9 +1148,54 @@ local function step(dt: number)
 	if not active or not model then
 		return
 	end
-	if not debugFrozen and brainState ~= "Vanished" and brainState ~= "Idle" then
+	if not debugFrozen and brainState == "Struggle" then
+		if struggleTarget and struggleTarget.Parent then
+			local sr = getRoot(struggleTarget)
+			if sr then
+				local look = flat(sr.Position) - flat(groundPos)
+				if look.Magnitude > 0.05 then
+					facing = look.Unit
+				end
+			end
+		end
+		placeModel(dt)
+		return
+	end
+	if not debugFrozen and brainState ~= "Vanished" and brainState ~= "Idle" and brainState ~= "SofaStalk" then
+		local catchCfg = Config.Catch or {}
+		local windupSeconds = catchCfg.WindupSeconds or 0.7
+		local escapeRange = cfg.CatchDistance + (catchCfg.WindupEscapeMargin or 1.0)
+
+		-- Active wind-up tell: she reaches and slows briefly; run or dodge out of range to break it.
+		if grabTarget then
+			local gr = if grabTarget.Parent and canGrab(grabTarget) then getRoot(grabTarget) else nil
+			local inRange = false
+			if gr then
+				local d = (flat(gr.Position) - flat(groundPos)).Magnitude
+				inRange = d <= escapeRange
+					and math.abs(gr.Position.Y - groundPos.Y) < 8
+					and hasLineOfSight(groundPos + Vector3.new(0, 3, 0), gr.Position)
+			end
+			if not inRange or not gr then
+				grabTarget = nil
+				model:SetAttribute("ReachAt", nil)
+			else
+				local look = flat(gr.Position) - flat(groundPos)
+				if look.Magnitude > 0.05 then
+					facing = facing:Lerp(look.Unit, math.min(1, dt * 10))
+				end
+				if os.clock() - grabStarted >= windupSeconds then
+					local victim = grabTarget
+					grabTarget = nil
+					handleGrab(victim)
+					placeModel(dt)
+					return
+				end
+			end
+		end
+
 		local nextPoint = waypoints[waypointIndex]
-		if nextPoint then
+		if nextPoint and not grabTarget then
 			local toPoint = flat(nextPoint) - flat(groundPos)
 			local dist = toPoint.Magnitude
 			local move = speedForState() * dt
@@ -878,19 +1208,32 @@ local function step(dt: number)
 			end
 		end
 
-		-- Touching her = caught (unless hidden / downed / just revived)
-		for _, player in Players:GetPlayers() do
-			if canTarget(player) then
-				local r = getRoot(player) :: BasePart
-				local d = (flat(r.Position) - flat(groundPos)).Magnitude
-				-- (no catching through walls: she must be able to "touch" you)
-				if
-					d <= cfg.CatchDistance
-					and math.abs(r.Position.Y - groundPos.Y) < 8
-					and hasLineOfSight(groundPos + Vector3.new(0, 3, 0), r.Position)
-				then
-					catch(player)
-					break
+		-- Entering grab range starts a short wind-up tell instead of an instant kill (only when hunting!)
+		if hunting and not grabTarget and brainState ~= "Search" then
+			for _, player in Players:GetPlayers() do
+				if canGrab(player) then
+					local r = getRoot(player) :: BasePart
+					local d = (flat(r.Position) - flat(groundPos)).Magnitude
+					-- (no catching through walls: she must be able to "touch" you)
+					if
+						d <= cfg.CatchDistance
+						and math.abs(r.Position.Y - groundPos.Y) < 8
+						and hasLineOfSight(groundPos + Vector3.new(0, 3, 0), r.Position)
+					then
+						grabTarget = player
+						grabStarted = os.clock()
+						local look = flat(r.Position) - flat(groundPos)
+						if look.Magnitude > 0.05 then
+							facing = look.Unit
+						end
+						if rigged then
+							model:SetAttribute("ReachAt", r.Position + Vector3.new(0, 0.8, 0))
+						end
+						if root then
+							SoundUtil.playOnce(root, "JumpscareScream", { Volume = 0.85, RollOffMinDistance = 10, RollOffMaxDistance = 70 })
+						end
+						break
+					end
 				end
 			end
 		end
@@ -909,6 +1252,51 @@ function Ghost.init(map: Instance)
 	end
 	local lair = markers:FindFirstChild("GhostLair") :: BasePart?
 	lairPos = if lair then toGround(lair.Position) else Vector3.zero
+	Players.PlayerRemoving:Connect(function(player)
+		lastSpottedScare[player] = nil
+		searchedThisNight[player] = nil
+		struggledThisNight[player] = nil
+		if grabTarget == player then
+			grabTarget = nil
+			if model then
+				model:SetAttribute("ReachAt", nil)
+			end
+		end
+		if struggleTarget == player then
+			struggleToken += 1
+			struggleTarget = nil
+			if active and model and brainState == "Struggle" then
+				vanish(nil, 0.5)
+			end
+		end
+		if guaranteedTarget == player then
+			guaranteedTarget = nil
+		end
+	end)
+
+	State.Remotes.StruggleTap.OnServerEvent:Connect(function(player)
+		if player ~= struggleTarget or brainState ~= "Struggle" or not active or State.get("Phase") ~= "Playing" then
+			return
+		end
+		local now = os.clock()
+		if now - struggleLastTap < 0.03 then
+			return
+		end
+		struggleLastTap = now
+		local catchCfg = Config.Catch or {}
+		local needed = catchCfg.StruggleTaps or 8
+		struggleTaps += 1
+		player:SetAttribute("StruggleProgress", math.clamp(struggleTaps / needed, 0, 1))
+		if struggleTaps >= needed then
+			struggleToken += 1
+			struggleTarget = nil
+			clearStruggleState(player)
+			shovePlayer(player, groundPos, catchCfg.ShoveDistance or 8)
+			player:SetAttribute("GraceUntil", workspace:GetServerTimeNow() + (catchCfg.GraceSeconds or 5))
+			State.notify(player, "You broke free! Run!", "info")
+			vanish(player, 0.8)
+		end
+	end)
 end
 
 -- Create her (hidden in her lair, not active yet).
@@ -919,6 +1307,18 @@ function Ghost.spawn()
 	rigged = false
 	twitchAngles = Vector3.zero
 	twitchNext = 0
+	table.clear(searchedThisNight)
+	table.clear(struggledThisNight)
+	guaranteedTarget = nil
+	finalePos = nil
+	rushingLamp = false
+	approachBackoffUntil = 0
+	hunting = false
+	sofaStalkToken += 1
+	grabTarget = nil
+	struggleTarget = nil
+	hunting = not (Config.Story and Config.Story.Guided == true)
+	sofaStalkToken += 1
 	model = buildModel()
 	root = (model :: Model).PrimaryPart
 	kolusu = SoundUtil.make(root :: BasePart, "Kolusu", {
@@ -951,38 +1351,232 @@ function Ghost.activate()
 	end
 	active = true
 	lastNoiseCheck = os.clock()
-	setBrain("Wander") -- the think loop picks her first destination
+	if brainState ~= "SofaStalk" then
+		setBrain("Wander") -- the think loop picks her first destination
+	end
+end
+
+function Ghost.setHunting(on: boolean)
+	hunting = on == true
+	if not hunting then
+		grabTarget = nil
+		target = nil
+		if active and model and brainState ~= "Idle" and brainState ~= "Vanished" and brainState ~= "SofaStalk" then
+			setBrain("Wander")
+			pickWander()
+		end
+	end
+end
+
+function Ghost.isHunting(): boolean
+	return hunting
+end
+
+-- TV Slide "SHE IS BEHIND THE SOFA. TURN AROUND.": place Valli right behind the sofa,
+-- visible through the phone camera (C) and for a heartbeat when the hall light flickers,
+-- then vanish as soon as someone looks at her (or after SofaStalkSeconds).
+function Ghost.playSofaStalk(sofaPos: Vector3, lookAtPos: Vector3, onFinish: (() -> ())?)
+	if not model then
+		Ghost.spawn()
+	end
+	active = true
+	sofaStalkToken += 1
+	local myToken = sofaStalkToken
+	local myGeneration = generation
+	local storyCfg = Config.Story or {}
+	local flashSeconds = storyCfg.SofaFlashSeconds or 0.45
+	local stalkSeconds = storyCfg.SofaStalkSeconds or 5.5
+	local lookDot = storyCfg.SofaLookDot or 0.82
+	local lookHold = storyCfg.SofaLookHoldSeconds or 0.3
+
+	setBrain("SofaStalk")
+	teleportTo(sofaPos)
+	local dir = flat(lookAtPos) - flat(groundPos)
+	if dir.Magnitude > 0.05 then
+		facing = dir.Unit
+	end
+	placeModel(0)
+	Lights.flickerNear(sofaPos, 28)
+	if model then
+		model:SetAttribute("Manifest", true)
+	end
+
+	task.delay(flashSeconds, function()
+		if generation == myGeneration and sofaStalkToken == myToken and model and brainState == "SofaStalk" then
+			model:SetAttribute("Manifest", false)
+		end
+	end)
+
+	task.spawn(function()
+		local deadline = os.clock() + stalkSeconds
+		local lookedFor = 0
+		local lastTick = os.clock()
+		while generation == myGeneration and sofaStalkToken == myToken and active and model and brainState == "SofaStalk" do
+			task.wait(0.1)
+			local now = os.clock()
+			if now >= deadline or generation ~= myGeneration or sofaStalkToken ~= myToken
+				or not active or not model or brainState ~= "SofaStalk" then
+				break
+			end
+			local someoneLooking = false
+			for _, p in Players:GetPlayers() do
+				local r = getRoot(p)
+				if r and not p:GetAttribute("Downed") and not p:GetAttribute("Hidden") then
+					local toHer = flat(groundPos) - flat(r.Position)
+					local dist = toHer.Magnitude
+					if dist > 0.5 and dist <= 26 and flat(r.CFrame.LookVector).Unit:Dot(toHer.Unit) >= lookDot then
+						if hasLineOfSight(r.Position + Vector3.new(0, 1.5, 0), groundPos + Vector3.new(0, 3, 0)) then
+							someoneLooking = true
+							break
+						end
+					end
+				end
+			end
+			if someoneLooking then
+				lookedFor += (now - lastTick)
+				if lookedFor >= lookHold then
+					if root then
+						SoundUtil.playOnce(root, "Whisper", { Volume = 0.7 })
+					end
+					Lights.flickerNear(groundPos, 24)
+					model:SetAttribute("Manifest", true)
+					task.wait(0.18)
+					break
+				end
+			else
+				lookedFor = 0
+			end
+			lastTick = now
+		end
+		if generation == myGeneration and sofaStalkToken == myToken and model and brainState == "SofaStalk" then
+			model:SetAttribute("Manifest", false)
+			setBrain("Wander")
+			pickWander()
+			if onFinish then
+				onFinish()
+			end
+		end
+	end)
+end
+
+-- Briefly place her nearby (CameraOnly) for a story beat when she isn't actively chasing/searching.
+function Ghost.showMoment(pos: Vector3, lookAtPos: Vector3, seconds: number, manifestSeconds: number?)
+	if not active or not model or debugFrozen then
+		return
+	end
+	if brainState ~= "Wander" and brainState ~= "Investigate" then
+		return
+	end
+	local myGeneration = generation
+	local prevPos = groundPos
+	setBrain("SofaStalk")
+	teleportTo(pos)
+	local dir = flat(lookAtPos) - flat(groundPos)
+	if dir.Magnitude > 0.05 then
+		facing = dir.Unit
+	end
+	placeModel(0)
+	if manifestSeconds and manifestSeconds > 0 then
+		model:SetAttribute("Manifest", true)
+		task.delay(manifestSeconds, function()
+			if generation == myGeneration and model and brainState == "SofaStalk" then
+				model:SetAttribute("Manifest", false)
+			end
+		end)
+	end
+	task.delay(seconds, function()
+		if generation == myGeneration and active and model and brainState == "SofaStalk" then
+			model:SetAttribute("Manifest", false)
+			teleportTo(prevPos)
+			setBrain("Wander")
+			pickWander()
+		end
+	end)
 end
 
 function Ghost.getModel(): Model?
 	return model
 end
 
--- Win: she screams, rises and fades away.
+function Ghost.isBusy(): boolean
+	return model ~= nil and BUSY_STATES[brainState] == true
+end
+
+-- Finale climax (Proposal 9): once Pooja is unlocked and all items are collected, she patrols near the lamp.
+function Ghost.setFinale(pos: Vector3)
+	finalePos = toGround(pos)
+	if not active or not model or debugFrozen then
+		return
+	end
+	if brainState == "Wander" or brainState == "Investigate" then
+		setBrain("Investigate")
+		lingerUntil = 0
+		goTo(pos, true)
+	end
+end
+
+-- Someone started lighting the pooja lamp: rush there if patrolling/investigating (keep post-catch Vanished cooldown intact).
+function Ghost.onLampHold(pos: Vector3)
+	finalePos = toGround(pos)
+	if not active or not model or debugFrozen then
+		return
+	end
+	if brainState == "Wander" or brainState == "Investigate" then
+		rushingLamp = true
+		setBrain("Investigate")
+		lingerUntil = 0
+		goTo(pos, true)
+	end
+end
+
+-- Win: brief moment of relief at the pooja lamp wick, then she rises and fades away.
 function Ghost.banish()
 	if not model then
 		return
 	end
 	active = false
+	sofaStalkToken += 1
 	local m = model :: Model
 	setBrain("Idle")
-	m:SetAttribute("Manifest", true)
-	SoundUtil.playOnce(root :: BasePart, "Banish", { Volume = 1, RollOffMaxDistance = 200 })
-	local info = TweenInfo.new(2.6, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
-	for _, part in m:GetDescendants() do
-		if part:IsA("BasePart") and part.Name ~= "Root" then
-			TweenService:Create(part, info, { Transparency = 1 }):Play()
-		elseif part:IsA("ParticleEmitter") then
-			part.Enabled = false
+	if finalePos then
+		local dir = flat(finalePos) - flat(groundPos)
+		if dir.Magnitude > 0.05 then
+			facing = dir.Unit
 		end
+	end
+	m:SetAttribute("ReachAt", nil)
+	m:SetAttribute("Manifest", true)
+	placeModel(0)
+	if root then
+		local warm = Instance.new("PointLight")
+		warm.Name = "BanishWarmth"
+		warm.Color = Color3.fromRGB(255, 205, 120)
+		warm.Brightness = 2.0
+		warm.Range = 16
+		warm.Parent = root
 	end
 	local startPos = groundPos
 	local myGeneration = generation
 	task.spawn(function()
+		task.wait(0.6)
+		if generation ~= myGeneration or not model then
+			return
+		end
+		if root then
+			SoundUtil.playOnce(root, "Banish", { Volume = 0.85, RollOffMaxDistance = 200 })
+		end
+		local info = TweenInfo.new(2.0, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+		for _, part in m:GetDescendants() do
+			if part:IsA("BasePart") and part.Name ~= "Root" then
+				TweenService:Create(part, info, { Transparency = 1 }):Play()
+			elseif part:IsA("ParticleEmitter") then
+				part.Enabled = false
+			end
+		end
 		local t = 0
-		while t < 2.6 and generation == myGeneration and model do
+		while t < 2.0 and generation == myGeneration and model do
 			t += task.wait()
-			groundPos = startPos + Vector3.new(0, t * 1.5, 0)
+			groundPos = startPos + Vector3.new(0, t * 1.4, 0)
 			placeModel(0)
 		end
 		if generation == myGeneration then
@@ -998,8 +1592,14 @@ function Ghost.freeze()
 		searchVictim:SetAttribute("SearchIncoming", nil)
 		searchVictim = nil
 	end
+	if struggleTarget then
+		clearStruggleState(struggleTarget)
+		struggleTarget = nil
+	end
+	grabTarget = nil
 	generation += 1
 	searchToken += 1
+	struggleToken += 1
 	active = false
 	target = nil
 	waypoints = {}
@@ -1015,14 +1615,28 @@ function Ghost.despawn()
 		searchVictim:SetAttribute("SearchIncoming", nil)
 		searchVictim = nil
 	end
+	if struggleTarget then
+		clearStruggleState(struggleTarget)
+		struggleTarget = nil
+	end
+	grabTarget = nil
 	generation += 1
 	searchToken += 1
+	struggleToken += 1
 	active = false
 	target = nil
 	waypoints = {}
 	goal = nil
 	brainState = "Idle"
 	table.clear(lastSpottedScare)
+	table.clear(searchedThisNight)
+	table.clear(struggledThisNight)
+	guaranteedTarget = nil
+	finalePos = nil
+	rushingLamp = false
+	approachBackoffUntil = 0
+	hunting = false
+	sofaStalkToken += 1
 	if heartbeatConn then
 		heartbeatConn:Disconnect()
 		heartbeatConn = nil
@@ -1044,6 +1658,11 @@ function Ghost.debugComeTo(player: Player): (boolean, string)
 	if not active or not model then
 		return false, "She is not awake yet. Use Skip TV first."
 	end
+	hunting = true
+	sofaStalkToken += 1
+	if model then
+		model:SetAttribute("Manifest", false)
+	end
 	if debugFrozen then
 		return false, "Valli is frozen. Unfreeze her first."
 	end
@@ -1052,6 +1671,9 @@ function Ghost.debugComeTo(player: Player): (boolean, string)
 	end
 	if brainState == "Search" then
 		return false, "She is already searching right now."
+	end
+	if brainState == "Struggle" then
+		return false, "She is grabbing someone right now."
 	end
 	if player:GetAttribute("Hidden") == true then
 		local exitPos = Hide.getExitPosition(player)
@@ -1088,11 +1710,19 @@ function Ghost.debugSearchNow(player: Player): (boolean, string)
 	if not active or not model then
 		return false, "She is not awake yet. Use Skip TV first."
 	end
+	hunting = true
+	sofaStalkToken += 1
+	if model then
+		model:SetAttribute("Manifest", false)
+	end
 	if brainState == "Vanished" then
 		return false, "She is vanished right now. Try again in a moment."
 	end
 	if brainState == "Search" then
 		return false, "She is already searching right now."
+	end
+	if brainState == "Struggle" then
+		return false, "She is grabbing someone right now."
 	end
 	local exitPos = Hide.getExitPosition(player)
 	if not exitPos or not Hide.getSpotPosition(player) then
@@ -1140,6 +1770,12 @@ function Ghost.debugSendAway(): (boolean, string)
 		end
 	end
 	searchToken += 1
+	struggleToken += 1
+	if struggleTarget then
+		clearStruggleState(struggleTarget)
+		struggleTarget = nil
+	end
+	grabTarget = nil
 	target = nil
 	lingerUntil = 0
 	lastSeen = 0

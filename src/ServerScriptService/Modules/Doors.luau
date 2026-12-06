@@ -102,6 +102,11 @@ function Doors.isOpen(name: string): boolean
 	return door ~= nil and door.open
 end
 
+function Doors.isLocked(name: string): boolean
+	local door = doors[name]
+	return door ~= nil and door.locked
+end
+
 -- Lock a door. `message` is shown when someone tries it.
 -- `unlockCheck(player)` (optional) can return true to unlock it on the spot, or false and a
 -- message to show instead of the locked message (e.g. "the key turns, but...").

@@ -34,13 +34,13 @@ local SPOTS: { [string]: { SpotDef } } = {
 			action = "Search",
 			object = "Fridge",
 			hidden = true,
-			message = "The milk inside has curdled... a small brass KEY is hidden behind it.",
+			message = "Behind curdled milk—a brass POOJA KEY and a tuition receipt for 'Valli Miss · Flat 404'.",
 		},
 	},
 	Oil = {
-		{ marker = "Item_Oil_Kitchen", action = "Take", object = "Lamp oil (ennai)", message = "Found the LAMP OIL." },
+		{ marker = "Item_Oil_Kitchen", action = "Take", object = "Lamp oil (ennai)", message = "Found Paati's sesame LAMP OIL (ennai)." },
 		{ marker = "Item_Oil_Balcony", action = "Take", object = "Lamp oil (ennai)", message = "Found the LAMP OIL by the washing machine." },
-		{ marker = "Item_Oil_Store", action = "Take", object = "Lamp oil (ennai)", message = "Found the LAMP OIL in the store room." },
+		{ marker = "Item_Oil_Store", action = "Take", object = "Lamp oil (ennai)", message = "Found a tin of LAMP OIL behind the store racks." },
 	},
 	Matches = {
 		{
@@ -55,7 +55,7 @@ local SPOTS: { [string]: { SpotDef } } = {
 			action = "Take",
 			object = "Matchbox (theepetti)",
 			message = "Found the MATCHBOX in the bathroom.",
-			clue = "THEEPETTI...\nIN THE BATHROOM",
+			clue = "THEEPETTI...\nBY THE DRUM",
 		},
 		{
 			marker = "Item_Matches_Dining",
@@ -69,7 +69,7 @@ local SPOTS: { [string]: { SpotDef } } = {
 			action = "Take",
 			object = "Matchbox (theepetti)",
 			message = "Found the MATCHBOX by the fuse board in the store room.",
-			clue = "THEEPETTI...\nBY THE FUSE BOX",
+			clue = "THEEPETTI...\nBY THE FUSE BOARD",
 		},
 	},
 	-- Only on nights with the fuse routine (Routines/Fuse.luau): for the store room's fuse board.
@@ -97,14 +97,16 @@ local SPOTS: { [string]: { SpotDef } } = {
 
 -- Flavour writings that never change. Only visible through the phone camera.
 local FIXED_WRITINGS = {
-	Writing_Kitchen = "THE MILK TURNED SOUR\nTHE NIGHT THE LAMP WENT OUT",
-	Writing_Bathroom = "I SCRATCHED THIS DOOR\nAT 1:30 AM.\n403 NEVER OPENED.",
-	Writing_Bedroom = "1:30 AM\nTHE CLOCK STOPPED\nWHEN MY ANKLETS STOPPED",
+	Writing_Kitchen = "THE MILK CURDLED AT 1:30.\nTHE NIGHT WENT DARK.",
+	Writing_Bathroom = "1:30 AM — I KNOCKED AT 403.\nNOBODY OPENED THE BOLT.",
+	Writing_Bedroom = "1:30 AM\nTHE CLOCK STOPPED\nWHEN ONE KOLUSU FELL.",
 }
 
 local inventory: { [string]: boolean } = {}
 local spawned: { Instance } = {}
 local pickups: { [string]: BasePart } = {} -- tonight's pickup part of each item still lying around
+local pickupPrompts: { [string]: ProximityPrompt } = {}
+local canCollect: { [string]: boolean } = {}
 local roundParent: Instance? = nil
 local markers: Instance
 local writingGuis: { [string]: TextLabel } = {}
@@ -230,11 +232,25 @@ local function collectItem(name: string, player: Player?)
 	inventory[name] = true
 	local part = pickups[name]
 	pickups[name] = nil
+	pickupPrompts[name] = nil
 	updateState()
 	if part then
 		part:Destroy()
 	end
 	Items.Collected:Fire(name, player)
+end
+
+local matchClue = ""
+
+function Items.setCanCollect(name: string, allowed: boolean)
+	canCollect[name] = allowed
+	if name == "Matches" and writingGuis.Writing_Hall then
+		writingGuis.Writing_Hall.Text = if allowed then matchClue else ""
+	end
+	local prompt = pickupPrompts[name]
+	if prompt and prompt.Parent then
+		prompt.Enabled = allowed and not inventory[name]
+	end
 end
 
 local function spawnItem(name: string, def: SpotDef, parent: Instance)
@@ -244,15 +260,24 @@ local function spawnItem(name: string, def: SpotDef, parent: Instance)
 	table.insert(spawned, part)
 	pickups[name] = part
 
+	local guided = Config.Story and Config.Story.Guided == true
+	local allowed = if canCollect[name] ~= nil then canCollect[name] else not guided
+	canCollect[name] = allowed
+
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.ActionText = def.action
 	prompt.ObjectText = def.object
 	prompt.MaxActivationDistance = 7
 	prompt.RequiresLineOfSight = false
+	prompt.Enabled = allowed
 	prompt.Parent = part
+	pickupPrompts[name] = prompt
 
 	prompt.Triggered:Connect(function(player)
 		if State.get("Phase") ~= "Playing" or player:GetAttribute("Downed") or player:GetAttribute("Hidden") then
+			return
+		end
+		if guided and not canCollect[name] then
 			return
 		end
 		if inventory[name] then
@@ -273,15 +298,26 @@ local function setWriting(markerName: string, text: string)
 end
 
 -- Pick random spots and place the lamp's items. Call at the start of every night.
-function Items.spawnRound(parent: Instance)
+function Items.spawnRound(parent: Instance, opts: { preferStoreOil: boolean? }?)
 	Items.clear()
 	roundParent = parent
+	local guided = Config.Story and Config.Story.Guided == true
 	for _, name in LAMP_ITEMS do
+		canCollect[name] = not guided
 		local list = SPOTS[name]
 		local def = list[math.random(1, #list)]
+		if name == "Oil" and opts and opts.preferStoreOil then
+			for _, candidate in list do
+				if candidate.marker == "Item_Oil_Store" then
+					def = candidate
+					break
+				end
+			end
+		end
 		spawnItem(name, def, parent)
 		if def.clue then
-			setWriting("Writing_Hall", def.clue)
+			matchClue = def.clue
+			setWriting("Writing_Hall", if guided then "" else matchClue)
 		end
 	end
 end
@@ -317,6 +353,8 @@ function Items.clear()
 	table.clear(spawned)
 	table.clear(inventory)
 	table.clear(pickups)
+	table.clear(pickupPrompts)
+	table.clear(canCollect)
 	updateState()
 end
 

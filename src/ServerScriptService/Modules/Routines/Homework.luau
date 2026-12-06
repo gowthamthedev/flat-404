@@ -47,7 +47,7 @@ local function coverLabel(book: BasePart, subject: string)
 	label.Font = Enum.Font.SourceSansBold
 	label.TextScaled = true
 	label.TextColor3 = Color3.fromRGB(30, 30, 34)
-	label.Text = subject
+	label.Text = if subject == "TAMIL" then "TAMIL · Valli Miss" else subject
 	label.Rotation = 90 -- along the notebook's length; the top of the words points along its LookVector
 	label.Parent = gui
 	gui.Parent = book
@@ -78,7 +78,7 @@ function Homework.Setup(ctx)
 
 	ctx.clue(
 		"Clue_Homework",
-		string.format("HER PILE:\n1 %s   2 %s\n3 %s   4 %s", order[1], order[2], order[3], order[4])
+		string.format("VALLI MISS — STACK:\n1 %s   2 %s\n3 %s   4 %s", order[1], order[2], order[3], order[4])
 	)
 
 	type Book = { part: BasePart, home: CFrame, prompt: any }
@@ -125,6 +125,9 @@ function Homework.Setup(ctx)
 				part.CFrame = facing(pile.Position + Vector3.new(0, BOOK.Y / 2 + (stacked - 1) * BOOK.Y, 0), 8)
 				book.prompt.want(false)
 				progress()
+				if stacked == #order - 1 then
+					ctx.triggerBeat(player, pile.Position)
+				end
 				if stacked == #order then
 					ctx.complete(player, player.DisplayName .. " stacked the homework in her order.")
 				end

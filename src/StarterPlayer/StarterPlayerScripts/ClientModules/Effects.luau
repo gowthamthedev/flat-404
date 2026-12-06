@@ -41,7 +41,7 @@ local flashFrame: Frame
 local scareWord: TextLabel
 local glitchBars: { Frame } = {}
 
-local SCARE_WORDS = { "1:30 AM", "DON'T BLINK", "LOOK AT ME", "STAY IN 404", "TURN AROUND" }
+local SCARE_WORDS = { "1:30 AM", "NOBODY OPENED", "403", "VALLI MISS", "TURN AROUND" }
 
 local function reduced(): boolean
 	return player:GetAttribute("ReduceFlashes") == true
@@ -369,6 +369,13 @@ local function playScare(kind: string)
 		flashSubliminal(0.45, "LIGHT THE LAMP", Color3.fromRGB(140, 0, 10))
 		shakeUntil = os.clock() + 0.4
 		shakePower = 0.06
+	elseif kind == "warning_grab" then
+		SoundUtil.playOnce(SoundService, "JumpscareScream", { Volume = 0.9 })
+		SoundUtil.playOnce(SoundService, "Jumpscare", { Volume = 0.4 })
+		spawnPhantomFace(0.85)
+		flashSubliminal(0.85, "NOT YET", Color3.fromRGB(170, 15, 20))
+		shakeUntil = os.clock() + 0.85
+		shakePower = 0.2
 	end
 end
 

@@ -42,6 +42,7 @@ local SPOT_DEFS = {
 local spots: { [string]: Spot } = {}
 local holding: { [Player]: boolean } = {} -- is this player holding their breath (client says)
 local activeSearch: { [Player]: number } = {} -- token per active Hide.search so stale calls cannot clear newer ones
+local enteredAt: { [Player]: number } = {} -- os.clock() when player entered their current hiding spot
 
 local function getRoot(player: Player): BasePart?
 	local character = player.Character
@@ -60,6 +61,23 @@ end
 
 function Hide.isHidden(player: Player): boolean
 	return player:GetAttribute("Hidden") == true
+end
+
+function Hide.getEnteredAt(player: Player): number?
+	if not Hide.isHidden(player) then
+		return nil
+	end
+	return enteredAt[player]
+end
+
+function Hide.getHiddenPlayers(): { Player }
+	local list = {}
+	for _, spot in spots do
+		if spot.occupant then
+			table.insert(list, spot.occupant)
+		end
+	end
+	return list
 end
 
 -- Where the ghost should go to pull a player out of their hiding spot.
@@ -234,6 +252,7 @@ function Hide.release(player: Player)
 	end
 	activeSearch[player] = nil
 	holding[player] = nil
+	enteredAt[player] = nil
 	player:SetAttribute("Hidden", false)
 	player:SetAttribute("HideSpot", nil)
 	player:SetAttribute("SearchIncoming", nil)
@@ -254,8 +273,10 @@ function Hide.leave(player: Player)
 	end
 	activeSearch[player] = nil
 	holding[player] = nil
+	enteredAt[player] = nil
 	player:SetAttribute("Hidden", false)
 	player:SetAttribute("HideSpot", nil)
+	player:SetAttribute("SearchIncoming", nil)
 	clearSearch(player)
 end
 
@@ -271,6 +292,7 @@ function Hide.enter(player: Player, spot: Spot)
 	end
 	Hide.release(player)
 	spot.occupant = player
+	enteredAt[player] = os.clock()
 	refresh(spot)
 	root.Anchored = true
 	root.CFrame = spot.pose.CFrame
@@ -364,6 +386,7 @@ function Hide.init(map: Instance)
 	Players.PlayerRemoving:Connect(function(player)
 		activeSearch[player] = nil
 		holding[player] = nil
+		enteredAt[player] = nil
 		for _, spot in spots do
 			if spot.occupant == player then
 				spot.occupant = nil

@@ -9,6 +9,8 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
+
 local player = Players.LocalPlayer
 local gameState = ReplicatedStorage:WaitForChild("GameState")
 
@@ -90,7 +92,7 @@ function TVDisplay.init()
 	logo.Font = Enum.Font.GothamBlack
 	logo.TextScaled = true
 	logo.TextColor3 = Color3.fromRGB(220, 40, 40)
-	logo.Text = "CH 13"
+	logo.Text = Config.Story and Config.Story.ChannelTag or "NIZHAL"
 	logo.ZIndex = 3
 	logo.Parent = background
 

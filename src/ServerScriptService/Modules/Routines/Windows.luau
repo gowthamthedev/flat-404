@@ -158,9 +158,11 @@ function Windows.Setup(ctx)
 			ctx.Noise.emit(marker.Position, Config.Noise.Window)
 			ctx.SoundUtil.playOnce(marker, "WindowBang", { Volume = 0.5 })
 			if shutCount() == #list then
+				ctx.markBusy(player, 0)
 				ctx.complete(player, player.DisplayName .. " shut the last window. The wind dies down.")
 				return
 			end
+			ctx.markBusy(player, 8)
 			-- the wind throws it open again unless the rest are shut in time
 			local mine = w.token
 			ctx.delay(cfg.WindSeconds, function()

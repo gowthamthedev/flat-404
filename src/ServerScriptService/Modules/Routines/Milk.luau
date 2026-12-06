@@ -83,18 +83,16 @@ function Milk.Setup(ctx)
 		end
 	end
 
-	local handle
+	local lightPrompt, offPrompt
 	local function setPrompt()
-		if state == "off" then
-			handle.set({ action = "Light the stove", object = "Milk on the stove", hold = cfg.LightHoldSeconds })
-		else
-			handle.set({ action = "Turn off the stove", object = "Milk on the stove", hold = 0 })
-		end
+		lightPrompt.want(state == "off")
+		offPrompt.want(state == "heating" or state == "rising")
 	end
 
 	local function boilOver()
 		state = "off"
 		token += 1
+		ctx.setUrgent(nil)
 		show()
 		setPrompt()
 		spill.Transparency = 0.05
@@ -104,6 +102,9 @@ function Milk.Setup(ctx)
 	end
 
 	local function light(player: Player)
+		if state ~= "off" then
+			return
+		end
 		state = "heating"
 		token += 1
 		local mine = token
@@ -112,12 +113,20 @@ function Milk.Setup(ctx)
 		ctx.Noise.emit(spot.Position, Config.Noise.Stove)
 		ctx.SoundUtil.playOnce(spot, "StoveClick", { Volume = 0.8 })
 		ctx.State.notify(player, "The milk is on. Turn the stove off when it rises, before it boils over.", "info")
+		local beatDelay = (Config.Story and Config.Story.MilkBeatDelaySeconds) or 12
+		ctx.delay(beatDelay, function()
+			if token == mine and state == "heating" then
+				ctx.triggerBeat(player, spot.Position)
+			end
+		end)
 		ctx.delay(cfg.HeatSeconds, function()
 			if token ~= mine or state ~= "heating" then
 				return
 			end
 			state = "rising"
 			show()
+			ctx.setUrgent("Turn off the boiling milk (Kitchen)!")
+			ctx.markBusyNear(spot.Position, cfg.NearbyStuds, cfg.RiseSeconds)
 			ctx.notifyNear(spot.Position, cfg.NearbyStuds, "The milk is rising! Turn the stove off now.", "warn")
 			ctx.delay(cfg.RiseSeconds, function()
 				if token == mine and state == "rising" then
@@ -127,22 +136,27 @@ function Milk.Setup(ctx)
 		end)
 	end
 
-	handle = ctx.prompt(spot, { action = "Light the stove", object = "Milk on the stove", hold = cfg.LightHoldSeconds }, function(player)
-		if state == "off" then
-			light(player)
-		elseif state == "heating" then
+	lightPrompt = ctx.prompt(spot, { action = "Light the stove", object = "Milk on the stove", hold = cfg.LightHoldSeconds }, function(player)
+		light(player)
+	end)
+	offPrompt = ctx.prompt(spot, { action = "Turn off the stove", object = "Milk on the stove", hold = 0 }, function(player)
+		if state == "heating" then
 			state = "off"
 			token += 1
 			show()
 			setPrompt()
+			ctx.SoundUtil.playOnce(spot, "StoveClick", { Volume = 0.6 })
 			ctx.State.notify(player, "Too soon. The milk was not even warm. Light the stove again.", "warn")
 		elseif state == "rising" then
 			state = "done"
 			token += 1
 			show()
+			setPrompt()
+			ctx.SoundUtil.playOnce(spot, "StoveClick", { Volume = 0.6 })
 			ctx.complete(player, player.DisplayName .. " turned the stove off just as the milk rose.")
 		end
 	end)
+	setPrompt()
 end
 
 return Milk

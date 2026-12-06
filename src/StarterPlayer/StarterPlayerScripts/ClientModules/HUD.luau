@@ -24,6 +24,7 @@ local HUD = {}
 
 local gui: ScreenGui
 local clockLabel: TextLabel
+local urgentObjectiveLabel: TextLabel
 local objectiveLabel: TextLabel
 local objectiveList: TextLabel
 local itemsLabel: TextLabel
@@ -42,6 +43,10 @@ local reviveButton: TextButton
 local reviveCountdownLabel: TextLabel
 local hiddenOverlay: Frame
 local hiddenHint: TextLabel
+local struggleOverlay: Frame
+local struggleHintLabel: TextLabel
+local struggleBarFill: Frame
+local struggleButton: TextButton
 local vignette: Frame
 local flashButton: TextButton
 local lobbyButton: TextButton
@@ -184,6 +189,7 @@ local function parseObjective(text: string): ({ Task }, { string })
 end
 
 local lastObjectiveText = ""
+local lastUrgentText = ""
 local lastMainLabel: string? = nil
 local strikeToken = 0
 local listShownUntil = 0
@@ -204,10 +210,22 @@ end
 
 local function refreshObjective()
 	local text = gameState:GetAttribute("Objective") or ""
-	if text == lastObjectiveText then
+	local urgent = gameState:GetAttribute("UrgentObjective") or ""
+	if text == lastObjectiveText and urgent == lastUrgentText then
 		return
 	end
 	lastObjectiveText = text
+	lastUrgentText = urgent
+
+	local urgentRows = {}
+	for _, line in string.split(urgent, "\n") do
+		if string.match(line, "%S") then
+			table.insert(urgentRows, "URGENT: " .. escape(line))
+		end
+	end
+	urgentObjectiveLabel.Text = table.concat(urgentRows, "\n")
+	urgentObjectiveLabel.Visible = #urgentRows > 0
+
 	local tasks, notes = parseObjective(text)
 
 	local doneCount, nextTask = 0, nil
@@ -332,6 +350,22 @@ local function build()
 		Padding = UDim.new(0, 4),
 		HorizontalAlignment = Enum.HorizontalAlignment.Center,
 		SortOrder = Enum.SortOrder.LayoutOrder,
+	}, objFrame)
+	urgentObjectiveLabel = make("TextLabel", {
+		Name = "Urgent",
+		Size = UDim2.fromScale(1, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		LayoutOrder = 0,
+		BackgroundTransparency = 1,
+		Font = HAND_FONT,
+		TextSize = 23,
+		RichText = true,
+		TextWrapped = true,
+		TextColor3 = Color3.fromRGB(255, 155, 100),
+		TextStrokeColor3 = Color3.new(0, 0, 0),
+		TextStrokeTransparency = 0.45,
+		Visible = false,
+		Text = "",
 	}, objFrame)
 	objectiveLabel = make("TextLabel", {
 		Name = "Next",
@@ -722,6 +756,16 @@ local function build()
 		leaveHide:FireServer()
 	end)
 	UserInputService.InputBegan:Connect(function(input, processed)
+		if player:GetAttribute("Struggling") == true and not UserInputService:GetFocusedTextBox() then
+			if input.KeyCode == Enum.KeyCode.E or input.KeyCode == Enum.KeyCode.ButtonX then
+				local remotes = ReplicatedStorage:FindFirstChild("Remotes")
+				local tap = remotes and remotes:FindFirstChild("StruggleTap")
+				if tap and tap:IsA("RemoteEvent") then
+					tap:FireServer()
+				end
+				return
+			end
+		end
 		if not processed and input.KeyCode == Enum.KeyCode.E and player:GetAttribute("Hidden") == true then
 			leaveHide:FireServer()
 		end
@@ -729,6 +773,81 @@ local function build()
 			listHeld = true
 		end
 	end)
+
+	-- Struggle overlay: first grab from 10 PM (mash E or tap the big mobile button to break free)
+	struggleOverlay = make("Frame", {
+		Name = "StruggleOverlay",
+		Size = UDim2.fromScale(1, 1),
+		BackgroundColor3 = Color3.fromRGB(55, 0, 0),
+		BackgroundTransparency = 0.65,
+		Visible = false,
+		ZIndex = 6,
+	}, gui)
+	make("TextLabel", {
+		AnchorPoint = Vector2.new(0.5, 1),
+		Size = UDim2.new(0.9, 0, 0, 62),
+		Position = UDim2.new(0.5, 0, 1, -206),
+		BackgroundTransparency = 1,
+		Font = Enum.Font.Creepster,
+		TextSize = 54,
+		TextColor3 = Color3.fromRGB(255, 225, 225),
+		TextStrokeColor3 = Color3.new(0, 0, 0),
+		TextStrokeTransparency = 0.2,
+		Text = "BREAK FREE!",
+		ZIndex = 7,
+	}, struggleOverlay)
+	struggleHintLabel = make("TextLabel", {
+		AnchorPoint = Vector2.new(0.5, 1),
+		Size = UDim2.new(0.9, 0, 0, 24),
+		Position = UDim2.new(0.5, 0, 1, -180),
+		BackgroundTransparency = 1,
+		Font = Enum.Font.GothamBold,
+		TextSize = 16,
+		TextColor3 = Color3.fromRGB(255, 200, 160),
+		TextStrokeTransparency = 0.4,
+		Text = "MASH [E]!",
+		ZIndex = 7,
+	}, struggleOverlay)
+	local struggleBarBg = make("Frame", {
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.new(0.5, 0, 1, -156),
+		Size = UDim2.fromOffset(260, 10),
+		BackgroundColor3 = Color3.fromRGB(16, 12, 14),
+		BackgroundTransparency = 0.2,
+		BorderSizePixel = 0,
+		ZIndex = 7,
+	}, struggleOverlay)
+	corner(struggleBarBg, 5)
+	make("UIStroke", { Color = Color3.fromRGB(220, 150, 150), Thickness = 1.5, Transparency = 0.4 }, struggleBarBg)
+	struggleBarFill = make("Frame", {
+		Size = UDim2.fromScale(0, 1),
+		BackgroundColor3 = Color3.fromRGB(240, 85, 85),
+		BorderSizePixel = 0,
+		ZIndex = 8,
+	}, struggleBarBg)
+	corner(struggleBarFill, 5)
+	struggleButton = make("TextButton", {
+		Name = "StruggleButton",
+		AnchorPoint = Vector2.new(0.5, 1),
+		Size = UDim2.fromOffset(200, 76),
+		Position = UDim2.new(0.5, 0, 1, -56),
+		BackgroundColor3 = Color3.fromRGB(165, 28, 28),
+		BackgroundTransparency = 0.1,
+		AutoButtonColor = true,
+		Modal = true,
+		Font = Enum.Font.GothamBold,
+		TextSize = 20,
+		TextColor3 = Color3.fromRGB(255, 244, 244),
+		Text = "TAP / [E]",
+		ZIndex = 8,
+	}, struggleOverlay)
+	corner(struggleButton, 38)
+	make("UIStroke", {
+		ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+		Color = Color3.fromRGB(255, 215, 215),
+		Transparency = 0.3,
+		Thickness = 2,
+	}, struggleButton)
 	UserInputService.InputEnded:Connect(function(input)
 		if input.KeyCode == LIST_KEY then
 			listHeld = false
@@ -841,6 +960,23 @@ local function refreshAll()
 	subtitleLabel.Text = gameState:GetAttribute("Subtitle") or ""
 	downedOverlay.Visible = player:GetAttribute("Downed") == true and phase == "Playing"
 	refreshReviveCountdown()
+	local struggling = player:GetAttribute("Struggling") == true and phase == "Playing" and player:GetAttribute("Downed") ~= true
+	struggleOverlay.Visible = struggling
+	if struggling then
+		local prog = math.clamp(tonumber(player:GetAttribute("StruggleProgress")) or 0, 0, 1)
+		struggleBarFill.Size = UDim2.fromScale(prog, 1)
+		local lastInput = UserInputService:GetLastInputType()
+		if lastInput == Enum.UserInputType.Touch then
+			struggleHintLabel.Text = "TAP FAST!"
+			struggleButton.Text = "TAP!"
+		elseif string.find(lastInput.Name, "Gamepad") then
+			struggleHintLabel.Text = string.format("MASH (%s)!", gamepadButtonName(Enum.KeyCode.ButtonX))
+			struggleButton.Text = string.format("MASH (%s)", gamepadButtonName(Enum.KeyCode.ButtonX))
+		else
+			struggleHintLabel.Text = "MASH [E]!"
+			struggleButton.Text = "MASH [E]"
+		end
+	end
 	hiddenOverlay.Visible = player:GetAttribute("Hidden") == true
 	-- COME OUT hides while she searches your spot (it would cover the HOLD BREATH button)
 	local leaveBtn = hiddenOverlay:FindFirstChild("LeaveHideButton") :: GuiObject?
@@ -849,8 +985,10 @@ local function refreshAll()
 	end
 	-- while she searches the spot, the hold-breath screen (Breath.luau) stands where the hint is
 	hiddenHint.Visible = player:GetAttribute("BreathSearch") ~= true
-	-- ...and messages move up above its HOLD word so the round button never covers them
-	messageBox.Position = if player:GetAttribute("BreathSearch") == true then UDim2.new(0.5, 0, 1, -226) else UDim2.new(0.5, 0, 1, -64)
+	-- ...and messages move up above its HOLD word or struggle button so nothing covers them
+	messageBox.Position = if player:GetAttribute("BreathSearch") == true or struggling
+		then UDim2.new(0.5, 0, 1, -246)
+		else UDim2.new(0.5, 0, 1, -64)
 	flashButton.Text = if player:GetAttribute("ReduceFlashes") == true then "Reduce flashes: ON" else "Reduce flashes: OFF"
 end
 
@@ -885,6 +1023,12 @@ function HUD.init()
 	end)
 
 	local remotes = ReplicatedStorage:WaitForChild("Remotes")
+	local struggleTap = remotes:WaitForChild("StruggleTap") :: RemoteEvent
+	struggleButton.Activated:Connect(function()
+		if player:GetAttribute("Struggling") == true then
+			struggleTap:FireServer()
+		end
+	end)
 	remotes:WaitForChild("Notify").OnClientEvent:Connect(function(text, style)
 		HUD.notify(text, style)
 	end)

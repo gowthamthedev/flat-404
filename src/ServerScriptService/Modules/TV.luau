@@ -17,18 +17,16 @@ local screen: BasePart
 local glow: SurfaceLight
 local staticSound: Sound? = nil
 local skipping = false
+local staticBaseVolume = 0.6
 
--- Night 1 episode of the cursed serial "Pudhu Veedu" (The New House).
+-- Night 1 broadcast on Nizhal TV: "Pudhu Veedu" (The New House) — short slides that
+-- foreshadow THIS flat, THIS family's chores, 403's bolted door, and the sofa scare.
 TV.NIGHT1_SLIDES = {
-	"CHANNEL 13 PRESENTS\n\n'PUDHU VEEDU'\nEpisode 1 — 9:00 PM",
-	"A new family moved into\nFlat 404 tonight.",
-	"Before them lived Valli.\nShe waited every Amavasai\nwith an unlit lamp.",
-	"At 1:30 AM the lift stopped\non a floor that shouldn't exist.\nNobody opened 401, 402, or 403.",
-	"The power is out.\nYet you are watching\nyour own living room.",
-	"The pooja door is locked.\nThe key freezes where\nthe milk turned sour.",
-	"Find the oil and fire.\nLight the kuthu vilakku\nbefore midnight...",
-	"...or Flat 404 keeps you\nfor Episode 2.",
-	"She is standing inside your flat.\n\nTURN AROUND.",
+	string.upper(Config.Story.ChannelName) .. "\n\n" .. string.upper(Config.Story.SerialName) .. "\n9:00 PM — FLAT 404",
+	"Unplugged at the wall.\nYet the screen remembers\nwhat happened at 1:30 AM.",
+	"Valli Miss taught here.\nHer milk and notebooks\nare where she left them.",
+	"Follow her wet footprints.\n403 never opened.\nPaati left a lamp for us.",
+	"SHE IS BEHIND THE SOFA.\n\nTURN AROUND.",
 }
 
 local function setState(state: string, text: string?)
@@ -41,11 +39,19 @@ local function setState(state: string, text: string?)
 		elseif not staticSound.IsPlaying then
 			staticSound:Play()
 		end
-		staticSound.Volume = if state == "static" then 0.6 else 0.15
+		staticSound.Volume = if state == "static" then staticBaseVolume else 0.15
+	end
+end
+
+function TV.setStaticVolume(volume: number)
+	staticBaseVolume = volume
+	if staticSound and screen and screen:GetAttribute("TVState") == "static" then
+		staticSound.Volume = staticBaseVolume
 	end
 end
 
 function TV.off()
+	staticBaseVolume = 0.6
 	setState("off")
 end
 
@@ -66,15 +72,18 @@ function TV.skip()
 end
 
 -- Plays all slides. This function waits (yields) until the episode ends.
-function TV.playSerial(slides: { string })
+function TV.playSerial(slides: { string }, onLastSlide: (() -> ())?)
 	skipping = false
 	SoundUtil.playOnce(screen, "TVOn", { Volume = 0.9 })
 	setState("static")
 	if waitOrSkip(2) then
 		return
 	end
-	for _, text in slides do
+	for index, text in slides do
 		setState("slide", text)
+		if index == #slides and onLastSlide then
+			onLastSlide()
+		end
 		if waitOrSkip(Config.Night.SlideSeconds) then
 			break
 		end

@@ -4,8 +4,10 @@
 --   Peek    : walking toward an open doorway, she slowly leans out from behind the wall beside it, head
 --             tilted, and looks at you. Look back, or come close, and she snaps back out of sight.
 
+local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local SoundService = game:GetService("SoundService")
 local TweenService = game:GetService("TweenService")
 local RunService = game:GetService("RunService")
 local Debris = game:GetService("Debris")
@@ -13,14 +15,47 @@ local Debris = game:GetService("Debris")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local SoundUtil = require(Shared:WaitForChild("SoundUtil"))
+local HUD = require(script.Parent:WaitForChild("HUD"))
 
 local player = Players.LocalPlayer
+local gameState = ReplicatedStorage:WaitForChild("GameState")
 local cfg = Config.WorldScares
 
 local Scares = {}
 
 local mirrorBusy = false
 local peekBusy = false
+local remote: RemoteEvent? = nil
+
+local BUSY_GHOST_STATES = { Chase = true, Extract = true, Approach = true, Search = true, Struggle = true }
+
+local function ghostIsBusy(): boolean
+	for _, g in CollectionService:GetTagged("Ghost") do
+		local state = g:GetAttribute("BrainState")
+		if typeof(state) == "string" and BUSY_GHOST_STATES[state] then
+			return true
+		end
+	end
+	return false
+end
+
+local function canShowScare(): boolean
+	if gameState:GetAttribute("Phase") ~= "Playing" then
+		return false
+	end
+	if player:GetAttribute("Downed") == true
+		or player:GetAttribute("Hidden") == true
+		or player:GetAttribute("BreathSearch") == true
+		or player:GetAttribute("SearchIncoming") == true
+		or player:GetAttribute("Struggling") == true
+	then
+		return false
+	end
+	if ghostIsBusy() then
+		return false
+	end
+	return true
+end
 
 -- The side of the mirror's glass that faces the camera (the glass is the part's thinnest side).
 local function faceTowardCamera(mirror: BasePart, cameraPos: Vector3): (Enum.NormalId, Vector2)
@@ -115,26 +150,53 @@ local function showFace(mirror: BasePart)
 	gui:Destroy() -- gone in a blink
 end
 
-local function mirrorScare(mirror: Instance)
-	if mirrorBusy or typeof(mirror) ~= "Instance" or not mirror:IsA("BasePart") then
+local function mirrorScare(mirror: Instance, deadline: number?)
+	if mirrorBusy then
+		if remote then
+			remote:FireServer("Mirror", "missed")
+		end
+		return
+	end
+	if typeof(mirror) ~= "Instance" or not mirror:IsA("BasePart") then
+		if remote then
+			remote:FireServer("Mirror", "missed")
+		end
 		return
 	end
 	mirrorBusy = true
-	local untilTime = os.clock() + cfg.Mirror.WaitSeconds
-	while os.clock() < untilTime and mirror.Parent do
+	local shown = false
+	local c = cfg.Mirror
+	local waitTime = if deadline then math.min(c.WaitSeconds, deadline - workspace:GetServerTimeNow() - c.Delay - c.ShowSeconds) else c.WaitSeconds
+	local untilTime = os.clock() + waitTime
+	while os.clock() < untilTime and mirror.Parent and canShowScare() do
 		if lookingAt(mirror) then
 			task.wait(cfg.Mirror.Delay) -- let you look for a moment first
-			if lookingAt(mirror) then
-				showFace(mirror)
+			if mirror.Parent and canShowScare() and lookingAt(mirror) then
+				shown = true
+				if remote then
+					remote:FireServer("Mirror", "showing")
+				end
+				local ok, err = pcall(showFace, mirror)
+				if not ok then
+					warn("Mirror scare failed: " .. tostring(err))
+					local playerGui = player:FindFirstChild("PlayerGui")
+					local stale = playerGui and playerGui:FindFirstChild("MirrorScare")
+					if stale then
+						stale:Destroy()
+					end
+				end
 				break
 			end
 		end
 		task.wait(0.1)
 	end
 	mirrorBusy = false
+	if remote then
+		remote:FireServer("Mirror", if shown then "done" else "missed")
+	end
 end
 
-local function whisperScare()
+local function whisperScare(subtitle: any)
 	local character = player.Character
 	local head = character and character:FindFirstChild("Head")
 	if not head then
@@ -147,6 +209,16 @@ local function whisperScare()
 	spot.Parent = head
 	SoundUtil.playOnce(spot, "Whisper", { Volume = cfg.Whisper.Volume, RollOffMinDistance = 1.5, RollOffMaxDistance = 12 })
 	Debris:AddItem(spot, 12)
+	if typeof(subtitle) == "string" and subtitle ~= "" then
+		HUD.notify(subtitle, "scare")
+	end
+end
+
+local function distantCue(payload: any)
+	if typeof(payload) ~= "table" or typeof(payload.sound) ~= "string" then
+		return
+	end
+	SoundUtil.playOnce(SoundService, payload.sound, { Volume = tonumber(payload.volume) or 0.3 })
 end
 
 -- Can the camera see this point? (nothing solid in between, ignoring what is in `ignore`)
@@ -247,7 +319,7 @@ end
 -- and she snaps back behind the wall and is gone. Nothing else happens.
 local peekModel: Model? = nil -- her model while she is out, so it is always cleaned up
 
-local function runPeek()
+local function runPeek(doorName: string?, deadline: number?): boolean
 	local assets = ReplicatedStorage:FindFirstChild("Assets")
 	local props = assets and assets:FindFirstChild("Props")
 	local prefab = props and props:FindFirstChild("Mohini")
@@ -255,18 +327,20 @@ local function runPeek()
 	local neckAnchor = prefab and prefab:GetAttribute("Anchor_neck")
 	local doors = workspace:FindFirstChild("Map") and workspace.Map:FindFirstChild("Doors")
 	if not prefab or not prefab:IsA("Model") or typeof(anchor) ~= "Vector3" or not doors then
-		return
+		return false
 	end
 	local neck = CFrame.new(if typeof(neckAnchor) == "Vector3" then neckAnchor else anchor - Vector3.new(0, 0.7, 0))
 	local c = cfg.Peek
 
 	-- wait until you walk toward an open doorway she can peek through
 	local plan: PeekPlan? = nil
-	local untilTime = os.clock() + c.WaitSeconds
-	while not plan and os.clock() < untilTime do
+	local waitTime = if deadline then math.min(c.WaitSeconds, deadline - workspace:GetServerTimeNow() - c.LeanInSeconds - c.HoldSeconds - c.PullBackSeconds) else c.WaitSeconds
+	local untilTime = os.clock() + waitTime
+	while not plan and os.clock() < untilTime and canShowScare() do
 		task.wait(0.25)
-		if player:GetAttribute("Hidden") ~= true and player:GetAttribute("Downed") ~= true then
-			local list = doors:GetChildren()
+		if canShowScare() and os.clock() < untilTime then
+			local authoredDoor = doorName and doors:FindFirstChild(doorName)
+			local list = if doorName then (if authoredDoor then { authoredDoor } else {}) else doors:GetChildren()
 			for i = #list, 2, -1 do -- shuffled, so it is not always the same door
 				local j = math.random(1, i)
 				list[i], list[j] = list[j], list[i]
@@ -281,8 +355,11 @@ local function runPeek()
 			end
 		end
 	end
-	if not plan then
-		return
+	if not plan or not canShowScare() then
+		return false
+	end
+	if remote then
+		remote:FireServer("Peek", "showing")
 	end
 	local p = plan :: PeekPlan
 
@@ -360,7 +437,7 @@ local function runPeek()
 		end
 		hiddenFor = if clearView(cp, p.head, seeThrough(her)) then 0 else hiddenFor + dt
 		if lookedFor >= c.LookSeconds or near or hiddenFor > 0.5 or now - held > c.HoldSeconds
-			or player:GetAttribute("Downed") == true then
+			or not canShowScare() then
 			break
 		end
 	end
@@ -371,33 +448,43 @@ local function runPeek()
 		pose(1 - (os.clock() - started) / c.PullBackSeconds)
 		RunService.RenderStepped:Wait()
 	end
+	return true
 end
 
-local function peekScare()
+local function peekScare(doorName: string?, deadline: number?)
 	if peekBusy then
+		if remote then
+			remote:FireServer("Peek", "missed")
+		end
 		return
 	end
 	peekBusy = true
-	local ok, err = pcall(runPeek)
+	local ok, result = pcall(runPeek, doorName, deadline)
 	if not ok then
-		warn("Peek scare failed: " .. tostring(err))
+		warn("Peek scare failed: " .. tostring(result))
 	end
 	if peekModel then -- always gone afterwards, even if something went wrong
 		peekModel:Destroy()
 		peekModel = nil
 	end
 	peekBusy = false
+	if remote then
+		remote:FireServer("Peek", if ok and result == true then "done" else "missed")
+	end
 end
 
 function Scares.init()
-	local remote = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("WorldScare")
-	remote.OnClientEvent:Connect(function(kind: string, payload: any)
+	local r = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("WorldScare") :: RemoteEvent
+	remote = r
+	r.OnClientEvent:Connect(function(kind: string, payload: any, deadline: number?)
 		if kind == "Mirror" then
-			task.spawn(mirrorScare, payload)
+			task.spawn(mirrorScare, payload, deadline)
 		elseif kind == "Whisper" then
-			whisperScare()
+			whisperScare(payload)
 		elseif kind == "Peek" then
-			task.spawn(peekScare)
+			task.spawn(peekScare, payload, deadline)
+		elseif kind == "DistantCue" then
+			distantCue(payload)
 		end
 	end)
 end
