@@ -1,6 +1,6 @@
 -- TVDisplay: draws the cursed TV picture on YOUR screen.
 -- The server only sets attributes on Map.Interact.TVScreen:
---   TVState = "off" | "static" | "slide",  SlideText = "..."
+--   TVState = "off" | "static" | "slide" | "film". FilmStartedAt is server time.
 -- We put a SurfaceGui in PlayerGui and point it at the screen (Adornee),
 -- then animate the static locally so it's smooth for everyone.
 -- GameState PictureTorn (Routines/TVPicture.luau): the picture tears, bands of static slide
@@ -8,6 +8,8 @@
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
 
 local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
 
@@ -15,6 +17,8 @@ local player = Players.LocalPlayer
 local gameState = ReplicatedStorage:WaitForChild("GameState")
 
 local TVDisplay = {}
+local filmConfig = Config.TVFilm
+local CAMERA_STEP = "Flat404TVNudge"
 
 local COLS, ROWS = 24, 16
 local STATIC_INTERVAL = 1 / 12
@@ -166,11 +170,166 @@ function TVDisplay.init()
 		end
 	end
 
+	-- Camera assistance runs after Roblox's camera, so looking and moving stay available.
+	local nudgeActive = false
+	local skipNudge = false
+	local filmEnd: number? = nil
+	local function stopNudge()
+		if nudgeActive then
+			RunService:UnbindFromRenderStep(CAMERA_STEP)
+			nudgeActive = false
+		end
+	end
+	local input = UserInputService.InputBegan:Connect(function(key)
+		if key.KeyCode == filmConfig.SkipKey and nudgeActive then
+			skipNudge = true
+			stopNudge()
+		end
+	end)
+
+	local filmLayer: Frame? = nil
+	local filmThread: thread? = nil
+	local playingStart: number? = nil
+	local failedStart: number? = nil
+	local alive = true
+
+	local function stopFilm()
+		if filmThread then
+			task.cancel(filmThread)
+			filmThread = nil
+		end
+		if filmLayer then
+			filmLayer:Destroy()
+			filmLayer = nil
+		end
+	end
+
+	local function nudge(startedAt: number)
+		stopNudge()
+		skipNudge = false
+		if not filmConfig.PushEnabled or player:GetAttribute("ReduceFlashes") == true then
+			return
+		end
+		nudgeActive = true
+		RunService:BindToRenderStep(CAMERA_STEP, Enum.RenderPriority.Camera.Value + 1, function()
+			local now = workspace:GetServerTimeNow()
+			if skipNudge or now >= (filmEnd or math.huge) + filmConfig.PullSeconds then
+				stopNudge()
+				return
+			end
+			local camera = workspace.CurrentCamera
+			if not camera or camera.CameraType ~= Enum.CameraType.Custom or player:GetAttribute("Downed") then
+				return
+			end
+			local frame = camera.CFrame
+			local toTV = screen.Position - frame.Position
+			local distance = toTV.Magnitude
+			if distance < 2 or distance > filmConfig.ViewDistance then
+				return
+			end
+			local aim = toTV.Unit
+			if frame.LookVector:Dot(aim) < 0.52 then
+				return
+			end
+			local strength = 0
+			local elapsed = now - startedAt
+			if filmEnd then
+				strength = -0.45 * math.sin(math.pi * math.clamp((now - filmEnd) / filmConfig.PullSeconds, 0, 1))
+			elseif elapsed < filmConfig.PushSeconds then
+				strength = math.sin(math.pi * math.clamp(elapsed / filmConfig.PushSeconds, 0, 1))
+			end
+			if strength == 0 then
+				return
+			end
+			local position = frame.Position + aim * (filmConfig.PushStuds * strength)
+			camera.CFrame = if strength > 0
+				then CFrame.lookAt(position, position + frame.LookVector:Lerp(aim, strength * 0.18), frame.UpVector)
+				else frame + (position - frame.Position)
+		end)
+	end
+
+	local refresh
+	local function playFilm(startedAt: number, steps: string)
+		local layer = Instance.new("Frame")
+		layer.Size = UDim2.fromScale(1, 1)
+		layer.BackgroundColor3 = Color3.new()
+		layer.BorderSizePixel = 0
+		layer.ZIndex = 4
+		layer.Parent = background
+		filmLayer = layer
+		local viewport = Instance.new("ViewportFrame")
+		viewport.Size = UDim2.fromScale(1, 1)
+		viewport.BackgroundColor3 = Color3.fromRGB(22, 22, 22)
+		viewport.BorderSizePixel = 0
+		viewport.ZIndex = 4
+		viewport.Parent = layer
+
+		-- Defer loading so an init error can never stop the rest of the client from starting.
+		filmThread = task.defer(function()
+			local function fail(problem)
+				warn("Flat 404 TV film: " .. tostring(problem))
+				failedStart = startedAt
+				filmThread = nil
+				stopFilm()
+				refresh()
+			end
+			local ok, draw = pcall(function()
+				return require(script.Parent.TVFilm).build(viewport, screen.Parent.Parent, steps)
+			end)
+			if not ok then
+				fail(draw)
+				return
+			end
+			local interval = 1 / math.clamp(filmConfig.FramesPerSecond, 1, 30)
+			while alive and playingStart == startedAt do
+				local elapsed = workspace:GetServerTimeNow() - startedAt
+				if elapsed >= filmConfig.Seconds then
+					filmThread = nil
+					stopFilm()
+					refresh()
+					return
+				end
+				local camera = workspace.CurrentCamera
+				if camera then
+					local toTV = screen.Position - camera.CFrame.Position
+					local distance = toTV.Magnitude
+					if distance <= filmConfig.ViewDistance and camera.CFrame.LookVector:Dot(toTV) > distance * MIN_VIEW_DOT
+						and screen.CFrame.LookVector:Dot(toTV) < 0 then
+						local drew, issue = pcall(draw, math.floor(elapsed / interval) * interval, player:GetAttribute("ReduceFlashes") == true)
+						if not drew then
+							fail(issue)
+							return
+						end
+					end
+				end
+				task.wait(interval)
+			end
+		end)
+	end
+
 	local wasSlide = false
 	local wasScare = false
-	local function refresh()
+	refresh = function()
 		local stateNow = screen:GetAttribute("TVState") or "off"
-		local isSlide = stateNow == "slide"
+		local startedAt = screen:GetAttribute("FilmStartedAt")
+		local steps = screen:GetAttribute("FilmSteps")
+		local isFilm = stateNow == "film" and typeof(startedAt) == "number" and typeof(steps) == "string"
+		if isFilm and playingStart ~= startedAt then
+			stopFilm()
+			playingStart = startedAt
+			filmEnd = nil
+			nudge(startedAt)
+			playFilm(startedAt, steps)
+		elseif not isFilm and playingStart then
+			stopFilm()
+			playingStart = nil
+			filmEnd = workspace:GetServerTimeNow()
+			if stateNow == "off" then
+				stopNudge()
+			end
+		end
+		local fallback = isFilm and failedStart == startedAt
+		local isSlide = stateNow == "slide" or fallback
 		local text = screen:GetAttribute("SlideText") or ""
 		torn = stateNow ~= "off" and gameState:GetAttribute("PictureTorn") == true
 		scareSlide = isSlide and string.find(text, "TURN AROUND", 1, true) ~= nil
@@ -178,7 +337,7 @@ function TVDisplay.init()
 		slide.Visible = isSlide or torn
 		slide.TextColor3 = if scareSlide then Color3.fromRGB(255, 55, 55) else Color3.fromRGB(240, 235, 220)
 		logo.Visible = isSlide
-		staticFrame.Visible = stateNow ~= "off"
+		staticFrame.Visible = stateNow ~= "off" and (not isFilm or filmLayer == nil)
 		background.BackgroundColor3 = if scareSlide
 			then Color3.fromRGB(48, 4, 8)
 			elseif isSlide then Color3.fromRGB(10, 14, 40)
@@ -195,8 +354,19 @@ function TVDisplay.init()
 		if not scareSlide then
 			slide.Position = UDim2.fromScale(0.05, 0.1)
 		end
-		if stateNow == "off" then
+		if stateNow == "off" or (isFilm and filmLayer) then
 			stopStatic()
+		elseif fallback then
+			stopStatic()
+			local slides = Config.TVFallbackSlides
+			staticThread = task.defer(function()
+				while true do
+					local elapsed = workspace:GetServerTimeNow() - startedAt
+					local index = math.clamp(math.floor(elapsed / filmConfig.Seconds * #slides) + 1, 1, #slides)
+					slide.Text = slides[index]
+					task.wait(0.15)
+				end
+			end)
 		elseif not staticThread then
 			staticThread = task.spawn(animateStatic)
 		end
@@ -208,6 +378,10 @@ function TVDisplay.init()
 		gui:Destroy()
 	end)
 	gui.Destroying:Once(function()
+		alive = false
+		input:Disconnect()
+		stopNudge()
+		stopFilm()
 		attributeConnection:Disconnect()
 		tornConnection:Disconnect()
 		screenConnection:Disconnect()

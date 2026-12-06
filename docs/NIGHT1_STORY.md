@@ -8,7 +8,7 @@
 ## 0. Night 1 Canon & Three Takeaways (Settled Rules)
 
 ### The 3 Facts Every Player Must Leave Night 1 With
-1. **Who Valli was:** **Valli Miss** taught evening tuition in Flat 404 and kept the tradition of her grandmother **Paati**, who observed the Amavasai *kuthu vilakku* rule.
+1. **Who Valli was:** Valli kept **Paati’s** Amavasai *kuthu vilakku* rule.
 2. **What happened at 403:** On that stormy Amavasai night at **1:30 AM**, power failed mid-chore; soaked from pulling in washing on the balcony, Valli ran barefoot through the flat into the corridor and pounded on **Flat 403** (and 401/402), and **nobody opened the door**—leaving only one silver *kolusu* behind on the 4th-floor landing.
 3. **Why lighting the lamp ends Night 1:** Finishing her interrupted evening chores unlocks Paati's pooja room, and lighting the *kuthu vilakku* before **12:00 AM** settles her restless evening replay for the night (while a bolt sliding behind **403** hints at the neighbours' secret).
 
@@ -26,12 +26,12 @@
 
 ### Who She Was
 - **Valli (26)** lived in **Flat 404** of Thendral Apartments with her aging grandmother, **Paati**.
-- The building's children knew her as **Valli Miss**—she gave evening tuition in the study room, cooked simple dinners, drew the threshold *kolam* every dusk, and strung fresh jasmine (*malli poo*) for Paati's photo after Paati passed away.
+- She kept the threshold *kolam* and strung jasmine (*malli poo*) for Paati’s photo.
 - Every **Amavasai** (new moon night), Valli followed Paati's strict rule: **never leave the brass *kuthu vilakku* unlit after dark**.
 
 ### What Happened in Flat 404 (Night 1's First Layer)
 - Years ago, on a pouring **Amavasai** evening, the street power went out at **8:45 PM**.
-- Valli was mid-chore—milk on the stove, windows banging in the wind, children's notebooks still scattered on the study desk, Paati's jasmine garland half-strung. Without matches or oil, the pooja lamp stayed dark.
+- Valli was mid-chore—milk on the stove, windows banging in the wind, Paati's jasmine garland half-strung. Without matches or oil, the pooja lamp stayed dark.
 - At **1:30 AM**, Flat 404's backup line went dead on its own. Her wall clock stopped at **1:30 AM**. Only the old CRT television in the hall stayed humming—showing **Nizhal TV** even with its plug pulled out of the wall.
 - Soaked from trying to pull washing off the balcony and trembling in the dark, Valli ran barefoot through the hall into the corridor and pounded on **Flats 401, 402, and 403**, begging for matches and help. **Nobody opened their door.**
 - She fled to the 4th-floor lift landing. The lift chimed on **Floor 4** and opened to an empty cabin, leaving only **one silver *kolusu* (anklet)** on the floor.
@@ -39,7 +39,7 @@
 ### Why She Wants the Family
 - Valli is **not** a demon hunting for sport. She is trapped inside the replay of that unfinished Amavasai night, pulled along by Nizhal TV's signal.
 - At **9:00 PM**, Nizhal TV bolts the front door and wakes her inside Flat 404.
-- She pulls the new tenants **step by step** through the evening she never got to finish—the key, the milk, the clock, the notebooks, the soaked washing, the lamp—first watching from the shadows, then hunting once the players set the clock to her 8:30 PM tuition slot.
+- She pulls the new tenants **step by step** through the evening she never got to finish—the key, the milk, the clock, the doorstep kolam, the soaked washing, the lamp—first watching from the shadows, then hunting once the players set the clock to 8:30 PM.
 - If midnight arrives with the *kuthu vilakku* still unlit, Flat 404 keeps the new tenants trapped in the replay.
 
 ### What the Pooja Lamp Ritual Means
@@ -51,7 +51,7 @@
 
 ### How the TV Broadcast (*Pudhu Veedu* on Nizhal TV) Connects
 - At **9:00 PM**, the unplugged TV turns on by itself to **Nizhal TV**, airing ***"Pudhu Veedu"* ("The New House")**.
-- Its short slides replay **this flat, Valli's unfinished chores, 403's bolted door, and Paati's lamp**—ending with **"SHE IS BEHIND THE SOFA. TURN AROUND."**, which immediately happens in the hall.
+- The short film shows Valli’s unfinished chores and Paati’s lamp. A wet footprint smudges the doorstep kolam. The film ends with Valli behind the sofa, and she appears there in the hall.
 - The phone camera (`C`) reveals lingering traces, gold chore marks, and Valli when she isn't manifesting to bare eyes.
 
 ### What Stays Unanswered for Later Nights (Night 2 & Night 3)
@@ -65,4 +65,4 @@ Night 1 should leave players creeped out and asking **four big questions**—do 
 
 ## Playable sequence
 
-See [Guided Night 1](NIGHT1_FLOW.md) for the shipped steps and their cues. The wall clock stopped at 1:30 AM, after the 8:30 PM lesson slot. Players set the clock to that lesson time. Midnight is the deadline for lighting the lamp in the replay.
+See [Guided Night 1](NIGHT1_FLOW.md) for the shipped steps and their cues. The wall clock stopped at 1:30 AM. Players set the hands to 8:30 PM during the replay. Midnight is the deadline for lighting the lamp in the replay.

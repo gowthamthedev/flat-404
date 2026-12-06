@@ -8,16 +8,16 @@ Welcome to **Flat 404**! This is a 1–4 player co-op horror game with an origin
 
 1. **Corridor & Intermission:** Players spawn in the apartment corridor while a short countdown runs.
 2. **8:45 PM — Power Cut:** After the opening film (about 28 s buffer before 8:45 starts ticking), players get ~1 minute to explore the dark corridor and Flat 404. Only the corridor lights stay on.
-3. **9:00 PM — Nizhal TV:** Everyone is pulled into the hall as the unplugged CRT turns on to **Nizhal TV** (*"Pudhu Veedu"*) and locks the front door. The short slides foreshadow this flat's chores and end with **"SHE IS BEHIND THE SOFA. TURN AROUND."** — and she really IS standing behind the sofa when you turn around!
+3. **9:00 PM — Nizhal TV:** The front door bolts and everyone is brought into the hall. Watch *Pudhu Veedu*, a 38-second black-and-white film on the CRT. The camera gently leans toward the screen for about two seconds. Press **Space** to skip that movement. After the picture cuts to static, check behind the sofa, including through the phone camera.
 4. **Guided Chores (One Step at a Time) & Ghost Arc:** After the TV, Valli's chores unlock **one at a time** in a fixed Night 1 story order (`Config.Story.StepOrder` — 6 chores solo, up to 9 in 4-player co-op). Your HUD shows only your current step (plus urgent interruptions like a torn TV picture or incoming rain). Each step triggers its own scripted horror beat and leaves a clue pointing to the next step. Early on (Steps 1–3), Valli only stalks and watches from the dark; once you reset the stopped wall clock at Step 3, she starts actively hunting!
 5. **10:00 PM & 11:00 PM Escalation:** As the night goes on, she gets faster, hears further, searches hiding spots more often, and tube lights begin flickering around the flat.
 6. **Find 3 Lamp Items (Shared Team Inventory):**
-   - **Pooja Room Key (Step 1):** Always inside the **fridge** behind curdled milk, with Valli Miss's tuition receipt.
+   - **Pooja Room Key (Step 1):** Always inside the **fridge** behind curdled milk.
    - **Lamp Oil (Final Chore Step):** Spawns in the store room, kitchen, or balcony.
    - **Matchbox:** Becomes collectible after the oil chore. It spawns in 1 of 4 spots. Its location is written in kumkum red on the hall wall — **visible through your phone camera (`C`)**.
 7. **Win or Lose:** Finish her chores to unlock the pooja room (she will start patrolling near it once you have all 3 items!) and hold **E** for 4 seconds on the lamp before **12:00 AM** to win. Holding the lamp alerts her across the entire flat, so lure her away first! You lose if everyone is caught or midnight arrives.
 
-**Solo order:** Key → Milk → Clock → Homework → Washing → Oil → Matchbox → Lamp. At the clock, use C to read the clue, tap E to turn the hands and hold R to confirm 8:30. Co-op teams add Garland (2–4 players), TV picture (3–4), and Fuse (4).
+**Solo order:** Key → Milk → Clock → Kolam → Washing → Oil → Matchbox → Lamp. At the clock, use C to read the clue, tap E to turn the hands and hold R to confirm 8:30. Co-op teams add Garland (2–4 players), TV picture (3–4), and Fuse (4).
 
 To edit the order, open **ReplicatedStorage → Shared → Config** in Explorer and find `Config.Story`. Chore scripts are under **ServerScriptService → Modules → Routines**.
 
@@ -104,7 +104,11 @@ The `src/` folder uses **Rojo-style naming**:
 - `StarterPlayer/StarterPlayerScripts/ClientModules/Phone.luau` — Controls `F` torch, `C` night-vision camera, and shared battery.
 - `StarterPlayer/StarterPlayerScripts/ClientModules/Movement.luau` — Handles `Shift` sprinting, stamina, and camera slow-down.
 - `StarterPlayer/StarterPlayerScripts/ClientModules/Effects.luau` — Hides `CameraOnly` objects, plays heartbeat, shake, and jumpscare.
-- `StarterPlayer/StarterPlayerScripts/ClientModules/TVDisplay.luau` — Renders animated TV static and serial text locally.
+- **StarterPlayer → StarterPlayerScripts → ClientModules → TVDisplay** draws the TV picture and handles the brief camera movement. **TVFilm** beside it builds the miniature sets and animates the shots.
+- **ReplicatedStorage → Shared → Config** has `Config.TVFilm` for the film, camera movement, and playback settings. Turn off `Enabled` to use the original slides. If a client cannot build or render the film, it falls back to the slides for the rest of the broadcast.
+- **ServerScriptService → Modules → Routines → Washing** builds the folded clothes on the balcony line. Wring out the saree to see wet footprints lead through the balcony door. **StarterPlayer → StarterPlayerScripts → ClientModules → PropMotion** animates the cloth.
+
+In Studio, use **Test → Clients and Servers** with two or more clients to check that the TV cuts at the same moments on each screen. Try **Space** during the camera lean, look behind the sofa with the phone, and follow the wet prints inside after wringing the saree. Use the Device Emulator to check that the CRT and footprints are readable at phone size.
 
 **Build Tools:**
 - `tools/build_place.py` — Rebuilds `build/Flat404.rbxlx` from `src/` and the Python-defined map (`python3 tools/build_place.py`).

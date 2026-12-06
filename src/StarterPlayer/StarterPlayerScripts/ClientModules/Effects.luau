@@ -41,7 +41,7 @@ local flashFrame: Frame
 local scareWord: TextLabel
 local glitchBars: { Frame } = {}
 
-local SCARE_WORDS = { "1:30 AM", "NOBODY OPENED", "403", "VALLI MISS", "TURN AROUND" }
+local SCARE_WORDS = { "1:30 AM", "NOBODY OPENED", "403", "VALLI", "TURN AROUND" }
 
 local function reduced(): boolean
 	return player:GetAttribute("ReduceFlashes") == true
@@ -351,7 +351,6 @@ local function playScare(kind: string)
 	elseif kind == "tv_end" then
 		SoundUtil.playOnce(SoundService, "TVOn", { Volume = 0.8 })
 		SoundUtil.playOnce(SoundService, "Whisper", { Volume = 0.85 })
-		flashSubliminal(0.55, "TURN AROUND", Color3.fromRGB(160, 0, 15))
 		shakeUntil = os.clock() + 0.55
 		shakePower = 0.09
 	elseif kind == "spotted" then
@@ -408,6 +407,11 @@ function Effects.init(hud: any, phone: any)
 		hud.notify("You can breathe again. Move!", "warn")
 	end)
 
+	local sofaRemote = remotes:WaitForChild("WorldScare")
+	local sofaAimSince: number? = nil
+	local sofaSent: number? = nil
+	local sofaParams = RaycastParams.new()
+	sofaParams.RespectCanCollide = true
 	local searchTurnStart: number? = nil -- when your view started turning to her at your hiding spot
 	RunService.RenderStepped:Connect(function()
 		local now = os.clock()
@@ -418,6 +422,32 @@ function Effects.init(hud: any, phone: any)
 		local searchGhost = if player:GetAttribute("SearchIncoming") or player:GetAttribute("BreathSearch") then getGhost() else nil
 		-- ...lit by a faint cold glow on THIS screen only, so you see her in the dark without a torch
 		local glowGhost = searchGhost or getGhost()
+		local token = glowGhost and glowGhost:GetAttribute("SofaBeat")
+		local camera = workspace.CurrentCamera
+		if glowGhost and typeof(token) == "number" and token ~= sofaSent and camera and not searchGhost
+			and not player:GetAttribute("Downed") and not player:GetAttribute("Hidden") then
+			local target = glowGhost:GetAttribute("SofaFocus")
+			if typeof(target) ~= "Vector3" then
+				target = glowGhost:GetPivot().Position
+			end
+			local delta = target - camera.CFrame.Position
+			local distance = delta.Magnitude
+			if distance > 0.1 and distance <= Config.Story.SofaLookRange
+				and camera.CFrame.LookVector:Dot(delta.Unit) >= Config.Story.SofaLookDot then
+				sofaAimSince = sofaAimSince or now
+				if now - sofaAimSince >= Config.Story.SofaLookHoldSeconds then
+					sofaParams.FilterDescendantsInstances = if player.Character then { glowGhost, player.Character } else { glowGhost }
+					if not workspace:Raycast(camera.CFrame.Position, delta, sofaParams) then
+						sofaSent = token
+						sofaRemote:FireServer("SofaLook", token)
+					end
+				end
+			else
+				sofaAimSince = nil
+			end
+		else
+			sofaAimSince = nil
+		end
 		local glowRoot = glowGhost and glowGhost.PrimaryPart
 		if glowRoot then
 			local glow = glowRoot:FindFirstChild("SearchGlow") :: PointLight?

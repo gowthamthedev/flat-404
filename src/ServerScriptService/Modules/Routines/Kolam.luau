@@ -126,7 +126,13 @@ function Kolam.Setup(ctx)
 					ctx.setProgress(drawn .. "/" .. #path)
 					if drawn == #path then
 						ctx.markBusy(player, 0)
-						ctx.complete(player, player.DisplayName .. " finished the kolam by the front door.")
+						local lastLine = lines[#lines]
+						if ctx.triggerBeat(player, lastLine.Position) then
+							local size = lastLine.Size
+							lastLine.Size = Vector3.new(size.X * 3, size.Y, size.Z * 0.68)
+							lastLine.Transparency = 0.48
+						end
+						ctx.complete(player, false)
 					else
 						ctx.markBusy(player, 4)
 					end

@@ -8,6 +8,8 @@
 -- Effects.luau): bring it in fast and keep your eyes open.
 -- Map.Markers.Routine_Washing: the middle of the line. Tunables: Config.Routines.Washing.
 
+local CollectionService = game:GetService("CollectionService")
+
 local Washing = {
 	Id = "Washing",
 	Label = "Bring in the washing",
@@ -37,9 +39,8 @@ function Washing.Setup(ctx)
 	local guided = Config.Story and Config.Story.Guided == true
 	local line = ctx.marker("Routine_Washing")
 	local taken = 0
-	local raining = false
 
-	type Cloth = { name: string, part: BasePart, prompt: any, taken: boolean }
+	type Cloth = { name: string, pieces: Model, prompt: any, taken: boolean }
 	local clothes: { Cloth } = {}
 
 	local function progress()
@@ -62,16 +63,53 @@ function Washing.Setup(ctx)
 		x += c.size.X + GAP
 		local isWetSaree = guided and c.name == "saree"
 		local clothColor = if isWetSaree then Color3.new(c.color.R * SOAKED, c.color.G * SOAKED, c.color.B * SOAKED) else c.color
+		local top = CFrame.new(cx, line.Position.Y, line.Position.Z)
 		local part = ctx.part({
 			Name = "Washing_" .. c.name,
 			Size = c.size,
-			CFrame = CFrame.new(cx, line.Position.Y - c.size.Y / 2, line.Position.Z)
-				* CFrame.Angles(0, 0, math.rad(math.random(-3, 3))),
-			Color = clothColor,
-			Material = Enum.Material.Fabric,
+			CFrame = top * CFrame.new(0, -c.size.Y / 2, 0),
+			Transparency = 1,
 		})
-		ctx.glow(part)
-		local cloth: Cloth = { name = c.name, part = part, prompt = nil, taken = false }
+		local pieces = Instance.new("Model")
+		pieces.Name = "Cloth"
+		pieces.Parent = part
+		local function fold(offset, size, color, yaw)
+			local rest = top * CFrame.new(offset) * CFrame.Angles(0, yaw, 0)
+			local panel = ctx.part({
+				Name = "Fold",
+				Size = size,
+				CFrame = rest,
+				Color = color,
+				Material = Enum.Material.Fabric,
+				MaterialVariant = "",
+			})
+			panel:SetAttribute("ClothTop", top)
+			panel:SetAttribute("ClothRest", top:ToObjectSpace(rest))
+			panel.Parent = pieces
+			CollectionService:AddTag(panel, "WashingCloth")
+		end
+		local folds = if c.name == "saree" then 7 else 5
+		local widthPerFold = c.size.X / folds
+		for i = 1, folds do
+			local distanceFromCenter = math.abs(i - (folds + 1) / 2)
+			local length = c.size.Y * (0.95 + 0.045 * math.cos(i * 1.9))
+			if c.name == "shirt" and distanceFromCenter == 2 then
+				length *= 0.46 -- sleeves, with the body hanging lower
+			elseif c.name == "frock" and distanceFromCenter == 2 then
+				length *= 0.73
+			end
+			local px = (i - (folds + 1) / 2) * widthPerFold
+			local pz = math.sin(i * 1.9) * 0.065
+			local yaw = math.rad(28) * (if i % 2 == 0 then 1 else -1)
+			fold(Vector3.new(px, -length / 2, pz), Vector3.new(widthPerFold * 1.22, length, 0.035),
+				clothColor:Lerp(Color3.new(), if i % 2 == 0 then 0.14 else 0), yaw)
+			if c.name == "saree" then
+				local trim = clothColor:Lerp(Color3.fromRGB(216, 174, 98), 0.6)
+				fold(Vector3.new(px, -length + 0.096, pz), Vector3.new(widthPerFold * 1.23, 0.16, 0.044), trim, yaw)
+			end
+		end
+		ctx.glow(pieces)
+		local cloth: Cloth = { name = c.name, pieces = pieces, prompt = nil, taken = false }
 		local promptOpts = if isWetSaree
 			then { action = "Wring out the wet saree", object = "Washing line", hold = cfg.SoakedHoldSeconds }
 			else { action = "Take in the " .. c.name, object = "Washing line" }
@@ -81,7 +119,7 @@ function Washing.Setup(ctx)
 			end
 			cloth.taken = true
 			taken += 1
-			part.Transparency = 1
+			pieces:Destroy()
 			cloth.prompt.want(false)
 			progress()
 			if isWetSaree then
@@ -90,7 +128,7 @@ function Washing.Setup(ctx)
 			if taken == #CLOTHES then
 				ctx.complete(
 					player,
-					if isWetSaree then false else player.DisplayName .. " brought in the last of the washing" .. (if raining then ", dripping." else " before the wind turned.")
+					if guided then false else player.DisplayName .. " brought in the last of the washing."
 				)
 			end
 		end)
@@ -116,11 +154,9 @@ function Washing.Setup(ctx)
 		if rainSound then
 			rainSound:Stop()
 		end
-		ctx.notifyNear(line.Position, 200, "The downpour eases. You can hear the flat again.", "info")
 	end
 
 	local function startRain()
-		raining = true
 		ctx.State.set("Raining", true)
 		-- the downpour on the balcony (nothing on the server moves every frame: the
 		-- ParticleEmitter is drawn by each client, like the storm's own rain)
@@ -162,17 +198,12 @@ function Washing.Setup(ctx)
 		-- whatever is still on the line is soaked
 		for _, cloth in clothes do
 			if not cloth.taken then
-				local c = cloth.part.Color
-				cloth.part.Color = Color3.new(c.R * SOAKED, c.G * SOAKED, c.B * SOAKED)
+				for _, panel in cloth.pieces:GetChildren() do
+					panel.Color = panel.Color:Lerp(Color3.new(), 1 - SOAKED)
+				end
 				cloth.prompt.set({ action = "Wring out the " .. cloth.name, hold = cfg.SoakedHoldSeconds })
 			end
 		end
-		ctx.State.notifyAll(
-			if ctx.isDone()
-				then "The wind turns: the rain roars in on the balcony. You can hardly hear her anklets."
-				else "The rain blows in! The washing is soaked: wring each cloth out. You can hardly hear her anklets.",
-			"warn"
-		)
 		if not ctx.isDone() then
 			ctx.setUrgent("Wring out the washing (Balcony) — downpour")
 		end
@@ -188,12 +219,6 @@ function Washing.Setup(ctx)
 			else cfg.RainAfterThunder
 		ctx.delay(thunderWait, function()
 			ctx.SoundUtil.playOnce(line, "Thunder", { Volume = 1, RollOffMaxDistance = 300 })
-			ctx.State.notifyAll(
-				if ctx.isDone()
-					then "A crash of thunder. The wind is turning: a downpour is coming."
-					else "A crash of thunder. The wind is turning: bring in the washing on the balcony before the rain blows in!",
-				"warn"
-			)
 			if not ctx.isDone() then
 				ctx.setUrgent("Bring in the washing (Balcony) — rain coming")
 			end

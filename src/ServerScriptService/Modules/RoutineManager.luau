@@ -535,9 +535,9 @@ local function makeContext(run: Run)
 		end
 	end
 
-	function ctx.triggerBeat(player: Player?, pos: Vector3?)
+	function ctx.triggerBeat(player: Player?, pos: Vector3?): boolean
 		if not isGuided() or run.beatPlayed or suppressBeats or not ctx.isLive() then
-			return
+			return false
 		end
 		run.beatPlayed = true
 		local beatPos = pos or run.spotPos
@@ -546,6 +546,7 @@ local function makeContext(run: Run)
 			beatPos = r and r.Position
 		end
 		Scares.playStoryBeat(def.Id, player, beatPos)
+		return true
 	end
 
 	function ctx.complete(player: Player?, message: (string | boolean)?)

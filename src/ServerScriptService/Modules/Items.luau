@@ -34,7 +34,7 @@ local SPOTS: { [string]: { SpotDef } } = {
 			action = "Search",
 			object = "Fridge",
 			hidden = true,
-			message = "Behind curdled milk—a brass POOJA KEY and a tuition receipt for 'Valli Miss · Flat 404'.",
+			message = "Found the brass pooja key behind the milk.",
 		},
 	},
 	Oil = {

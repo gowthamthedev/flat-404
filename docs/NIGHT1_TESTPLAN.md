@@ -83,13 +83,12 @@ For each row that appears, attempt it out of order, then perform it when active.
 | Milk | Light the stove, let one pot boil over, then switch off while milk is rising. Failure resets only this step. | G `BrainState` for response if in range. Rising milk and completion. |
 | Cooker | Switch off after whistle three and before four. On a rerun, let four happen and retry. | Count audible whistles in clip. Cooker and retry cue. |
 | BrassPot | Fill at the tap and carry to the kitchen. Try a spill on a rerun, then walk it back successfully. | P `Carrying="BrassPot"` then clears, `TorchOn=false` while carrying. Carry HUD and pot at counter. |
-| Kolam | Use C to read the dots, choose a wrong dot once, then finish in order. | Numbers with C and finished threshold. |
+| Kolam | Use C to read the dots, choose a wrong dot once, then finish in order. | Numbers appear through C. A wet footprint smudges the last line, then Washing opens. |
 | Windows | Let one latch expire, then latch all three inside the window. | Timer or reopen and final latch. |
 | Clock | Read clue with C. Submit a wrong time, then set correct time and confirm. | GS `ClockTicking=true` after success. Clue and moving pendulum. |
 | TVPicture | When active, raise every phone. Repair tracking at TV and raise phones again. | GS `PictureTorn=true→false`. NO SIGNAL and restored camera. |
 | Radio | Tune, submit a wrong station on rerun, then confirm the clear original melody. | GS `RadioAt` becomes a position. Dial, with audio clip near and far. |
 | Fuse | Collect FuseWire, visit the store, fit it. Watch for the shelf scrape and restored wing. | GS `PoweredWing` names wing. Fuse board and lit wing. |
-| Homework | Read the stack order, make one wrong placement, then stack Valli's tuition books. | Camera clue and completed desk. |
 | Washing | Pull in all five garments. In another run let the rain soak them, then wring them out. | GS `Raining=true` during downpour, eventually false. Balcony before and after, clip with masked anklets. |
 | Garland | Pick jasmine, tap in rhythm, then hang the finished strand. Try one mistimed tap on replay. | Paati's dressed portrait and readable lamp connection. |
 | Matches | Read hall writing through C and retrieve the matchbox. Check a second spawn in another round. | GS `Items` adds Matches. Writing and actual pickup location. |
@@ -131,12 +130,12 @@ Record the player and screenshot or clip for each beat. The wording in parenthes
 
 - [ ] **1. Arrival.** Chennai rain and Amavasai, cheap-rent context, broker's lamp warning, grille apparition or its replacement, kolusu, CRT blip and title.
 - [ ] **2. Corridor.** 401's warning, 402's sound/latch, 403's shut door and Valli's plea, threshold decorations and eerie lift/anklet cue. Record any legacy phantom-floor reference.
-- [ ] **3. Interrupted evening.** Dark home, stopped 1:30 clock, stove and tuition traces, Paati and dry wick, locked pooja and store scrape.
+- [ ] **3. Interrupted evening.** Dark home, stopped 1:30 clock, stove and wet washing, Paati and dry wick, locked pooja and store scrape.
 - [ ] **4. Broadcast.** Pull-in, front bolt, unplugged CRT, Valli's unfinished evening, clues for key/oil/fire, last slide and post-TV awakening. Connect each authored image to the interaction it foreshadows.
 - [ ] **5. Lens and opening chores.** Camera reveals traces, cold key, oil, kitchen/hall tasks including kolam, milk, cooker and kudam where drawn.
 - [ ] **6. Early dread.** Door closing, personal whisper, single anklet passing and the hand entering the hiding place. Note whether memory anklets sound distinct from the patrolling ghost.
 - [ ] **7. House fights back.** TV tracking cuts and restores cameras. Thunder and laundry lead to balcony downpour and muffled anklets.
-- [ ] **8. Domestic life.** Clock runs, tuition notebooks stack, original radio tune plays, jasmine reaches Paati's portrait, windows latch and fuse restores a wing. Verify each available chore across runs.
+- [ ] **8. Domestic life.** Clock runs, a footprint smudges the kolam, original radio tune plays, jasmine reaches Paati's portrait, windows latch and fuse restores a wing. Verify each available chore across runs.
 - [ ] **9. Wet trail and peek.** Forward wet footprints appear and fade, and a doorway silhouette retreats when noticed. For isolated reproduction use `scareNow("Footprints")` in an open hall or `scareNow("Peek")` with an open doorway ahead. Record first-person screenshots and G `Manifest`/ `BrainState` to distinguish from a real chase.
 - [ ] **10. Pressure at 10.** GS `NightPhase=2`, palpable change and mirror face. For isolated mirror use `scareNow("Mirror")` near glass, face it and capture the reflection. G `Manifest` shows whether the live ghost manifested separately.
 - [ ] **11. Panic and theepetti.** GS `NightPhase=3` at 11, louder TV static or late cue at 11:30, hall matchbox and kitchen/bath/bedroom writings. Capture warnings and C view. Check `Clock` plus TV `TVState="static"`; volume is a Sound property, not an attribute.

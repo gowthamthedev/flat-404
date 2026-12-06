@@ -29,7 +29,6 @@ Config.Sounds = {
 	ClockChime = "rbxassetid://82060744055653", -- the pendulum clock striking (a wrong time on the clock routine)
 	TapWater = "rbxassetid://116762506785742", -- water running from the wash area tap into the brass pot
 	Splash = "rbxassetid://119994669396537", -- a brass pot of water spilling on the floor
-	BooksFall = "rbxassetid://129560417703721", -- a pile of notebooks toppling off the study desk
 	RadioStatic = "rbxassetid://102275371673679", -- an old valve radio between stations (also the loud burst on a wrong station)
 	RadioSong = "rbxassetid://136802398268885", -- her song on the radio (looped; an old film-song style tune, original)
 	Thunder = "rbxassetid://75146351969614", -- a crack and a long roll of thunder (the storm, and the washing routine's warning)
@@ -500,10 +499,6 @@ Config.Routines = {
 		CheckEverySeconds = 0.25,
 		SetDownHoldSeconds = 1,
 	},
-	-- Stack the homework (Study): four notebooks, in the order written in gold (camera only).
-	Homework = {
-		Subjects = { "TAMIL", "MATHS", "ENGLISH", "SCIENCE" },
-	},
 	-- Tune the radio (Dining): turn the dial to her station, then leave it there.
 	Radio = {
 		Stations = 10, -- dial positions
@@ -520,6 +515,9 @@ Config.Routines = {
 	-- Bring in the washing (Balcony): five clothes on the line under the sunshade; the wind will
 	-- turn and blow the storm's rain in on them.
 	Washing = {
+		ClothSwayDegrees = 7,
+		ClothSwayHz = 0.52,
+		ClothViewDistance = 55,
 		ThunderAfterMin = 25, -- seconds after the serial ends
 		ThunderAfterMax = 60,
 		RainAfterThunder = 50, -- the thunder warns this long before the downpour
@@ -584,7 +582,6 @@ Config.Noise = {
 	ClockChime = 45, -- a wrong time: the clock strikes
 	PotFill = 12, -- the tap running into the brass pot
 	PotSpill = 30, -- a brass pot dropped, water everywhere
-	BooksFall = 30, -- the homework pile topples
 	RadioTurn = 10, -- the dial clicks, static
 	RadioBurst = 42, -- a wrong station: a loud burst of static
 	IntercomBuzz = 45, -- every buzz
@@ -694,7 +691,10 @@ Config.WorldScares = {
 		Width = 0.42,
 		Length = 0.95,
 		Color = Color3.fromRGB(28, 30, 34),
-		Transparency = 0.25,
+		Transparency = 0.06,
+		Reflectance = 0.13,
+		TrailIndoorStuds = 5,
+		TrailHoldSeconds = 16,
 	},
 	Anklets = {
 		MinDistance = 8, -- her anklets jingle past this far from you (often in the next room)
@@ -754,8 +754,8 @@ Config.Story = {
 	ChannelName = "Nizhal TV",
 	ChannelTag = "NIZHAL",
 	SerialName = "Pudhu Veedu",
-	StepOrder = { "Key", "Milk", "Clock", "Homework", "TVPicture", "Washing", "Garland", "Fuse", "Oil" },
-	CoreSteps = { "Key", "Milk", "Clock", "Homework", "Washing", "Oil" }, -- 6 chores for solo
+	StepOrder = { "Key", "Milk", "Clock", "Kolam", "TVPicture", "Washing", "Garland", "Fuse", "Oil" },
+	CoreSteps = { "Key", "Milk", "Clock", "Kolam", "Washing", "Oil" }, -- 6 chores for solo
 	ExtraSteps = { "Garland", "TVPicture", "Fuse" }, -- added in StepOrder for 2, 3, 4+ players
 	HuntAfterStep = "Clock", -- she starts hunting once this step completes (step 3)
 	StepAdvanceDelaySeconds = 1.6,
@@ -767,29 +767,64 @@ Config.Story = {
 	ClockWhisperWord = "Open.",
 	BeatBusySeconds = 6, -- keeps random world scares and phantom away during a story beat
 	CoopNearStuds = 28, -- teammates within this distance share the beat; farther players get a distant cue
-	SofaStalkSeconds = 5.5, -- TV Slide "TURN AROUND": she stands behind the sofa this long before vanishing
+	SofaStalkSeconds = 5.5, -- she stands behind the sofa this long before vanishing
 	SofaFlashSeconds = 0.45, -- brief heartbeat silhouette flash when the hall light flickers behind the sofa
 	SofaLookDot = 0.82, -- how straight you must look at her behind the sofa to make her vanish
 	SofaLookHoldSeconds = 0.3,
-	ClockTargetMinutes = 8 * 60 + 30, -- 8:30: her last evening lesson time (Guided Night 1)
+	SofaLookRange = 26,
+	SofaLookHeight = 3.3,
+	ClockTargetMinutes = 8 * 60 + 30, -- 8:30: her time (Guided Night 1)
 	MilkBeatDelaySeconds = 12, -- seconds after lighting the milk stove when her kolusu walks behind you
 	TVTearDelayMin = 2, -- seconds after TVPicture step opens before the screen tears
 	TVTearDelayMax = 4,
 	WashingThunderDelay = 1.5, -- seconds after Washing step opens before thunder warns of rain
 	WashingRainAfterThunder = 22, -- seconds after thunder before the balcony downpour hits
 	StepHints = {
-		Key = "Check the kitchen fridge — 'Key stays cold.' (Press C for your phone camera.)",
-		Milk = "Receipt by the key: 'Boil milk before pooja.' Light the kitchen stove.",
-		Clock = "The milk settles. In the hall, use C to find Valli’s lesson time beside the stopped clock.",
-		Homework = "Her clock strikes 8:30 — class just ended. Stack the notebooks in the study.",
+		Key = "Search the kitchen fridge.",
+		Milk = "Light the kitchen stove.",
+		Clock = "Set the hall clock. Use the phone camera to check beside it.",
+		Kolam = "Draw the kolam by the front door. Use the phone camera to see the order.",
 		TVPicture = "Return to the hall. Watch for the CRT picture to tear.",
-		Washing = "Thunder shakes the balcony glass. Bring in her washing before the rain.",
+		Washing = "Bring in the balcony washing.",
 		Garland = "Pick jasmine on the balcony and garland Paati's photo in her bedroom.",
 		Fuse = "A fuse is blown in the store room — find fuse wire and restore a wing's lights.",
 		Oil = "One last thing before the pooja room: find Paati's lamp oil (ennai).",
-		AfterChores_NeedMatches = "Her evening is done. Check the hall wall with your camera (C) for the matchbox!",
+		AfterChores_NeedMatches = "Check the hall wall through your phone for the matchbox.",
 		AfterChores_ReadyLamp = "Key, oil, and matches ready! Light the kuthu vilakku in the pooja room before 12:00 AM.",
 	},
+}
+
+-- The film timeline is normalized to Seconds, using the chores selected for this round.
+Config.TVFilm = {
+	Enabled = true,
+	Seconds = 38,
+	TuneSeconds = 1,
+	SlideBreakSeconds = 0.35,
+	FramesPerSecond = 24,
+	MaxParts = 180, -- includes the miniature actor and up to two Studio props
+	ViewDistance = 38,
+	FieldOfView = 39,
+	PushEnabled = true,
+	PushSeconds = 2,
+	PushStuds = 0.45,
+	PullSeconds = 0.8,
+	SkipKey = Enum.KeyCode.Space,
+	Scanlines = 52,
+	GrainOpacity = 0.15,
+	VignetteOpacity = 0.48,
+	Flicker = 0.06,
+	Roll = 0.009,
+	ShotWeights = {
+		Key = 3, Milk = 5, Clock = 4, Kolam = 3, TVPicture = 2,
+		Washing = 5, Garland = 2, Fuse = 2, Oil = 2, Matchbox = 2, PoojaLamp = 4, Sofa = 7,
+	},
+}
+
+Config.TVFallbackSlides = {
+	string.upper(Config.Story.ChannelName) .. "\n\n" .. string.upper(Config.Story.SerialName) .. "\n9:00 PM — FLAT 404",
+	"Unplugged at the wall.\nYet the screen remembers\nwhat happened at 1:30 AM.",
+	"Follow her wet footprints.\n403 never opened.\nPaati left a lamp for us.",
+	"SHE IS BEHIND THE SOFA.\n\nTURN AROUND.",
 }
 
 return Config

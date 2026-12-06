@@ -56,7 +56,7 @@ function Clock.Setup(ctx)
 	local step = cfg.StepMinutes
 	local positions = 720 // step
 
-	-- tonight's time: authored lesson time in Guided mode, else any step on the dial except 1:30
+	-- tonight's time: authored time in Guided mode, else any step on the dial except 1:30
 	local target = STOPPED
 	if Config.Story and Config.Story.Guided and Config.Story.ClockTargetMinutes then
 		target = Config.Story.ClockTargetMinutes
@@ -73,7 +73,7 @@ function Clock.Setup(ctx)
 	end)
 
 	ctx.glow(model or wallClock)
-	ctx.clue("Clue_Clock", "VALLI'S LAST LESSON\nSET TO " .. timeText(target))
+	ctx.clue("Clue_Clock", "HER TIME\nSET TO " .. timeText(target))
 
 	local turn, set
 	local function showTime()

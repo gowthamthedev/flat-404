@@ -287,7 +287,7 @@ def build_map():
     # Lift
     I.add(part("LiftDoor", (6, 8, 0.4), (-50, 4, -39.9), (150, 155, 160), "Metal"))
     S.add(part("LiftFrame", (7.2, 9, 0.3), (-50, 4.5, -40.05), (60, 60, 64), "Metal"))
-    m.sign("13", (1.4, 0.8, 0.1), (-50, 9.6, -39.95), "S", color=(10, 10, 10))
+    m.sign("4", (1.4, 0.8, 0.1), (-50, 9.6, -39.95), "S", color=(10, 10, 10))
     # Stairwell gate (locked grille)
     for z in range(-39, -28, 1):
         S.add(part("GrilleBar", (0.2, 8, 0.2), (59.8, 4, z + 0.5), (45, 45, 48), "Metal"))
@@ -414,6 +414,7 @@ def build_map():
     # ---------------- markers ----------------
     K = m.markers
     K.add(marker("Spawn_Hall", (0, 0.5, -10)))
+    K.add(marker("Routine_Kolam", (0, 0, -19.5)))
     K.add(marker("GhostLair", (27, 0.5, 12)))
     # Hiding: pose = where your body goes, exit = where you step out
     K.add(marker("Hide_Cot", (-28, 1.0, -18), rot=(90, 0, 0)))

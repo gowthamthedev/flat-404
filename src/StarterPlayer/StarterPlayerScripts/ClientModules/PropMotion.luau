@@ -99,7 +99,35 @@ local function nearness(ghostPos: Vector3?, at: Vector3): number
 	return math.clamp((cfg.GhostFar - d) / (cfg.GhostFar - cfg.GhostNear), 0, 1)
 end
 
+-- Cloth panels are anchored for gameplay. Clients swing the visible panels around the line.
+local function animateWashing()
+	local washing = Config.Routines.Washing
+	local elapsed = 0
+	RunService.Heartbeat:Connect(function(dt)
+		elapsed += dt
+		if elapsed < 1 / 24 then
+			return
+		end
+		elapsed = 0
+		local camera = workspace.CurrentCamera
+		if not camera then
+			return
+		end
+		local time = workspace:GetServerTimeNow() * TAU * washing.ClothSwayHz
+		for _, panel in CollectionService:GetTagged("WashingCloth") do
+			local top = panel:GetAttribute("ClothTop")
+			local rest = panel:GetAttribute("ClothRest")
+			if typeof(top) == "CFrame" and typeof(rest) == "CFrame"
+				and (top.Position - camera.CFrame.Position).Magnitude <= washing.ClothViewDistance then
+				local angle = math.rad(washing.ClothSwayDegrees) * math.sin(time + top.X * 0.47)
+				panel.CFrame = top * CFrame.Angles(angle, 0, angle * 0.13) * rest
+			end
+		end
+	end)
+end
+
 function PropMotion.init()
+	animateWashing()
 	local map = workspace:WaitForChild("Map")
 	-- Places built by tools/build_place.py have no Blender props: then there is nothing to move.
 	local dressing = map:WaitForChild("Dressing", 15)

@@ -727,7 +727,6 @@ local function handleGrab(player: Player)
 		local serverNow = workspace:GetServerTimeNow()
 		player:SetAttribute("StunUntil", serverNow + (catchCfg.StunSeconds or 1.5))
 		player:SetAttribute("GraceUntil", serverNow + graceSeconds)
-		State.notify(player, "She shoved you back and vanished... she is only testing you.", "scare")
 		vanish(player, 0.9)
 		return
 	end
@@ -1372,7 +1371,7 @@ function Ghost.isHunting(): boolean
 	return hunting
 end
 
--- TV Slide "SHE IS BEHIND THE SOFA. TURN AROUND.": place Valli right behind the sofa,
+-- After the broadcast cuts to static, place Valli right behind the sofa,
 -- visible through the phone camera (C) and for a heartbeat when the hall light flickers,
 -- then vanish as soon as someone looks at her (or after SofaStalkSeconds).
 function Ghost.playSofaStalk(sofaPos: Vector3, lookAtPos: Vector3, onFinish: (() -> ())?)
@@ -1386,8 +1385,6 @@ function Ghost.playSofaStalk(sofaPos: Vector3, lookAtPos: Vector3, onFinish: (()
 	local storyCfg = Config.Story or {}
 	local flashSeconds = storyCfg.SofaFlashSeconds or 0.45
 	local stalkSeconds = storyCfg.SofaStalkSeconds or 5.5
-	local lookDot = storyCfg.SofaLookDot or 0.82
-	local lookHold = storyCfg.SofaLookHoldSeconds or 0.3
 
 	setBrain("SofaStalk")
 	teleportTo(sofaPos)
@@ -1398,6 +1395,8 @@ function Ghost.playSofaStalk(sofaPos: Vector3, lookAtPos: Vector3, onFinish: (()
 	placeModel(0)
 	Lights.flickerNear(sofaPos, 28)
 	if model then
+		model:SetAttribute("SofaFocus", groundPos + Vector3.yAxis * Config.Story.SofaLookHeight)
+		model:SetAttribute("SofaBeat", myToken)
 		model:SetAttribute("Manifest", true)
 	end
 
@@ -1409,47 +1408,15 @@ function Ghost.playSofaStalk(sofaPos: Vector3, lookAtPos: Vector3, onFinish: (()
 
 	task.spawn(function()
 		local deadline = os.clock() + stalkSeconds
-		local lookedFor = 0
-		local lastTick = os.clock()
-		while generation == myGeneration and sofaStalkToken == myToken and active and model and brainState == "SofaStalk" do
-			task.wait(0.1)
-			local now = os.clock()
-			if now >= deadline or generation ~= myGeneration or sofaStalkToken ~= myToken
-				or not active or not model or brainState ~= "SofaStalk" then
-				break
-			end
-			local someoneLooking = false
-			for _, p in Players:GetPlayers() do
-				local r = getRoot(p)
-				if r and not p:GetAttribute("Downed") and not p:GetAttribute("Hidden") then
-					local toHer = flat(groundPos) - flat(r.Position)
-					local dist = toHer.Magnitude
-					if dist > 0.5 and dist <= 26 and flat(r.CFrame.LookVector).Unit:Dot(toHer.Unit) >= lookDot then
-						if hasLineOfSight(r.Position + Vector3.new(0, 1.5, 0), groundPos + Vector3.new(0, 3, 0)) then
-							someoneLooking = true
-							break
-						end
-					end
-				end
-			end
-			if someoneLooking then
-				lookedFor += (now - lastTick)
-				if lookedFor >= lookHold then
-					if root then
-						SoundUtil.playOnce(root, "Whisper", { Volume = 0.7 })
-					end
-					Lights.flickerNear(groundPos, 24)
-					model:SetAttribute("Manifest", true)
-					task.wait(0.18)
-					break
-				end
-			else
-				lookedFor = 0
-			end
-			lastTick = now
+		while generation == myGeneration and sofaStalkToken == myToken and active and model and brainState == "SofaStalk"
+			and model:GetAttribute("SofaBeat") == myToken and os.clock() < deadline do
+			task.wait(0.05)
 		end
 		if generation == myGeneration and sofaStalkToken == myToken and model and brainState == "SofaStalk" then
+			model:SetAttribute("SofaBeat", nil)
+			model:SetAttribute("SofaFocus", nil)
 			model:SetAttribute("Manifest", false)
+			teleportTo(lairPos)
 			setBrain("Wander")
 			pickWander()
 			if onFinish then
@@ -1457,6 +1424,25 @@ function Ghost.playSofaStalk(sofaPos: Vector3, lookAtPos: Vector3, onFinish: (()
 			end
 		end
 	end)
+end
+
+-- The client checks the camera angle. The server checks the current appearance and sightline.
+function Ghost.dismissSofaStalk(player: Player, token: number)
+	if not model or brainState ~= "SofaStalk" or model:GetAttribute("SofaBeat") ~= token
+		or player:GetAttribute("Downed") or player:GetAttribute("Hidden") then
+		return
+	end
+	local head = player.Character and player.Character:FindFirstChild("Head")
+	local target = groundPos + Vector3.yAxis * Config.Story.SofaLookHeight
+	if not head or not head:IsA("BasePart") or (head.Position - target).Magnitude > Config.Story.SofaLookRange
+		or not hasLineOfSight(head.Position, target) then
+		return
+	end
+	model:SetAttribute("SofaBeat", nil)
+	model:SetAttribute("Manifest", false)
+	if root then
+		SoundUtil.playOnce(root, "Whisper", { Volume = 0.7 })
+	end
 end
 
 -- Briefly place her nearby (CameraOnly) for a story beat when she isn't actively chasing/searching.

@@ -311,7 +311,6 @@ end
 
 local function updateObjectives()
 	local tvDone = State.get("TVDone") == true
-	local channelName = (Config.Story and Config.Story.ChannelName) or "Nizhal TV"
 	local guided = Config.Story and Config.Story.Guided == true
 	State.set("UrgentObjective", if tvDone then table.concat(RoutineManager.urgentLines(), "\n") else "")
 	if not tvStarted then
@@ -322,10 +321,7 @@ local function updateObjectives()
 		return
 	end
 	if not tvDone then
-		State.set(
-			"Objective",
-			"[  ] Watch the TV in the hall\n\n" .. channelName .. " is playing on its own."
-		)
+		State.set("Objective", "[  ] Watch the TV in the hall")
 		return
 	end
 	local lines = RoutineManager.lines()
@@ -333,14 +329,12 @@ local function updateObjectives()
 		table.insert(lines, "[  ] Listen to the flat")
 	end
 	if not guided or RoutineManager.allDone() then
-		table.insert(lines, box(Items.has("Matches")) .. "Find a matchbox (check the hall wall with C)")
+		table.insert(lines, box(Items.has("Matches")) .. "Find a matchbox (check the hall wall through your phone)")
 		table.insert(lines, box(lampLit) .. "Light the kuthu vilakku before 12:00 AM")
 	end
 	if not guided and not RoutineManager.allDone() then
 		table.insert(lines, "The pooja room opens when all her routines are done.")
 	end
-	table.insert(lines, "")
-	table.insert(lines, "C: phone camera. Gold glow = current step.")
 	State.set("Objective", table.concat(lines, "\n"))
 end
 
@@ -354,6 +348,7 @@ end
 local function cancelTV()
 	if tvThread and coroutine.status(tvThread) ~= "dead" then
 		task.cancel(tvThread)
+		TV.static()
 	end
 	tvThread = nil
 end
@@ -434,15 +429,17 @@ local function runTVEvent()
 			if dest then
 				local flatLook = Vector3.new(lookTarget.X, dest.Y, lookTarget.Z)
 				character:PivotTo(CFrame.lookAt(dest, flatLook))
-				State.notify(player, "The unplugged TV is playing. Watch the screen.", "info")
 			end
 		end
 	end
 	Doors.setOpen("Door_Front", false)
-	Doors.setLocked("Door_Front", true, "It won't open. A heavy bolt slides shut outside.")
+	Doors.setLocked("Door_Front", true, "Locked.")
+	local doorFolder = map:FindFirstChild("Doors")
+	local front = doorFolder and doorFolder:FindFirstChild("Door_Front")
+	if front and front:IsA("BasePart") then
+		SoundUtil.playOnce(front, "KnobTurn", { Volume = 0.82, RollOffMaxDistance = 65 })
+	end
 
-	local channelName = (Config.Story and Config.Story.ChannelName) or "Nizhal TV"
-	State.notifyAll("The front door bolts from outside. " .. channelName .. " clicks on.", "scare")
 	Ghost.spawn() -- she is in her lair, silent, while the broadcast plays
 	local behindSofa: Vector3? = nil
 	if sofa and sofa:IsA("PVInstance") then
@@ -453,14 +450,12 @@ local function runTVEvent()
 	elseif tvScreen then
 		behindSofa = tvScreen.Position + tvScreen.CFrame.LookVector * story.SofaFallbackDistance
 	end
-	TV.playSerial(TV.NIGHT1_SLIDES, function()
-		if behindSofa then
-			Scares.playSofaBeat(behindSofa, lookTarget)
-		end
-		State.notifyAll("Behind the sofa. Turn around or raise your phone camera (C).", "warn")
-	end)
+	local completed = TV.playSerial(RoutineManager.ids())
 	if roundOver then
 		return
+	end
+	if completed and behindSofa then
+		Scares.playSofaBeat(behindSofa, lookTarget)
 	end
 	TV.static()
 	State.set("TVDone", true)
@@ -472,11 +467,6 @@ local function runTVEvent()
 	local minP = phase.PhantomMinSeconds or Config.Scares.MinPhantomSeconds
 	local maxP = phase.PhantomMaxSeconds or Config.Scares.MaxPhantomSeconds
 	nextPhantomAt = os.clock() + math.random(minP, maxP)
-	task.delay(4.5, function()
-		if not roundOver then
-			State.notifyAll("Press C for your phone camera — it reveals what the dark hides.", "info")
-		end
-	end)
 end
 
 local function playNight()
@@ -587,7 +577,7 @@ local function endNight()
 		Lights.setFlatPower(true)
 		TV.off()
 		State.set("Title", "NIGHT 1 SURVIVED")
-		State.set("Subtitle", "Paati's lamp burns. Valli settles... for tonight.\nBehind 403, a heavy bolt slides shut.")
+		State.set("Subtitle", "Paati's lamp burns.")
 		task.delay(1.2, function()
 			local interact = map and map:FindFirstChild("Interact")
 			local door403 = interact and interact:FindFirstChild("NeighbourDoor_403")

@@ -4525,6 +4525,24 @@
         </Item>
         <Item class="Part" referent="RBX00000102">
           <Properties>
+            <string name="Name">Routine_Kolam</string>
+            <bool name="Anchored">true</bool>
+            <token name="BottomSurface">0</token>
+            <token name="TopSurface">0</token>
+            <bool name="CanCollide">false</bool>
+            <bool name="CanQuery">false</bool>
+            <bool name="CanTouch">false</bool>
+            <bool name="CastShadow">false</bool>
+            <CoordinateFrame name="CFrame"><X>0</X><Y>0</Y><Z>-19.5</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+            <Color3uint8 name="Color3uint8">4294902015</Color3uint8>
+            <token name="Material">272</token>
+            <float name="Transparency">1</float>
+            <Vector3 name="size"><X>1</X><Y>1</Y><Z>1</Z></Vector3>
+            <token name="shape">1</token>
+          </Properties>
+        </Item>
+        <Item class="Part" referent="RBX00000103">
+          <Properties>
             <string name="Name">GhostLair</string>
             <bool name="Anchored">true</bool>
             <token name="BottomSurface">0</token>
@@ -4541,7 +4559,7 @@
             <token name="shape">1</token>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX00000103">
+        <Item class="Part" referent="RBX00000104">
           <Properties>
             <string name="Name">Hide_Cot</string>
             <bool name="Anchored">true</bool>
@@ -4559,7 +4577,7 @@
             <token name="shape">1</token>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX00000104">
+        <Item class="Part" referent="RBX00000105">
           <Properties>
             <string name="Name">HideExit_Cot</string>
             <bool name="Anchored">true</bool>
@@ -4577,7 +4595,7 @@
             <token name="shape">1</token>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX00000105">
+        <Item class="Part" referent="RBX00000106">
           <Properties>
             <string name="Name">Hide_Beero</string>
             <bool name="Anchored">true</bool>
@@ -4595,7 +4613,7 @@
             <token name="shape">1</token>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX00000106">
+        <Item class="Part" referent="RBX00000107">
           <Properties>
             <string name="Name">HideExit_Beero</string>
             <bool name="Anchored">true</bool>
@@ -4613,7 +4631,7 @@
             <token name="shape">1</token>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX00000107">
+        <Item class="Part" referent="RBX00000108">
           <Properties>
             <string name="Name">Hide_Chest</string>
             <bool name="Anchored">true</bool>
@@ -4631,7 +4649,7 @@
             <token name="shape">1</token>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX00000108">
+        <Item class="Part" referent="RBX00000109">
           <Properties>
             <string name="Name">HideExit_Chest</string>
             <bool name="Anchored">true</bool>
@@ -4649,7 +4667,7 @@
             <token name="shape">1</token>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX00000109">
+        <Item class="Part" referent="RBX0000010A">
           <Properties>
             <string name="Name">Hide_Bath</string>
             <bool name="Anchored">true</bool>
@@ -4667,7 +4685,7 @@
             <token name="shape">1</token>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX0000010A">
+        <Item class="Part" referent="RBX0000010B">
           <Properties>
             <string name="Name">HideExit_Bath</string>
             <bool name="Anchored">true</bool>
@@ -4685,7 +4703,7 @@
             <token name="shape">1</token>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX0000010B">
+        <Item class="Part" referent="RBX0000010C">
           <Properties>
             <string name="Name">Item_Key_Fridge</string>
             <bool name="Anchored">true</bool>
@@ -4703,7 +4721,7 @@
             <token name="shape">1</token>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX0000010C">
+        <Item class="Part" referent="RBX0000010D">
           <Properties>
             <string name="Name">Item_Oil_Kitchen</string>
             <bool name="Anchored">true</bool>
@@ -4721,7 +4739,7 @@
             <token name="shape">1</token>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX0000010D">
+        <Item class="Part" referent="RBX0000010E">
           <Properties>
             <string name="Name">Item_Oil_Balcony</string>
             <bool name="Anchored">true</bool>
@@ -4739,7 +4757,7 @@
             <token name="shape">1</token>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX0000010E">
+        <Item class="Part" referent="RBX0000010F">
           <Properties>
             <string name="Name">Item_Oil_Store</string>
             <bool name="Anchored">true</bool>
@@ -4757,7 +4775,7 @@
             <token name="shape">1</token>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX0000010F">
+        <Item class="Part" referent="RBX00000110">
           <Properties>
             <string name="Name">Item_Matches_Cot</string>
             <bool name="Anchored">true</bool>
@@ -4775,7 +4793,7 @@
             <token name="shape">1</token>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX00000110">
+        <Item class="Part" referent="RBX00000111">
           <Properties>
             <string name="Name">Item_Matches_Bathroom</string>
             <bool name="Anchored">true</bool>
@@ -4793,7 +4811,7 @@
             <token name="shape">1</token>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX00000111">
+        <Item class="Part" referent="RBX00000112">
           <Properties>
             <string name="Name">Item_Matches_Dining</string>
             <bool name="Anchored">true</bool>
@@ -4811,7 +4829,7 @@
             <token name="shape">1</token>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX00000112">
+        <Item class="Part" referent="RBX00000113">
           <Properties>
             <string name="Name">Writing_Hall</string>
             <bool name="Anchored">true</bool>
@@ -4829,7 +4847,7 @@
             <token name="shape">1</token>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX00000113">
+        <Item class="Part" referent="RBX00000114">
           <Properties>
             <string name="Name">Writing_Kitchen</string>
             <bool name="Anchored">true</bool>
@@ -4847,7 +4865,7 @@
             <token name="shape">1</token>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX00000114">
+        <Item class="Part" referent="RBX00000115">
           <Properties>
             <string name="Name">Writing_Bathroom</string>
             <bool name="Anchored">true</bool>
@@ -4865,7 +4883,7 @@
             <token name="shape">1</token>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX00000115">
+        <Item class="Part" referent="RBX00000116">
           <Properties>
             <string name="Name">Writing_Bedroom</string>
             <bool name="Anchored">true</bool>
@@ -4883,7 +4901,7 @@
             <token name="shape">1</token>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX00000116">
+        <Item class="Part" referent="RBX00000117">
           <Properties>
             <string name="Name">GhostWP_1</string>
             <bool name="Anchored">true</bool>
@@ -4901,7 +4919,7 @@
             <token name="shape">1</token>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX00000117">
+        <Item class="Part" referent="RBX00000118">
           <Properties>
             <string name="Name">GhostWP_2</string>
             <bool name="Anchored">true</bool>
@@ -4919,7 +4937,7 @@
             <token name="shape">1</token>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX00000118">
+        <Item class="Part" referent="RBX00000119">
           <Properties>
             <string name="Name">GhostWP_3</string>
             <bool name="Anchored">true</bool>
@@ -4937,7 +4955,7 @@
             <token name="shape">1</token>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX00000119">
+        <Item class="Part" referent="RBX0000011A">
           <Properties>
             <string name="Name">GhostWP_4</string>
             <bool name="Anchored">true</bool>
@@ -4955,7 +4973,7 @@
             <token name="shape">1</token>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX0000011A">
+        <Item class="Part" referent="RBX0000011B">
           <Properties>
             <string name="Name">GhostWP_5</string>
             <bool name="Anchored">true</bool>
@@ -4973,7 +4991,7 @@
             <token name="shape">1</token>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX0000011B">
+        <Item class="Part" referent="RBX0000011C">
           <Properties>
             <string name="Name">GhostWP_6</string>
             <bool name="Anchored">true</bool>
@@ -4991,7 +5009,7 @@
             <token name="shape">1</token>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX0000011C">
+        <Item class="Part" referent="RBX0000011D">
           <Properties>
             <string name="Name">GhostWP_7</string>
             <bool name="Anchored">true</bool>
@@ -5009,7 +5027,7 @@
             <token name="shape">1</token>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX0000011D">
+        <Item class="Part" referent="RBX0000011E">
           <Properties>
             <string name="Name">GhostWP_8</string>
             <bool name="Anchored">true</bool>
@@ -5027,7 +5045,7 @@
             <token name="shape">1</token>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX0000011E">
+        <Item class="Part" referent="RBX0000011F">
           <Properties>
             <string name="Name">GhostWP_9</string>
             <bool name="Anchored">true</bool>
@@ -5045,7 +5063,7 @@
             <token name="shape">1</token>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX0000011F">
+        <Item class="Part" referent="RBX00000120">
           <Properties>
             <string name="Name">GhostWP_10</string>
             <bool name="Anchored">true</bool>
@@ -5063,7 +5081,7 @@
             <token name="shape">1</token>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX00000120">
+        <Item class="Part" referent="RBX00000121">
           <Properties>
             <string name="Name">GhostWP_11</string>
             <bool name="Anchored">true</bool>
@@ -5081,7 +5099,7 @@
             <token name="shape">1</token>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX00000121">
+        <Item class="Part" referent="RBX00000122">
           <Properties>
             <string name="Name">GhostWP_12</string>
             <bool name="Anchored">true</bool>
@@ -5099,7 +5117,7 @@
             <token name="shape">1</token>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX00000122">
+        <Item class="Part" referent="RBX00000123">
           <Properties>
             <string name="Name">GhostWP_13</string>
             <bool name="Anchored">true</bool>
@@ -5117,7 +5135,7 @@
             <token name="shape">1</token>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX00000123">
+        <Item class="Part" referent="RBX00000124">
           <Properties>
             <string name="Name">GhostWP_14</string>
             <bool name="Anchored">true</bool>
@@ -5135,7 +5153,7 @@
             <token name="shape">1</token>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX00000124">
+        <Item class="Part" referent="RBX00000125">
           <Properties>
             <string name="Name">GhostWP_15</string>
             <bool name="Anchored">true</bool>
@@ -5153,7 +5171,7 @@
             <token name="shape">1</token>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX00000125">
+        <Item class="Part" referent="RBX00000126">
           <Properties>
             <string name="Name">GhostWP_16</string>
             <bool name="Anchored">true</bool>
@@ -5172,11 +5190,11 @@
           </Properties>
         </Item>
       </Item>
-      <Item class="Folder" referent="RBX00000126">
+      <Item class="Folder" referent="RBX00000127">
         <Properties>
           <string name="Name">Signs</string>
         </Properties>
-        <Item class="Part" referent="RBX00000127">
+        <Item class="Part" referent="RBX00000128">
           <Properties>
             <string name="Name">401</string>
             <bool name="Anchored">true</bool>
@@ -5194,7 +5212,7 @@
             <token name="shape">1</token>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX00000128">
+        <Item class="Part" referent="RBX00000129">
           <Properties>
             <string name="Name">402</string>
             <bool name="Anchored">true</bool>
@@ -5212,7 +5230,7 @@
             <token name="shape">1</token>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX00000129">
+        <Item class="Part" referent="RBX0000012A">
           <Properties>
             <string name="Name">403</string>
             <bool name="Anchored">true</bool>
@@ -5230,7 +5248,7 @@
             <token name="shape">1</token>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX0000012A">
+        <Item class="Part" referent="RBX0000012B">
           <Properties>
             <string name="Name">404</string>
             <bool name="Anchored">true</bool>
@@ -5248,7 +5266,7 @@
             <token name="shape">1</token>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX0000012B">
+        <Item class="Part" referent="RBX0000012C">
           <Properties>
             <string name="Name">4</string>
             <bool name="Anchored">true</bool>
@@ -5267,11 +5285,11 @@
           </Properties>
         </Item>
       </Item>
-      <Item class="Folder" referent="RBX0000012C">
+      <Item class="Folder" referent="RBX0000012D">
         <Properties>
           <string name="Name">Outside</string>
         </Properties>
-        <Item class="Part" referent="RBX0000012D">
+        <Item class="Part" referent="RBX0000012E">
           <Properties>
             <string name="Name">Ground</string>
             <bool name="Anchored">true</bool>
@@ -5289,7 +5307,7 @@
             <token name="shape">1</token>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX0000012E">
+        <Item class="Part" referent="RBX0000012F">
           <Properties>
             <string name="Name">BuildingBase</string>
             <bool name="Anchored">true</bool>
@@ -5307,7 +5325,7 @@
             <token name="shape">1</token>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX0000012F">
+        <Item class="Part" referent="RBX00000130">
           <Properties>
             <string name="Name">Building</string>
             <bool name="Anchored">true</bool>
@@ -5325,7 +5343,7 @@
             <token name="shape">1</token>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX00000130">
+        <Item class="Part" referent="RBX00000131">
           <Properties>
             <string name="Name">Window</string>
             <bool name="Anchored">true</bool>
@@ -5343,7 +5361,7 @@
             <token name="shape">1</token>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX00000131">
+        <Item class="Part" referent="RBX00000132">
           <Properties>
             <string name="Name">Window</string>
             <bool name="Anchored">true</bool>
@@ -5361,7 +5379,7 @@
             <token name="shape">1</token>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX00000132">
+        <Item class="Part" referent="RBX00000133">
           <Properties>
             <string name="Name">Window</string>
             <bool name="Anchored">true</bool>
@@ -5379,7 +5397,7 @@
             <token name="shape">1</token>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX00000133">
+        <Item class="Part" referent="RBX00000134">
           <Properties>
             <string name="Name">Window</string>
             <bool name="Anchored">true</bool>
@@ -5397,7 +5415,7 @@
             <token name="shape">1</token>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX00000134">
+        <Item class="Part" referent="RBX00000135">
           <Properties>
             <string name="Name">Window</string>
             <bool name="Anchored">true</bool>
@@ -5415,7 +5433,7 @@
             <token name="shape">1</token>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX00000135">
+        <Item class="Part" referent="RBX00000136">
           <Properties>
             <string name="Name">Window</string>
             <bool name="Anchored">true</bool>
@@ -5433,7 +5451,7 @@
             <token name="shape">1</token>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX00000136">
+        <Item class="Part" referent="RBX00000137">
           <Properties>
             <string name="Name">Window</string>
             <bool name="Anchored">true</bool>
@@ -5451,7 +5469,7 @@
             <token name="shape">1</token>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX00000137">
+        <Item class="Part" referent="RBX00000138">
           <Properties>
             <string name="Name">Window</string>
             <bool name="Anchored">true</bool>
@@ -5469,7 +5487,7 @@
             <token name="shape">1</token>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX00000138">
+        <Item class="Part" referent="RBX00000139">
           <Properties>
             <string name="Name">Window</string>
             <bool name="Anchored">true</bool>
@@ -5487,7 +5505,7 @@
             <token name="shape">1</token>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX00000139">
+        <Item class="Part" referent="RBX0000013A">
           <Properties>
             <string name="Name">Window</string>
             <bool name="Anchored">true</bool>
@@ -5505,7 +5523,7 @@
             <token name="shape">1</token>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX0000013A">
+        <Item class="Part" referent="RBX0000013B">
           <Properties>
             <string name="Name">Window</string>
             <bool name="Anchored">true</bool>
@@ -5523,7 +5541,7 @@
             <token name="shape">1</token>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX0000013B">
+        <Item class="Part" referent="RBX0000013C">
           <Properties>
             <string name="Name">Window</string>
             <bool name="Anchored">true</bool>
@@ -5541,7 +5559,7 @@
             <token name="shape">1</token>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX0000013C">
+        <Item class="Part" referent="RBX0000013D">
           <Properties>
             <string name="Name">Window</string>
             <bool name="Anchored">true</bool>
@@ -5559,7 +5577,7 @@
             <token name="shape">1</token>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX0000013D">
+        <Item class="Part" referent="RBX0000013E">
           <Properties>
             <string name="Name">Window</string>
             <bool name="Anchored">true</bool>
@@ -5577,7 +5595,7 @@
             <token name="shape">1</token>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX0000013E">
+        <Item class="Part" referent="RBX0000013F">
           <Properties>
             <string name="Name">Building</string>
             <bool name="Anchored">true</bool>
@@ -5595,7 +5613,7 @@
             <token name="shape">1</token>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX0000013F">
+        <Item class="Part" referent="RBX00000140">
           <Properties>
             <string name="Name">Window</string>
             <bool name="Anchored">true</bool>
@@ -5613,7 +5631,7 @@
             <token name="shape">1</token>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX00000140">
+        <Item class="Part" referent="RBX00000141">
           <Properties>
             <string name="Name">Window</string>
             <bool name="Anchored">true</bool>
@@ -5631,7 +5649,7 @@
             <token name="shape">1</token>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX00000141">
+        <Item class="Part" referent="RBX00000142">
           <Properties>
             <string name="Name">Window</string>
             <bool name="Anchored">true</bool>
@@ -5649,7 +5667,7 @@
             <token name="shape">1</token>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX00000142">
+        <Item class="Part" referent="RBX00000143">
           <Properties>
             <string name="Name">Window</string>
             <bool name="Anchored">true</bool>
@@ -5667,7 +5685,7 @@
             <token name="shape">1</token>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX00000143">
+        <Item class="Part" referent="RBX00000144">
           <Properties>
             <string name="Name">Window</string>
             <bool name="Anchored">true</bool>
@@ -5685,7 +5703,7 @@
             <token name="shape">1</token>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX00000144">
+        <Item class="Part" referent="RBX00000145">
           <Properties>
             <string name="Name">Window</string>
             <bool name="Anchored">true</bool>
@@ -5703,7 +5721,7 @@
             <token name="shape">1</token>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX00000145">
+        <Item class="Part" referent="RBX00000146">
           <Properties>
             <string name="Name">Window</string>
             <bool name="Anchored">true</bool>
@@ -5721,7 +5739,7 @@
             <token name="shape">1</token>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX00000146">
+        <Item class="Part" referent="RBX00000147">
           <Properties>
             <string name="Name">Window</string>
             <bool name="Anchored">true</bool>
@@ -5739,7 +5757,7 @@
             <token name="shape">1</token>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX00000147">
+        <Item class="Part" referent="RBX00000148">
           <Properties>
             <string name="Name">Window</string>
             <bool name="Anchored">true</bool>
@@ -5757,7 +5775,7 @@
             <token name="shape">1</token>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX00000148">
+        <Item class="Part" referent="RBX00000149">
           <Properties>
             <string name="Name">Window</string>
             <bool name="Anchored">true</bool>
@@ -5775,7 +5793,7 @@
             <token name="shape">1</token>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX00000149">
+        <Item class="Part" referent="RBX0000014A">
           <Properties>
             <string name="Name">Window</string>
             <bool name="Anchored">true</bool>
@@ -5793,7 +5811,7 @@
             <token name="shape">1</token>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX0000014A">
+        <Item class="Part" referent="RBX0000014B">
           <Properties>
             <string name="Name">Window</string>
             <bool name="Anchored">true</bool>
@@ -5811,7 +5829,7 @@
             <token name="shape">1</token>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX0000014B">
+        <Item class="Part" referent="RBX0000014C">
           <Properties>
             <string name="Name">Window</string>
             <bool name="Anchored">true</bool>
@@ -5829,7 +5847,7 @@
             <token name="shape">1</token>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX0000014C">
+        <Item class="Part" referent="RBX0000014D">
           <Properties>
             <string name="Name">Window</string>
             <bool name="Anchored">true</bool>
@@ -5847,7 +5865,7 @@
             <token name="shape">1</token>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX0000014D">
+        <Item class="Part" referent="RBX0000014E">
           <Properties>
             <string name="Name">Building</string>
             <bool name="Anchored">true</bool>
@@ -5865,7 +5883,7 @@
             <token name="shape">1</token>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX0000014E">
+        <Item class="Part" referent="RBX0000014F">
           <Properties>
             <string name="Name">Window</string>
             <bool name="Anchored">true</bool>
@@ -5883,7 +5901,7 @@
             <token name="shape">1</token>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX0000014F">
+        <Item class="Part" referent="RBX00000150">
           <Properties>
             <string name="Name">Window</string>
             <bool name="Anchored">true</bool>
@@ -5901,7 +5919,7 @@
             <token name="shape">1</token>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX00000150">
+        <Item class="Part" referent="RBX00000151">
           <Properties>
             <string name="Name">Window</string>
             <bool name="Anchored">true</bool>
@@ -5919,7 +5937,7 @@
             <token name="shape">1</token>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX00000151">
+        <Item class="Part" referent="RBX00000152">
           <Properties>
             <string name="Name">Window</string>
             <bool name="Anchored">true</bool>
@@ -5937,7 +5955,7 @@
             <token name="shape">1</token>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX00000152">
+        <Item class="Part" referent="RBX00000153">
           <Properties>
             <string name="Name">Window</string>
             <bool name="Anchored">true</bool>
@@ -5955,7 +5973,7 @@
             <token name="shape">1</token>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX00000153">
+        <Item class="Part" referent="RBX00000154">
           <Properties>
             <string name="Name">Window</string>
             <bool name="Anchored">true</bool>
@@ -5973,7 +5991,7 @@
             <token name="shape">1</token>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX00000154">
+        <Item class="Part" referent="RBX00000155">
           <Properties>
             <string name="Name">Window</string>
             <bool name="Anchored">true</bool>
@@ -5991,7 +6009,7 @@
             <token name="shape">1</token>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX00000155">
+        <Item class="Part" referent="RBX00000156">
           <Properties>
             <string name="Name">Window</string>
             <bool name="Anchored">true</bool>
@@ -6009,7 +6027,7 @@
             <token name="shape">1</token>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX00000156">
+        <Item class="Part" referent="RBX00000157">
           <Properties>
             <string name="Name">Window</string>
             <bool name="Anchored">true</bool>
@@ -6027,7 +6045,7 @@
             <token name="shape">1</token>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX00000157">
+        <Item class="Part" referent="RBX00000158">
           <Properties>
             <string name="Name">Window</string>
             <bool name="Anchored">true</bool>
@@ -6045,7 +6063,7 @@
             <token name="shape">1</token>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX00000158">
+        <Item class="Part" referent="RBX00000159">
           <Properties>
             <string name="Name">Window</string>
             <bool name="Anchored">true</bool>
@@ -6063,7 +6081,7 @@
             <token name="shape">1</token>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX00000159">
+        <Item class="Part" referent="RBX0000015A">
           <Properties>
             <string name="Name">Window</string>
             <bool name="Anchored">true</bool>
@@ -6081,7 +6099,7 @@
             <token name="shape">1</token>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX0000015A">
+        <Item class="Part" referent="RBX0000015B">
           <Properties>
             <string name="Name">Window</string>
             <bool name="Anchored">true</bool>
@@ -6099,7 +6117,7 @@
             <token name="shape">1</token>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX0000015B">
+        <Item class="Part" referent="RBX0000015C">
           <Properties>
             <string name="Name">Window</string>
             <bool name="Anchored">true</bool>
@@ -6117,7 +6135,7 @@
             <token name="shape">1</token>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX0000015C">
+        <Item class="Part" referent="RBX0000015D">
           <Properties>
             <string name="Name">Building</string>
             <bool name="Anchored">true</bool>
@@ -6135,7 +6153,7 @@
             <token name="shape">1</token>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX0000015D">
+        <Item class="Part" referent="RBX0000015E">
           <Properties>
             <string name="Name">Window</string>
             <bool name="Anchored">true</bool>
@@ -6153,7 +6171,7 @@
             <token name="shape">1</token>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX0000015E">
+        <Item class="Part" referent="RBX0000015F">
           <Properties>
             <string name="Name">Window</string>
             <bool name="Anchored">true</bool>
@@ -6171,7 +6189,7 @@
             <token name="shape">1</token>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX0000015F">
+        <Item class="Part" referent="RBX00000160">
           <Properties>
             <string name="Name">Window</string>
             <bool name="Anchored">true</bool>
@@ -6189,7 +6207,7 @@
             <token name="shape">1</token>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX00000160">
+        <Item class="Part" referent="RBX00000161">
           <Properties>
             <string name="Name">Window</string>
             <bool name="Anchored">true</bool>
@@ -6207,7 +6225,7 @@
             <token name="shape">1</token>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX00000161">
+        <Item class="Part" referent="RBX00000162">
           <Properties>
             <string name="Name">Window</string>
             <bool name="Anchored">true</bool>
@@ -6225,7 +6243,7 @@
             <token name="shape">1</token>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX00000162">
+        <Item class="Part" referent="RBX00000163">
           <Properties>
             <string name="Name">Window</string>
             <bool name="Anchored">true</bool>
@@ -6243,7 +6261,7 @@
             <token name="shape">1</token>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX00000163">
+        <Item class="Part" referent="RBX00000164">
           <Properties>
             <string name="Name">Window</string>
             <bool name="Anchored">true</bool>
@@ -6261,7 +6279,7 @@
             <token name="shape">1</token>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX00000164">
+        <Item class="Part" referent="RBX00000165">
           <Properties>
             <string name="Name">Window</string>
             <bool name="Anchored">true</bool>
@@ -6279,7 +6297,7 @@
             <token name="shape">1</token>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX00000165">
+        <Item class="Part" referent="RBX00000166">
           <Properties>
             <string name="Name">Window</string>
             <bool name="Anchored">true</bool>
@@ -6297,7 +6315,7 @@
             <token name="shape">1</token>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX00000166">
+        <Item class="Part" referent="RBX00000167">
           <Properties>
             <string name="Name">Window</string>
             <bool name="Anchored">true</bool>
@@ -6315,7 +6333,7 @@
             <token name="shape">1</token>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX00000167">
+        <Item class="Part" referent="RBX00000168">
           <Properties>
             <string name="Name">Window</string>
             <bool name="Anchored">true</bool>
@@ -6333,7 +6351,7 @@
             <token name="shape">1</token>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX00000168">
+        <Item class="Part" referent="RBX00000169">
           <Properties>
             <string name="Name">Window</string>
             <bool name="Anchored">true</bool>
@@ -6351,7 +6369,7 @@
             <token name="shape">1</token>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX00000169">
+        <Item class="Part" referent="RBX0000016A">
           <Properties>
             <string name="Name">Window</string>
             <bool name="Anchored">true</bool>
@@ -6369,7 +6387,7 @@
             <token name="shape">1</token>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX0000016A">
+        <Item class="Part" referent="RBX0000016B">
           <Properties>
             <string name="Name">Window</string>
             <bool name="Anchored">true</bool>
@@ -6387,7 +6405,7 @@
             <token name="shape">1</token>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX0000016B">
+        <Item class="Part" referent="RBX0000016C">
           <Properties>
             <string name="Name">Building</string>
             <bool name="Anchored">true</bool>
@@ -6405,7 +6423,7 @@
             <token name="shape">1</token>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX0000016C">
+        <Item class="Part" referent="RBX0000016D">
           <Properties>
             <string name="Name">Window</string>
             <bool name="Anchored">true</bool>
@@ -6423,7 +6441,7 @@
             <token name="shape">1</token>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX0000016D">
+        <Item class="Part" referent="RBX0000016E">
           <Properties>
             <string name="Name">Window</string>
             <bool name="Anchored">true</bool>
@@ -6441,7 +6459,7 @@
             <token name="shape">1</token>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX0000016E">
+        <Item class="Part" referent="RBX0000016F">
           <Properties>
             <string name="Name">Window</string>
             <bool name="Anchored">true</bool>
@@ -6459,7 +6477,7 @@
             <token name="shape">1</token>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX0000016F">
+        <Item class="Part" referent="RBX00000170">
           <Properties>
             <string name="Name">Window</string>
             <bool name="Anchored">true</bool>
@@ -6477,7 +6495,7 @@
             <token name="shape">1</token>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX00000170">
+        <Item class="Part" referent="RBX00000171">
           <Properties>
             <string name="Name">Window</string>
             <bool name="Anchored">true</bool>
@@ -6495,7 +6513,7 @@
             <token name="shape">1</token>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX00000171">
+        <Item class="Part" referent="RBX00000172">
           <Properties>
             <string name="Name">Window</string>
             <bool name="Anchored">true</bool>
@@ -6513,7 +6531,7 @@
             <token name="shape">1</token>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX00000172">
+        <Item class="Part" referent="RBX00000173">
           <Properties>
             <string name="Name">Window</string>
             <bool name="Anchored">true</bool>
@@ -6531,7 +6549,7 @@
             <token name="shape">1</token>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX00000173">
+        <Item class="Part" referent="RBX00000174">
           <Properties>
             <string name="Name">Window</string>
             <bool name="Anchored">true</bool>
@@ -6549,7 +6567,7 @@
             <token name="shape">1</token>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX00000174">
+        <Item class="Part" referent="RBX00000175">
           <Properties>
             <string name="Name">Window</string>
             <bool name="Anchored">true</bool>
@@ -6567,7 +6585,7 @@
             <token name="shape">1</token>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX00000175">
+        <Item class="Part" referent="RBX00000176">
           <Properties>
             <string name="Name">Window</string>
             <bool name="Anchored">true</bool>
@@ -6585,7 +6603,7 @@
             <token name="shape">1</token>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX00000176">
+        <Item class="Part" referent="RBX00000177">
           <Properties>
             <string name="Name">Window</string>
             <bool name="Anchored">true</bool>
@@ -6603,7 +6621,7 @@
             <token name="shape">1</token>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX00000177">
+        <Item class="Part" referent="RBX00000178">
           <Properties>
             <string name="Name">Window</string>
             <bool name="Anchored">true</bool>
@@ -6621,7 +6639,7 @@
             <token name="shape">1</token>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX00000178">
+        <Item class="Part" referent="RBX00000179">
           <Properties>
             <string name="Name">Window</string>
             <bool name="Anchored">true</bool>
@@ -6639,7 +6657,7 @@
             <token name="shape">1</token>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX00000179">
+        <Item class="Part" referent="RBX0000017A">
           <Properties>
             <string name="Name">Window</string>
             <bool name="Anchored">true</bool>
@@ -6657,7 +6675,7 @@
             <token name="shape">1</token>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX0000017A">
+        <Item class="Part" referent="RBX0000017B">
           <Properties>
             <string name="Name">Building</string>
             <bool name="Anchored">true</bool>
@@ -6675,7 +6693,7 @@
             <token name="shape">1</token>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX0000017B">
+        <Item class="Part" referent="RBX0000017C">
           <Properties>
             <string name="Name">Window</string>
             <bool name="Anchored">true</bool>
@@ -6693,7 +6711,7 @@
             <token name="shape">1</token>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX0000017C">
+        <Item class="Part" referent="RBX0000017D">
           <Properties>
             <string name="Name">Window</string>
             <bool name="Anchored">true</bool>
@@ -6711,7 +6729,7 @@
             <token name="shape">1</token>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX0000017D">
+        <Item class="Part" referent="RBX0000017E">
           <Properties>
             <string name="Name">Window</string>
             <bool name="Anchored">true</bool>
@@ -6729,7 +6747,7 @@
             <token name="shape">1</token>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX0000017E">
+        <Item class="Part" referent="RBX0000017F">
           <Properties>
             <string name="Name">Window</string>
             <bool name="Anchored">true</bool>
@@ -6747,7 +6765,7 @@
             <token name="shape">1</token>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX0000017F">
+        <Item class="Part" referent="RBX00000180">
           <Properties>
             <string name="Name">Window</string>
             <bool name="Anchored">true</bool>
@@ -6765,7 +6783,7 @@
             <token name="shape">1</token>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX00000180">
+        <Item class="Part" referent="RBX00000181">
           <Properties>
             <string name="Name">Window</string>
             <bool name="Anchored">true</bool>
@@ -6783,7 +6801,7 @@
             <token name="shape">1</token>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX00000181">
+        <Item class="Part" referent="RBX00000182">
           <Properties>
             <string name="Name">Window</string>
             <bool name="Anchored">true</bool>
@@ -6801,7 +6819,7 @@
             <token name="shape">1</token>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX00000182">
+        <Item class="Part" referent="RBX00000183">
           <Properties>
             <string name="Name">Window</string>
             <bool name="Anchored">true</bool>
@@ -6819,7 +6837,7 @@
             <token name="shape">1</token>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX00000183">
+        <Item class="Part" referent="RBX00000184">
           <Properties>
             <string name="Name">Window</string>
             <bool name="Anchored">true</bool>
@@ -6837,7 +6855,7 @@
             <token name="shape">1</token>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX00000184">
+        <Item class="Part" referent="RBX00000185">
           <Properties>
             <string name="Name">Window</string>
             <bool name="Anchored">true</bool>
@@ -6855,7 +6873,7 @@
             <token name="shape">1</token>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX00000185">
+        <Item class="Part" referent="RBX00000186">
           <Properties>
             <string name="Name">Window</string>
             <bool name="Anchored">true</bool>
@@ -6873,7 +6891,7 @@
             <token name="shape">1</token>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX00000186">
+        <Item class="Part" referent="RBX00000187">
           <Properties>
             <string name="Name">Window</string>
             <bool name="Anchored">true</bool>
@@ -6891,7 +6909,7 @@
             <token name="shape">1</token>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX00000187">
+        <Item class="Part" referent="RBX00000188">
           <Properties>
             <string name="Name">Window</string>
             <bool name="Anchored">true</bool>
@@ -6909,7 +6927,7 @@
             <token name="shape">1</token>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX00000188">
+        <Item class="Part" referent="RBX00000189">
           <Properties>
             <string name="Name">Window</string>
             <bool name="Anchored">true</bool>
@@ -6927,7 +6945,7 @@
             <token name="shape">1</token>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX00000189">
+        <Item class="Part" referent="RBX0000018A">
           <Properties>
             <string name="Name">Building</string>
             <bool name="Anchored">true</bool>
@@ -6945,7 +6963,7 @@
             <token name="shape">1</token>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX0000018A">
+        <Item class="Part" referent="RBX0000018B">
           <Properties>
             <string name="Name">Window</string>
             <bool name="Anchored">true</bool>
@@ -6963,7 +6981,7 @@
             <token name="shape">1</token>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX0000018B">
+        <Item class="Part" referent="RBX0000018C">
           <Properties>
             <string name="Name">Window</string>
             <bool name="Anchored">true</bool>
@@ -6981,7 +6999,7 @@
             <token name="shape">1</token>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX0000018C">
+        <Item class="Part" referent="RBX0000018D">
           <Properties>
             <string name="Name">Window</string>
             <bool name="Anchored">true</bool>
@@ -6999,7 +7017,7 @@
             <token name="shape">1</token>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX0000018D">
+        <Item class="Part" referent="RBX0000018E">
           <Properties>
             <string name="Name">Window</string>
             <bool name="Anchored">true</bool>
@@ -7017,7 +7035,7 @@
             <token name="shape">1</token>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX0000018E">
+        <Item class="Part" referent="RBX0000018F">
           <Properties>
             <string name="Name">Window</string>
             <bool name="Anchored">true</bool>
@@ -7035,7 +7053,7 @@
             <token name="shape">1</token>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX0000018F">
+        <Item class="Part" referent="RBX00000190">
           <Properties>
             <string name="Name">Window</string>
             <bool name="Anchored">true</bool>
@@ -7053,7 +7071,7 @@
             <token name="shape">1</token>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX00000190">
+        <Item class="Part" referent="RBX00000191">
           <Properties>
             <string name="Name">Window</string>
             <bool name="Anchored">true</bool>
@@ -7071,7 +7089,7 @@
             <token name="shape">1</token>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX00000191">
+        <Item class="Part" referent="RBX00000192">
           <Properties>
             <string name="Name">Window</string>
             <bool name="Anchored">true</bool>
@@ -7089,7 +7107,7 @@
             <token name="shape">1</token>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX00000192">
+        <Item class="Part" referent="RBX00000193">
           <Properties>
             <string name="Name">Window</string>
             <bool name="Anchored">true</bool>
@@ -7107,7 +7125,7 @@
             <token name="shape">1</token>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX00000193">
+        <Item class="Part" referent="RBX00000194">
           <Properties>
             <string name="Name">Window</string>
             <bool name="Anchored">true</bool>
@@ -7125,7 +7143,7 @@
             <token name="shape">1</token>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX00000194">
+        <Item class="Part" referent="RBX00000195">
           <Properties>
             <string name="Name">Window</string>
             <bool name="Anchored">true</bool>
@@ -7143,7 +7161,7 @@
             <token name="shape">1</token>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX00000195">
+        <Item class="Part" referent="RBX00000196">
           <Properties>
             <string name="Name">Window</string>
             <bool name="Anchored">true</bool>
@@ -7161,7 +7179,7 @@
             <token name="shape">1</token>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX00000196">
+        <Item class="Part" referent="RBX00000197">
           <Properties>
             <string name="Name">Window</string>
             <bool name="Anchored">true</bool>
@@ -7179,7 +7197,7 @@
             <token name="shape">1</token>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX00000197">
+        <Item class="Part" referent="RBX00000198">
           <Properties>
             <string name="Name">Window</string>
             <bool name="Anchored">true</bool>
@@ -7197,7 +7215,7 @@
             <token name="shape">1</token>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX00000198">
+        <Item class="Part" referent="RBX00000199">
           <Properties>
             <string name="Name">Building</string>
             <bool name="Anchored">true</bool>
@@ -7215,7 +7233,7 @@
             <token name="shape">1</token>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX00000199">
+        <Item class="Part" referent="RBX0000019A">
           <Properties>
             <string name="Name">Window</string>
             <bool name="Anchored">true</bool>
@@ -7233,7 +7251,7 @@
             <token name="shape">1</token>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX0000019A">
+        <Item class="Part" referent="RBX0000019B">
           <Properties>
             <string name="Name">Window</string>
             <bool name="Anchored">true</bool>
@@ -7251,7 +7269,7 @@
             <token name="shape">1</token>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX0000019B">
+        <Item class="Part" referent="RBX0000019C">
           <Properties>
             <string name="Name">Window</string>
             <bool name="Anchored">true</bool>
@@ -7269,7 +7287,7 @@
             <token name="shape">1</token>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX0000019C">
+        <Item class="Part" referent="RBX0000019D">
           <Properties>
             <string name="Name">Window</string>
             <bool name="Anchored">true</bool>
@@ -7287,7 +7305,7 @@
             <token name="shape">1</token>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX0000019D">
+        <Item class="Part" referent="RBX0000019E">
           <Properties>
             <string name="Name">Window</string>
             <bool name="Anchored">true</bool>
@@ -7305,7 +7323,7 @@
             <token name="shape">1</token>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX0000019E">
+        <Item class="Part" referent="RBX0000019F">
           <Properties>
             <string name="Name">Window</string>
             <bool name="Anchored">true</bool>
@@ -7323,7 +7341,7 @@
             <token name="shape">1</token>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX0000019F">
+        <Item class="Part" referent="RBX000001A0">
           <Properties>
             <string name="Name">Window</string>
             <bool name="Anchored">true</bool>
@@ -7341,7 +7359,7 @@
             <token name="shape">1</token>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX000001A0">
+        <Item class="Part" referent="RBX000001A1">
           <Properties>
             <string name="Name">Window</string>
             <bool name="Anchored">true</bool>
@@ -7359,7 +7377,7 @@
             <token name="shape">1</token>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX000001A1">
+        <Item class="Part" referent="RBX000001A2">
           <Properties>
             <string name="Name">Window</string>
             <bool name="Anchored">true</bool>
@@ -7377,7 +7395,7 @@
             <token name="shape">1</token>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX000001A2">
+        <Item class="Part" referent="RBX000001A3">
           <Properties>
             <string name="Name">Window</string>
             <bool name="Anchored">true</bool>
@@ -7395,7 +7413,7 @@
             <token name="shape">1</token>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX000001A3">
+        <Item class="Part" referent="RBX000001A4">
           <Properties>
             <string name="Name">Window</string>
             <bool name="Anchored">true</bool>
@@ -7413,7 +7431,7 @@
             <token name="shape">1</token>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX000001A4">
+        <Item class="Part" referent="RBX000001A5">
           <Properties>
             <string name="Name">Window</string>
             <bool name="Anchored">true</bool>
@@ -7431,7 +7449,7 @@
             <token name="shape">1</token>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX000001A5">
+        <Item class="Part" referent="RBX000001A6">
           <Properties>
             <string name="Name">Window</string>
             <bool name="Anchored">true</bool>
@@ -7449,7 +7467,7 @@
             <token name="shape">1</token>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX000001A6">
+        <Item class="Part" referent="RBX000001A7">
           <Properties>
             <string name="Name">Window</string>
             <bool name="Anchored">true</bool>
@@ -7467,7 +7485,7 @@
             <token name="shape">1</token>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX000001A7">
+        <Item class="Part" referent="RBX000001A8">
           <Properties>
             <string name="Name">Gopuram</string>
             <bool name="Anchored">true</bool>
@@ -7485,7 +7503,7 @@
             <token name="shape">1</token>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX000001A8">
+        <Item class="Part" referent="RBX000001A9">
           <Properties>
             <string name="Name">Gopuram</string>
             <bool name="Anchored">true</bool>
@@ -7503,7 +7521,7 @@
             <token name="shape">1</token>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX000001A9">
+        <Item class="Part" referent="RBX000001AA">
           <Properties>
             <string name="Name">Gopuram</string>
             <bool name="Anchored">true</bool>
@@ -7521,7 +7539,7 @@
             <token name="shape">1</token>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX000001AA">
+        <Item class="Part" referent="RBX000001AB">
           <Properties>
             <string name="Name">Gopuram</string>
             <bool name="Anchored">true</bool>
@@ -7539,7 +7557,7 @@
             <token name="shape">1</token>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX000001AB">
+        <Item class="Part" referent="RBX000001AC">
           <Properties>
             <string name="Name">Gopuram</string>
             <bool name="Anchored">true</bool>
@@ -7557,7 +7575,7 @@
             <token name="shape">1</token>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX000001AC">
+        <Item class="Part" referent="RBX000001AD">
           <Properties>
             <string name="Name">Gopuram</string>
             <bool name="Anchored">true</bool>
@@ -7575,7 +7593,7 @@
             <token name="shape">1</token>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX000001AD">
+        <Item class="Part" referent="RBX000001AE">
           <Properties>
             <string name="Name">Gopuram</string>
             <bool name="Anchored">true</bool>
@@ -7593,7 +7611,7 @@
             <token name="shape">1</token>
           </Properties>
         </Item>
-        <Item class="Part" referent="RBX000001AE">
+        <Item class="Part" referent="RBX000001AF">
           <Properties>
             <string name="Name">GopuramLight</string>
             <bool name="Anchored">true</bool>
@@ -7614,7 +7632,7 @@
       </Item>
     </Item>
   </Item>
-  <Item class="Lighting" referent="RBX000001AF">
+  <Item class="Lighting" referent="RBX000001B0">
     <Properties>
       <string name="Name">Lighting</string>
       <token name="Technology">4</token>
@@ -7622,15 +7640,15 @@
       <bool name="GlobalShadows">true</bool>
     </Properties>
   </Item>
-  <Item class="ReplicatedStorage" referent="RBX000001B0">
+  <Item class="ReplicatedStorage" referent="RBX000001B1">
     <Properties>
       <string name="Name">ReplicatedStorage</string>
     </Properties>
-    <Item class="Folder" referent="RBX000001B1">
+    <Item class="Folder" referent="RBX000001B2">
       <Properties>
         <string name="Name">Shared</string>
       </Properties>
-      <Item class="ModuleScript" referent="RBX000001B2">
+      <Item class="ModuleScript" referent="RBX000001B3">
         <Properties>
           <string name="Name">Config</string>
           <ProtectedString name="Source"><![CDATA[-- Server AND client both read this file, so keep it plain data only.
@@ -7664,7 +7682,6 @@ Config.Sounds = {
 	ClockChime = "rbxassetid://82060744055653", -- the pendulum clock striking (a wrong time on the clock routine)
 	TapWater = "rbxassetid://116762506785742", -- water running from the wash area tap into the brass pot
 	Splash = "rbxassetid://119994669396537", -- a brass pot of water spilling on the floor
-	BooksFall = "rbxassetid://129560417703721", -- a pile of notebooks toppling off the study desk
 	RadioStatic = "rbxassetid://102275371673679", -- an old valve radio between stations (also the loud burst on a wrong station)
 	RadioSong = "rbxassetid://136802398268885", -- her song on the radio (looped; an old film-song style tune, original)
 	Thunder = "rbxassetid://75146351969614", -- a crack and a long roll of thunder (the storm, and the washing routine's warning)
@@ -8135,10 +8152,6 @@ Config.Routines = {
 		CheckEverySeconds = 0.25,
 		SetDownHoldSeconds = 1,
 	},
-	-- Stack the homework (Study): four notebooks, in the order written in gold (camera only).
-	Homework = {
-		Subjects = { "TAMIL", "MATHS", "ENGLISH", "SCIENCE" },
-	},
 	-- Tune the radio (Dining): turn the dial to her station, then leave it there.
 	Radio = {
 		Stations = 10, -- dial positions
@@ -8155,6 +8168,9 @@ Config.Routines = {
 	-- Bring in the washing (Balcony): five clothes on the line under the sunshade; the wind will
 	-- turn and blow the storm's rain in on them.
 	Washing = {
+		ClothSwayDegrees = 7,
+		ClothSwayHz = 0.52,
+		ClothViewDistance = 55,
 		ThunderAfterMin = 25, -- seconds after the serial ends
 		ThunderAfterMax = 60,
 		RainAfterThunder = 50, -- the thunder warns this long before the downpour
@@ -8219,7 +8235,6 @@ Config.Noise = {
 	ClockChime = 45, -- a wrong time: the clock strikes
 	PotFill = 12, -- the tap running into the brass pot
 	PotSpill = 30, -- a brass pot dropped, water everywhere
-	BooksFall = 30, -- the homework pile topples
 	RadioTurn = 10, -- the dial clicks, static
 	RadioBurst = 42, -- a wrong station: a loud burst of static
 	IntercomBuzz = 45, -- every buzz
@@ -8329,7 +8344,10 @@ Config.WorldScares = {
 		Width = 0.42,
 		Length = 0.95,
 		Color = Color3.fromRGB(28, 30, 34),
-		Transparency = 0.25,
+		Transparency = 0.06,
+		Reflectance = 0.13,
+		TrailIndoorStuds = 5,
+		TrailHoldSeconds = 16,
 	},
 	Anklets = {
 		MinDistance = 8, -- her anklets jingle past this far from you (often in the next room)
@@ -8389,8 +8407,8 @@ Config.Story = {
 	ChannelName = "Nizhal TV",
 	ChannelTag = "NIZHAL",
 	SerialName = "Pudhu Veedu",
-	StepOrder = { "Key", "Milk", "Clock", "Homework", "TVPicture", "Washing", "Garland", "Fuse", "Oil" },
-	CoreSteps = { "Key", "Milk", "Clock", "Homework", "Washing", "Oil" }, -- 6 chores for solo
+	StepOrder = { "Key", "Milk", "Clock", "Kolam", "TVPicture", "Washing", "Garland", "Fuse", "Oil" },
+	CoreSteps = { "Key", "Milk", "Clock", "Kolam", "Washing", "Oil" }, -- 6 chores for solo
 	ExtraSteps = { "Garland", "TVPicture", "Fuse" }, -- added in StepOrder for 2, 3, 4+ players
 	HuntAfterStep = "Clock", -- she starts hunting once this step completes (step 3)
 	StepAdvanceDelaySeconds = 1.6,
@@ -8402,36 +8420,71 @@ Config.Story = {
 	ClockWhisperWord = "Open.",
 	BeatBusySeconds = 6, -- keeps random world scares and phantom away during a story beat
 	CoopNearStuds = 28, -- teammates within this distance share the beat; farther players get a distant cue
-	SofaStalkSeconds = 5.5, -- TV Slide "TURN AROUND": she stands behind the sofa this long before vanishing
+	SofaStalkSeconds = 5.5, -- she stands behind the sofa this long before vanishing
 	SofaFlashSeconds = 0.45, -- brief heartbeat silhouette flash when the hall light flickers behind the sofa
 	SofaLookDot = 0.82, -- how straight you must look at her behind the sofa to make her vanish
 	SofaLookHoldSeconds = 0.3,
-	ClockTargetMinutes = 8 * 60 + 30, -- 8:30: her last evening lesson time (Guided Night 1)
+	SofaLookRange = 26,
+	SofaLookHeight = 3.3,
+	ClockTargetMinutes = 8 * 60 + 30, -- 8:30: her time (Guided Night 1)
 	MilkBeatDelaySeconds = 12, -- seconds after lighting the milk stove when her kolusu walks behind you
 	TVTearDelayMin = 2, -- seconds after TVPicture step opens before the screen tears
 	TVTearDelayMax = 4,
 	WashingThunderDelay = 1.5, -- seconds after Washing step opens before thunder warns of rain
 	WashingRainAfterThunder = 22, -- seconds after thunder before the balcony downpour hits
 	StepHints = {
-		Key = "Check the kitchen fridge — 'Key stays cold.' (Press C for your phone camera.)",
-		Milk = "Receipt by the key: 'Boil milk before pooja.' Light the kitchen stove.",
-		Clock = "The milk settles. In the hall, use C to find Valli’s lesson time beside the stopped clock.",
-		Homework = "Her clock strikes 8:30 — class just ended. Stack the notebooks in the study.",
+		Key = "Search the kitchen fridge.",
+		Milk = "Light the kitchen stove.",
+		Clock = "Set the hall clock. Use the phone camera to check beside it.",
+		Kolam = "Draw the kolam by the front door. Use the phone camera to see the order.",
 		TVPicture = "Return to the hall. Watch for the CRT picture to tear.",
-		Washing = "Thunder shakes the balcony glass. Bring in her washing before the rain.",
+		Washing = "Bring in the balcony washing.",
 		Garland = "Pick jasmine on the balcony and garland Paati's photo in her bedroom.",
 		Fuse = "A fuse is blown in the store room — find fuse wire and restore a wing's lights.",
 		Oil = "One last thing before the pooja room: find Paati's lamp oil (ennai).",
-		AfterChores_NeedMatches = "Her evening is done. Check the hall wall with your camera (C) for the matchbox!",
+		AfterChores_NeedMatches = "Check the hall wall through your phone for the matchbox.",
 		AfterChores_ReadyLamp = "Key, oil, and matches ready! Light the kuthu vilakku in the pooja room before 12:00 AM.",
 	},
+}
+
+-- The film timeline is normalized to Seconds, using the chores selected for this round.
+Config.TVFilm = {
+	Enabled = true,
+	Seconds = 38,
+	TuneSeconds = 1,
+	SlideBreakSeconds = 0.35,
+	FramesPerSecond = 24,
+	MaxParts = 180, -- includes the miniature actor and up to two Studio props
+	ViewDistance = 38,
+	FieldOfView = 39,
+	PushEnabled = true,
+	PushSeconds = 2,
+	PushStuds = 0.45,
+	PullSeconds = 0.8,
+	SkipKey = Enum.KeyCode.Space,
+	Scanlines = 52,
+	GrainOpacity = 0.15,
+	VignetteOpacity = 0.48,
+	Flicker = 0.06,
+	Roll = 0.009,
+	ShotWeights = {
+		Key = 3, Milk = 5, Clock = 4, Kolam = 3, TVPicture = 2,
+		Washing = 5, Garland = 2, Fuse = 2, Oil = 2, Matchbox = 2, PoojaLamp = 4, Sofa = 7,
+	},
+}
+
+Config.TVFallbackSlides = {
+	string.upper(Config.Story.ChannelName) .. "\n\n" .. string.upper(Config.Story.SerialName) .. "\n9:00 PM — FLAT 404",
+	"Unplugged at the wall.\nYet the screen remembers\nwhat happened at 1:30 AM.",
+	"Follow her wet footprints.\n403 never opened.\nPaati left a lamp for us.",
+	"SHE IS BEHIND THE SOFA.\n\nTURN AROUND.",
 }
 
 return Config
 ]]></ProtectedString>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="RBX000001B3">
+      <Item class="ModuleScript" referent="RBX000001B4">
         <Properties>
           <string name="Name">MaterialVariants</string>
           <ProtectedString name="Source"><![CDATA[-- GENERATED by tools/materials.py; edit DEFAULTS there, not here.
@@ -8453,7 +8506,7 @@ return {
 ]]></ProtectedString>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="RBX000001B4">
+      <Item class="ModuleScript" referent="RBX000001B5">
         <Properties>
           <string name="Name">SoundUtil</string>
           <ProtectedString name="Source"><![CDATA[-- SoundUtil: tiny helper so every script makes sounds the same way.
@@ -8540,7 +8593,7 @@ return SoundUtil
 ]]></ProtectedString>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="RBX000001B5">
+      <Item class="ModuleScript" referent="RBX000001B6">
         <Properties>
           <string name="Name">StormClock</string>
           <ProtectedString name="Source"><![CDATA[-- StormClock: when lightning strikes. Server and clients can both ask.
@@ -8611,11 +8664,11 @@ return StormClock
       </Item>
     </Item>
   </Item>
-  <Item class="ServerScriptService" referent="RBX000001B6">
+  <Item class="ServerScriptService" referent="RBX000001B7">
     <Properties>
       <string name="Name">ServerScriptService</string>
     </Properties>
-    <Item class="Script" referent="RBX000001B7">
+    <Item class="Script" referent="RBX000001B8">
       <Properties>
         <string name="Name">Main</string>
         <ProtectedString name="Source"><![CDATA[-- Server entry point. All the real logic lives in the Modules folder.
@@ -8631,11 +8684,11 @@ end
         <bool name="Disabled">false</bool>
       </Properties>
     </Item>
-    <Item class="Folder" referent="RBX000001B8">
+    <Item class="Folder" referent="RBX000001B9">
       <Properties>
         <string name="Name">Modules</string>
       </Properties>
-      <Item class="ModuleScript" referent="RBX000001B9">
+      <Item class="ModuleScript" referent="RBX000001BA">
         <Properties>
           <string name="Name">Admin</string>
           <ProtectedString name="Source"><![CDATA[-- Admin: developer testing commands (server-side).
@@ -8852,7 +8905,7 @@ return Admin
 ]]></ProtectedString>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="RBX000001BA">
+      <Item class="ModuleScript" referent="RBX000001BB">
         <Properties>
           <string name="Name">Doors</string>
           <ProtectedString name="Source"><![CDATA[-- Doors: every Part inside Map.Doors becomes a hinged door with an E prompt.
@@ -9097,7 +9150,7 @@ return Doors
 ]]></ProtectedString>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="RBX000001BB">
+      <Item class="ModuleScript" referent="RBX000001BC">
         <Properties>
           <string name="Name">GameManager</string>
           <ProtectedString name="Source"><![CDATA[-- GameManager: runs the nights (only in a game server; a lobby server runs Lobby.luau instead,
@@ -9413,7 +9466,6 @@ end
 
 local function updateObjectives()
 	local tvDone = State.get("TVDone") == true
-	local channelName = (Config.Story and Config.Story.ChannelName) or "Nizhal TV"
 	local guided = Config.Story and Config.Story.Guided == true
 	State.set("UrgentObjective", if tvDone then table.concat(RoutineManager.urgentLines(), "\n") else "")
 	if not tvStarted then
@@ -9424,10 +9476,7 @@ local function updateObjectives()
 		return
 	end
 	if not tvDone then
-		State.set(
-			"Objective",
-			"[  ] Watch the TV in the hall\n\n" .. channelName .. " is playing on its own."
-		)
+		State.set("Objective", "[  ] Watch the TV in the hall")
 		return
 	end
 	local lines = RoutineManager.lines()
@@ -9435,14 +9484,12 @@ local function updateObjectives()
 		table.insert(lines, "[  ] Listen to the flat")
 	end
 	if not guided or RoutineManager.allDone() then
-		table.insert(lines, box(Items.has("Matches")) .. "Find a matchbox (check the hall wall with C)")
+		table.insert(lines, box(Items.has("Matches")) .. "Find a matchbox (check the hall wall through your phone)")
 		table.insert(lines, box(lampLit) .. "Light the kuthu vilakku before 12:00 AM")
 	end
 	if not guided and not RoutineManager.allDone() then
 		table.insert(lines, "The pooja room opens when all her routines are done.")
 	end
-	table.insert(lines, "")
-	table.insert(lines, "C: phone camera. Gold glow = current step.")
 	State.set("Objective", table.concat(lines, "\n"))
 end
 
@@ -9456,6 +9503,7 @@ end
 local function cancelTV()
 	if tvThread and coroutine.status(tvThread) ~= "dead" then
 		task.cancel(tvThread)
+		TV.static()
 	end
 	tvThread = nil
 end
@@ -9536,15 +9584,17 @@ local function runTVEvent()
 			if dest then
 				local flatLook = Vector3.new(lookTarget.X, dest.Y, lookTarget.Z)
 				character:PivotTo(CFrame.lookAt(dest, flatLook))
-				State.notify(player, "The unplugged TV is playing. Watch the screen.", "info")
 			end
 		end
 	end
 	Doors.setOpen("Door_Front", false)
-	Doors.setLocked("Door_Front", true, "It won't open. A heavy bolt slides shut outside.")
+	Doors.setLocked("Door_Front", true, "Locked.")
+	local doorFolder = map:FindFirstChild("Doors")
+	local front = doorFolder and doorFolder:FindFirstChild("Door_Front")
+	if front and front:IsA("BasePart") then
+		SoundUtil.playOnce(front, "KnobTurn", { Volume = 0.82, RollOffMaxDistance = 65 })
+	end
 
-	local channelName = (Config.Story and Config.Story.ChannelName) or "Nizhal TV"
-	State.notifyAll("The front door bolts from outside. " .. channelName .. " clicks on.", "scare")
 	Ghost.spawn() -- she is in her lair, silent, while the broadcast plays
 	local behindSofa: Vector3? = nil
 	if sofa and sofa:IsA("PVInstance") then
@@ -9555,14 +9605,12 @@ local function runTVEvent()
 	elseif tvScreen then
 		behindSofa = tvScreen.Position + tvScreen.CFrame.LookVector * story.SofaFallbackDistance
 	end
-	TV.playSerial(TV.NIGHT1_SLIDES, function()
-		if behindSofa then
-			Scares.playSofaBeat(behindSofa, lookTarget)
-		end
-		State.notifyAll("Behind the sofa. Turn around or raise your phone camera (C).", "warn")
-	end)
+	local completed = TV.playSerial(RoutineManager.ids())
 	if roundOver then
 		return
+	end
+	if completed and behindSofa then
+		Scares.playSofaBeat(behindSofa, lookTarget)
 	end
 	TV.static()
 	State.set("TVDone", true)
@@ -9574,11 +9622,6 @@ local function runTVEvent()
 	local minP = phase.PhantomMinSeconds or Config.Scares.MinPhantomSeconds
 	local maxP = phase.PhantomMaxSeconds or Config.Scares.MaxPhantomSeconds
 	nextPhantomAt = os.clock() + math.random(minP, maxP)
-	task.delay(4.5, function()
-		if not roundOver then
-			State.notifyAll("Press C for your phone camera — it reveals what the dark hides.", "info")
-		end
-	end)
 end
 
 local function playNight()
@@ -9689,7 +9732,7 @@ local function endNight()
 		Lights.setFlatPower(true)
 		TV.off()
 		State.set("Title", "NIGHT 1 SURVIVED")
-		State.set("Subtitle", "Paati's lamp burns. Valli settles... for tonight.\nBehind 403, a heavy bolt slides shut.")
+		State.set("Subtitle", "Paati's lamp burns.")
 		task.delay(1.2, function()
 			local interact = map and map:FindFirstChild("Interact")
 			local door403 = interact and interact:FindFirstChild("NeighbourDoor_403")
@@ -9886,7 +9929,7 @@ return GameManager
 ]]></ProtectedString>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="RBX000001BC">
+      <Item class="ModuleScript" referent="RBX000001BD">
         <Properties>
           <string name="Name">Ghost</string>
           <ProtectedString name="Source"><![CDATA[-- Ghost: "Mohini", the woman in the white saree.
@@ -10618,7 +10661,6 @@ local function handleGrab(player: Player)
 		local serverNow = workspace:GetServerTimeNow()
 		player:SetAttribute("StunUntil", serverNow + (catchCfg.StunSeconds or 1.5))
 		player:SetAttribute("GraceUntil", serverNow + graceSeconds)
-		State.notify(player, "She shoved you back and vanished... she is only testing you.", "scare")
 		vanish(player, 0.9)
 		return
 	end
@@ -11263,7 +11305,7 @@ function Ghost.isHunting(): boolean
 	return hunting
 end
 
--- TV Slide "SHE IS BEHIND THE SOFA. TURN AROUND.": place Valli right behind the sofa,
+-- After the broadcast cuts to static, place Valli right behind the sofa,
 -- visible through the phone camera (C) and for a heartbeat when the hall light flickers,
 -- then vanish as soon as someone looks at her (or after SofaStalkSeconds).
 function Ghost.playSofaStalk(sofaPos: Vector3, lookAtPos: Vector3, onFinish: (() -> ())?)
@@ -11277,8 +11319,6 @@ function Ghost.playSofaStalk(sofaPos: Vector3, lookAtPos: Vector3, onFinish: (()
 	local storyCfg = Config.Story or {}
 	local flashSeconds = storyCfg.SofaFlashSeconds or 0.45
 	local stalkSeconds = storyCfg.SofaStalkSeconds or 5.5
-	local lookDot = storyCfg.SofaLookDot or 0.82
-	local lookHold = storyCfg.SofaLookHoldSeconds or 0.3
 
 	setBrain("SofaStalk")
 	teleportTo(sofaPos)
@@ -11289,6 +11329,8 @@ function Ghost.playSofaStalk(sofaPos: Vector3, lookAtPos: Vector3, onFinish: (()
 	placeModel(0)
 	Lights.flickerNear(sofaPos, 28)
 	if model then
+		model:SetAttribute("SofaFocus", groundPos + Vector3.yAxis * Config.Story.SofaLookHeight)
+		model:SetAttribute("SofaBeat", myToken)
 		model:SetAttribute("Manifest", true)
 	end
 
@@ -11300,47 +11342,15 @@ function Ghost.playSofaStalk(sofaPos: Vector3, lookAtPos: Vector3, onFinish: (()
 
 	task.spawn(function()
 		local deadline = os.clock() + stalkSeconds
-		local lookedFor = 0
-		local lastTick = os.clock()
-		while generation == myGeneration and sofaStalkToken == myToken and active and model and brainState == "SofaStalk" do
-			task.wait(0.1)
-			local now = os.clock()
-			if now >= deadline or generation ~= myGeneration or sofaStalkToken ~= myToken
-				or not active or not model or brainState ~= "SofaStalk" then
-				break
-			end
-			local someoneLooking = false
-			for _, p in Players:GetPlayers() do
-				local r = getRoot(p)
-				if r and not p:GetAttribute("Downed") and not p:GetAttribute("Hidden") then
-					local toHer = flat(groundPos) - flat(r.Position)
-					local dist = toHer.Magnitude
-					if dist > 0.5 and dist <= 26 and flat(r.CFrame.LookVector).Unit:Dot(toHer.Unit) >= lookDot then
-						if hasLineOfSight(r.Position + Vector3.new(0, 1.5, 0), groundPos + Vector3.new(0, 3, 0)) then
-							someoneLooking = true
-							break
-						end
-					end
-				end
-			end
-			if someoneLooking then
-				lookedFor += (now - lastTick)
-				if lookedFor >= lookHold then
-					if root then
-						SoundUtil.playOnce(root, "Whisper", { Volume = 0.7 })
-					end
-					Lights.flickerNear(groundPos, 24)
-					model:SetAttribute("Manifest", true)
-					task.wait(0.18)
-					break
-				end
-			else
-				lookedFor = 0
-			end
-			lastTick = now
+		while generation == myGeneration and sofaStalkToken == myToken and active and model and brainState == "SofaStalk"
+			and model:GetAttribute("SofaBeat") == myToken and os.clock() < deadline do
+			task.wait(0.05)
 		end
 		if generation == myGeneration and sofaStalkToken == myToken and model and brainState == "SofaStalk" then
+			model:SetAttribute("SofaBeat", nil)
+			model:SetAttribute("SofaFocus", nil)
 			model:SetAttribute("Manifest", false)
+			teleportTo(lairPos)
 			setBrain("Wander")
 			pickWander()
 			if onFinish then
@@ -11348,6 +11358,25 @@ function Ghost.playSofaStalk(sofaPos: Vector3, lookAtPos: Vector3, onFinish: (()
 			end
 		end
 	end)
+end
+
+-- The client checks the camera angle. The server checks the current appearance and sightline.
+function Ghost.dismissSofaStalk(player: Player, token: number)
+	if not model or brainState ~= "SofaStalk" or model:GetAttribute("SofaBeat") ~= token
+		or player:GetAttribute("Downed") or player:GetAttribute("Hidden") then
+		return
+	end
+	local head = player.Character and player.Character:FindFirstChild("Head")
+	local target = groundPos + Vector3.yAxis * Config.Story.SofaLookHeight
+	if not head or not head:IsA("BasePart") or (head.Position - target).Magnitude > Config.Story.SofaLookRange
+		or not hasLineOfSight(head.Position, target) then
+		return
+	end
+	model:SetAttribute("SofaBeat", nil)
+	model:SetAttribute("Manifest", false)
+	if root then
+		SoundUtil.playOnce(root, "Whisper", { Volume = 0.7 })
+	end
 end
 
 -- Briefly place her nearby (CameraOnly) for a story beat when she isn't actively chasing/searching.
@@ -11690,7 +11719,7 @@ return Ghost
 ]]></ProtectedString>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="RBX000001BD">
+      <Item class="ModuleScript" referent="RBX000001BE">
         <Properties>
           <string name="Name">Hide</string>
           <ProtectedString name="Source"><![CDATA[-- Hide: hiding spots (under the cot, inside the beero, behind the chest,
@@ -12095,7 +12124,7 @@ return Hide
 ]]></ProtectedString>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="RBX000001BE">
+      <Item class="ModuleScript" referent="RBX000001BF">
         <Properties>
           <string name="Name">Items</string>
           <ProtectedString name="Source"><![CDATA[-- Items: the three things the team needs to light the pooja lamp.
@@ -12134,7 +12163,7 @@ local SPOTS: { [string]: { SpotDef } } = {
 			action = "Search",
 			object = "Fridge",
 			hidden = true,
-			message = "Behind curdled milk—a brass POOJA KEY and a tuition receipt for 'Valli Miss · Flat 404'.",
+			message = "Found the brass pooja key behind the milk.",
 		},
 	},
 	Oil = {
@@ -12494,7 +12523,7 @@ return Items
 ]]></ProtectedString>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="RBX000001BF">
+      <Item class="ModuleScript" referent="RBX000001C0">
         <Properties>
           <string name="Name">Lights</string>
           <ProtectedString name="Source"><![CDATA[-- Lights: tube lights in every room + the pooja lamp.
@@ -12695,7 +12724,7 @@ return Lights
 ]]></ProtectedString>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="RBX000001C0">
+      <Item class="ModuleScript" referent="RBX000001C1">
         <Properties>
           <string name="Name">Lobby</string>
           <ProtectedString name="Source"><![CDATA[-- Lobby: what a public server runs (ServerMode.luau). Players gather on the building's ground floor
@@ -13394,7 +13423,7 @@ return Lobby
 ]]></ProtectedString>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="RBX000001C1">
+      <Item class="ModuleScript" referent="RBX000001C2">
         <Properties>
           <string name="Name">Noise</string>
           <ProtectedString name="Source"><![CDATA[-- Noise: anything loud (running, doors, the lamp, a routine going wrong) calls Noise.emit(pos, radius).
@@ -13724,7 +13753,7 @@ return Noise
 ]]></ProtectedString>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="RBX000001C2">
+      <Item class="ModuleScript" referent="RBX000001C3">
         <Properties>
           <string name="Name">Party</string>
           <ProtectedString name="Source"><![CDATA[-- Party: the room a reserved server was made for (Lobby.luau sends its member list along with the
@@ -13821,7 +13850,7 @@ return Party
 ]]></ProtectedString>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="RBX000001C3">
+      <Item class="ModuleScript" referent="RBX000001C4">
         <Properties>
           <string name="Name">PlayerService</string>
           <ProtectedString name="Source"><![CDATA[-- PlayerService: per-player things the server must own.
@@ -14159,7 +14188,7 @@ return PlayerService
 ]]></ProtectedString>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="RBX000001C4">
+      <Item class="ModuleScript" referent="RBX000001C5">
         <Properties>
           <string name="Name">RoutineManager</string>
           <ProtectedString name="Source"><![CDATA[-- RoutineManager: Valli's evening. Every night the team must finish a set of her routines
@@ -14699,9 +14728,9 @@ local function makeContext(run: Run)
 		end
 	end
 
-	function ctx.triggerBeat(player: Player?, pos: Vector3?)
+	function ctx.triggerBeat(player: Player?, pos: Vector3?): boolean
 		if not isGuided() or run.beatPlayed or suppressBeats or not ctx.isLive() then
-			return
+			return false
 		end
 		run.beatPlayed = true
 		local beatPos = pos or run.spotPos
@@ -14710,6 +14739,7 @@ local function makeContext(run: Run)
 			beatPos = r and r.Position
 		end
 		Scares.playStoryBeat(def.Id, player, beatPos)
+		return true
 	end
 
 	function ctx.complete(player: Player?, message: (string | boolean)?)
@@ -15204,11 +15234,11 @@ return RoutineManager
 ]]></ProtectedString>
         </Properties>
       </Item>
-      <Item class="Folder" referent="RBX000001C5">
+      <Item class="Folder" referent="RBX000001C6">
         <Properties>
           <string name="Name">Routines</string>
         </Properties>
-        <Item class="ModuleScript" referent="RBX000001C6">
+        <Item class="ModuleScript" referent="RBX000001C7">
           <Properties>
             <string name="Name">BrassPot</string>
             <ProtectedString name="Source"><![CDATA[-- Routine "Fill the brass pot" (Wash area -> Kitchen). Her brass kudam stands empty under the
@@ -15464,7 +15494,7 @@ return BrassPot
 ]]></ProtectedString>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="RBX000001C7">
+        <Item class="ModuleScript" referent="RBX000001C8">
           <Properties>
             <string name="Name">Clock</string>
             <ProtectedString name="Source"><![CDATA[-- Routine "Set the wall clock" (Hall). The pendulum clock is stopped at 1:30. Tonight a time is
@@ -15525,7 +15555,7 @@ function Clock.Setup(ctx)
 	local step = cfg.StepMinutes
 	local positions = 720 // step
 
-	-- tonight's time: authored lesson time in Guided mode, else any step on the dial except 1:30
+	-- tonight's time: authored time in Guided mode, else any step on the dial except 1:30
 	local target = STOPPED
 	if Config.Story and Config.Story.Guided and Config.Story.ClockTargetMinutes then
 		target = Config.Story.ClockTargetMinutes
@@ -15542,7 +15572,7 @@ function Clock.Setup(ctx)
 	end)
 
 	ctx.glow(model or wallClock)
-	ctx.clue("Clue_Clock", "VALLI'S LAST LESSON\nSET TO " .. timeText(target))
+	ctx.clue("Clue_Clock", "HER TIME\nSET TO " .. timeText(target))
 
 	local turn, set
 	local function showTime()
@@ -15593,7 +15623,7 @@ return Clock
 ]]></ProtectedString>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="RBX000001C8">
+        <Item class="ModuleScript" referent="RBX000001C9">
           <Properties>
             <string name="Name">Cooker</string>
             <ProtectedString name="Source"><![CDATA[-- Routine "Count the cooker whistles" (Kitchen). Light the stove under the pressure cooker
@@ -15764,7 +15794,7 @@ return Cooker
 ]]></ProtectedString>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="RBX000001C9">
+        <Item class="ModuleScript" referent="RBX000001CA">
           <Properties>
             <string name="Name">Fuse</string>
             <ProtectedString name="Source"><![CDATA[-- Routine "Fix the fuse" (store room, the dark maze).
@@ -15866,7 +15896,7 @@ return Fuse
 ]]></ProtectedString>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="RBX000001CA">
+        <Item class="ModuleScript" referent="RBX000001CB">
           <Properties>
             <string name="Name">Garland</string>
             <ProtectedString name="Source"><![CDATA[-- Routine "Garland the photo" (Balcony -> Paati's room). Every evening she strung fresh jasmine
@@ -16005,169 +16035,6 @@ function Garland.Setup(ctx)
 end
 
 return Garland
-]]></ProtectedString>
-          </Properties>
-        </Item>
-        <Item class="ModuleScript" referent="RBX000001CB">
-          <Properties>
-            <string name="Name">Homework</string>
-            <ProtectedString name="Source"><![CDATA[-- Routine "Stack the homework" (Study). Four notebooks lie around the study: on the cot, the
--- bookshelf, the floor and the chair. Each has its subject written big on the cover. Tonight's
--- order is written in gold on the study wall, seen only through the phone camera
--- (Map.Markers.Clue_Homework). Tap a notebook to put it on the pile on the desk, in that order.
--- A wrong notebook on top of the pile: the pile slides off the desk (noise) and every notebook
--- is back where it lay. A wrong first notebook only gets a hint.
--- Map.Markers.Routine_Notebook_1..4 (where the notebooks lie) and Routine_HomeworkPile (the desk)
--- mark the surfaces the notebooks lie on. Tunables: Config.Routines.Homework.
-
-local Homework = {
-	Id = "Homework",
-	Label = "Stack the homework",
-	Where = "Study",
-	Order = 70,
-}
-
-local COVERS = { -- the subject is also written on the cover, so colour is never the only cue
-	TAMIL = Color3.fromRGB(150, 58, 50),
-	MATHS = Color3.fromRGB(58, 88, 140),
-	ENGLISH = Color3.fromRGB(66, 118, 78),
-	SCIENCE = Color3.fromRGB(186, 146, 56),
-}
-local BOOK = Vector3.new(0.85, 0.08, 1.15)
-
-local function shuffled<T>(list: { T }): { T }
-	local out = table.clone(list)
-	for i = #out, 2, -1 do
-		local j = math.random(1, i)
-		out[i], out[j] = out[j], out[i]
-	end
-	return out
-end
-
-local function coverLabel(book: BasePart, subject: string)
-	local gui = Instance.new("SurfaceGui")
-	gui.Name = "Cover"
-	gui.Face = Enum.NormalId.Top
-	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
-	gui.PixelsPerStud = 80
-	gui.LightInfluence = 0.6
-	local label = Instance.new("TextLabel")
-	label.AnchorPoint = Vector2.new(0.5, 0.5)
-	label.Position = UDim2.fromScale(0.5, 0.5)
-	label.Size = UDim2.fromScale(0.86, 0.36)
-	label.BackgroundColor3 = Color3.fromRGB(240, 236, 222)
-	label.BorderSizePixel = 0
-	label.Font = Enum.Font.SourceSansBold
-	label.TextScaled = true
-	label.TextColor3 = Color3.fromRGB(30, 30, 34)
-	label.Text = if subject == "TAMIL" then "TAMIL · Valli Miss" else subject
-	label.Rotation = 90 -- along the notebook's length; the top of the words points along its LookVector
-	label.Parent = gui
-	gui.Parent = book
-end
-
-function Homework.Setup(ctx)
-	local cfg = ctx.config
-	local Config = ctx.Config
-	local subjects: { string } = cfg.Subjects
-	local order = shuffled(subjects) -- tonight's pile, first (bottom) to last
-	local spots = shuffled({ 1, 2, 3, 4 })
-	local pile = ctx.marker("Routine_HomeworkPile")
-
-	-- turn a notebook so its cover reads the right way up for someone in the middle of the room
-	-- (the middle of the notebook spots and the pile)
-	local middle = pile.Position
-	for i = 1, 4 do
-		middle += ctx.marker("Routine_Notebook_" .. i).Position
-	end
-	middle /= 5
-	local function facing(position: Vector3, wobble: number): CFrame
-		local away = Vector3.new(position.X - middle.X, 0, position.Z - middle.Z)
-		if away.Magnitude < 0.1 then
-			away = Vector3.new(0, 0, 1)
-		end
-		return CFrame.lookAt(position, position + away) * CFrame.Angles(0, math.rad(math.random(-wobble, wobble)), 0)
-	end
-
-	ctx.clue(
-		"Clue_Homework",
-		string.format("VALLI MISS — STACK:\n1 %s   2 %s\n3 %s   4 %s", order[1], order[2], order[3], order[4])
-	)
-
-	type Book = { part: BasePart, home: CFrame, prompt: any }
-	local books: { [string]: Book } = {}
-	local stacked = 0
-	local onPile: { string } = {}
-
-	local function progress()
-		ctx.setProgress(stacked .. "/" .. #order)
-	end
-
-	local function topple()
-		for _, subject in onPile do
-			local book = books[subject]
-			book.part.CFrame = book.home
-			book.prompt.want(true)
-		end
-		table.clear(onPile)
-		stacked = 0
-		progress()
-	end
-
-	for i, subject in subjects do
-		local spot = ctx.marker("Routine_Notebook_" .. spots[i])
-		local home = facing(spot.Position + Vector3.new(0, BOOK.Y / 2, 0), 25)
-		local part = ctx.part({
-			Name = "Notebook_" .. subject,
-			Size = BOOK,
-			Color = COVERS[subject] or Color3.fromRGB(120, 120, 120),
-			Material = Enum.Material.Fabric,
-			CFrame = home,
-		})
-		coverLabel(part, subject)
-		ctx.glow(part)
-		local book: Book = { part = part, home = home, prompt = nil }
-		book.prompt = ctx.prompt(part, { action = "Put on the pile", object = subject .. " notebook" }, function(player)
-			if table.find(onPile, subject) then
-				return
-			end
-			local wanted = order[stacked + 1]
-			if subject == wanted then
-				stacked += 1
-				table.insert(onPile, subject)
-				part.CFrame = facing(pile.Position + Vector3.new(0, BOOK.Y / 2 + (stacked - 1) * BOOK.Y, 0), 8)
-				book.prompt.want(false)
-				progress()
-				if stacked == #order - 1 then
-					ctx.triggerBeat(player, pile.Position)
-				end
-				if stacked == #order then
-					ctx.complete(player, player.DisplayName .. " stacked the homework in her order.")
-				end
-			elseif stacked == 0 then
-				ctx.State.notify(
-					player,
-					"Not that one first. Her order is written on the study wall (phone camera).",
-					"info"
-				)
-			else
-				topple()
-				ctx.Noise.emit(pile.Position, Config.Noise.BooksFall)
-				ctx.SoundUtil.playOnce(pile, "BooksFall", { Volume = 0.9 })
-				ctx.notifyNear(
-					pile.Position,
-					30,
-					"Wrong order! The pile slides off the desk and the notebooks scatter back where they were.",
-					"warn"
-				)
-			end
-		end)
-		books[subject] = book
-	end
-	progress()
-end
-
-return Homework
 ]]></ProtectedString>
           </Properties>
         </Item>
@@ -16334,7 +16201,13 @@ function Kolam.Setup(ctx)
 					ctx.setProgress(drawn .. "/" .. #path)
 					if drawn == #path then
 						ctx.markBusy(player, 0)
-						ctx.complete(player, player.DisplayName .. " finished the kolam by the front door.")
+						local lastLine = lines[#lines]
+						if ctx.triggerBeat(player, lastLine.Position) then
+							local size = lastLine.Size
+							lastLine.Size = Vector3.new(size.X * 3, size.Y, size.Z * 0.68)
+							lastLine.Transparency = 0.48
+						end
+						ctx.complete(player, false)
 					else
 						ctx.markBusy(player, 4)
 					end
@@ -16737,6 +16610,8 @@ return TVPicture
 -- Effects.luau): bring it in fast and keep your eyes open.
 -- Map.Markers.Routine_Washing: the middle of the line. Tunables: Config.Routines.Washing.
 
+local CollectionService = game:GetService("CollectionService")
+
 local Washing = {
 	Id = "Washing",
 	Label = "Bring in the washing",
@@ -16766,9 +16641,8 @@ function Washing.Setup(ctx)
 	local guided = Config.Story and Config.Story.Guided == true
 	local line = ctx.marker("Routine_Washing")
 	local taken = 0
-	local raining = false
 
-	type Cloth = { name: string, part: BasePart, prompt: any, taken: boolean }
+	type Cloth = { name: string, pieces: Model, prompt: any, taken: boolean }
 	local clothes: { Cloth } = {}
 
 	local function progress()
@@ -16791,16 +16665,53 @@ function Washing.Setup(ctx)
 		x += c.size.X + GAP
 		local isWetSaree = guided and c.name == "saree"
 		local clothColor = if isWetSaree then Color3.new(c.color.R * SOAKED, c.color.G * SOAKED, c.color.B * SOAKED) else c.color
+		local top = CFrame.new(cx, line.Position.Y, line.Position.Z)
 		local part = ctx.part({
 			Name = "Washing_" .. c.name,
 			Size = c.size,
-			CFrame = CFrame.new(cx, line.Position.Y - c.size.Y / 2, line.Position.Z)
-				* CFrame.Angles(0, 0, math.rad(math.random(-3, 3))),
-			Color = clothColor,
-			Material = Enum.Material.Fabric,
+			CFrame = top * CFrame.new(0, -c.size.Y / 2, 0),
+			Transparency = 1,
 		})
-		ctx.glow(part)
-		local cloth: Cloth = { name = c.name, part = part, prompt = nil, taken = false }
+		local pieces = Instance.new("Model")
+		pieces.Name = "Cloth"
+		pieces.Parent = part
+		local function fold(offset, size, color, yaw)
+			local rest = top * CFrame.new(offset) * CFrame.Angles(0, yaw, 0)
+			local panel = ctx.part({
+				Name = "Fold",
+				Size = size,
+				CFrame = rest,
+				Color = color,
+				Material = Enum.Material.Fabric,
+				MaterialVariant = "",
+			})
+			panel:SetAttribute("ClothTop", top)
+			panel:SetAttribute("ClothRest", top:ToObjectSpace(rest))
+			panel.Parent = pieces
+			CollectionService:AddTag(panel, "WashingCloth")
+		end
+		local folds = if c.name == "saree" then 7 else 5
+		local widthPerFold = c.size.X / folds
+		for i = 1, folds do
+			local distanceFromCenter = math.abs(i - (folds + 1) / 2)
+			local length = c.size.Y * (0.95 + 0.045 * math.cos(i * 1.9))
+			if c.name == "shirt" and distanceFromCenter == 2 then
+				length *= 0.46 -- sleeves, with the body hanging lower
+			elseif c.name == "frock" and distanceFromCenter == 2 then
+				length *= 0.73
+			end
+			local px = (i - (folds + 1) / 2) * widthPerFold
+			local pz = math.sin(i * 1.9) * 0.065
+			local yaw = math.rad(28) * (if i % 2 == 0 then 1 else -1)
+			fold(Vector3.new(px, -length / 2, pz), Vector3.new(widthPerFold * 1.22, length, 0.035),
+				clothColor:Lerp(Color3.new(), if i % 2 == 0 then 0.14 else 0), yaw)
+			if c.name == "saree" then
+				local trim = clothColor:Lerp(Color3.fromRGB(216, 174, 98), 0.6)
+				fold(Vector3.new(px, -length + 0.096, pz), Vector3.new(widthPerFold * 1.23, 0.16, 0.044), trim, yaw)
+			end
+		end
+		ctx.glow(pieces)
+		local cloth: Cloth = { name = c.name, pieces = pieces, prompt = nil, taken = false }
 		local promptOpts = if isWetSaree
 			then { action = "Wring out the wet saree", object = "Washing line", hold = cfg.SoakedHoldSeconds }
 			else { action = "Take in the " .. c.name, object = "Washing line" }
@@ -16810,7 +16721,7 @@ function Washing.Setup(ctx)
 			end
 			cloth.taken = true
 			taken += 1
-			part.Transparency = 1
+			pieces:Destroy()
 			cloth.prompt.want(false)
 			progress()
 			if isWetSaree then
@@ -16819,7 +16730,7 @@ function Washing.Setup(ctx)
 			if taken == #CLOTHES then
 				ctx.complete(
 					player,
-					if isWetSaree then false else player.DisplayName .. " brought in the last of the washing" .. (if raining then ", dripping." else " before the wind turned.")
+					if guided then false else player.DisplayName .. " brought in the last of the washing."
 				)
 			end
 		end)
@@ -16845,11 +16756,9 @@ function Washing.Setup(ctx)
 		if rainSound then
 			rainSound:Stop()
 		end
-		ctx.notifyNear(line.Position, 200, "The downpour eases. You can hear the flat again.", "info")
 	end
 
 	local function startRain()
-		raining = true
 		ctx.State.set("Raining", true)
 		-- the downpour on the balcony (nothing on the server moves every frame: the
 		-- ParticleEmitter is drawn by each client, like the storm's own rain)
@@ -16891,17 +16800,12 @@ function Washing.Setup(ctx)
 		-- whatever is still on the line is soaked
 		for _, cloth in clothes do
 			if not cloth.taken then
-				local c = cloth.part.Color
-				cloth.part.Color = Color3.new(c.R * SOAKED, c.G * SOAKED, c.B * SOAKED)
+				for _, panel in cloth.pieces:GetChildren() do
+					panel.Color = panel.Color:Lerp(Color3.new(), 1 - SOAKED)
+				end
 				cloth.prompt.set({ action = "Wring out the " .. cloth.name, hold = cfg.SoakedHoldSeconds })
 			end
 		end
-		ctx.State.notifyAll(
-			if ctx.isDone()
-				then "The wind turns: the rain roars in on the balcony. You can hardly hear her anklets."
-				else "The rain blows in! The washing is soaked: wring each cloth out. You can hardly hear her anklets.",
-			"warn"
-		)
 		if not ctx.isDone() then
 			ctx.setUrgent("Wring out the washing (Balcony) — downpour")
 		end
@@ -16917,12 +16821,6 @@ function Washing.Setup(ctx)
 			else cfg.RainAfterThunder
 		ctx.delay(thunderWait, function()
 			ctx.SoundUtil.playOnce(line, "Thunder", { Volume = 1, RollOffMaxDistance = 300 })
-			ctx.State.notifyAll(
-				if ctx.isDone()
-					then "A crash of thunder. The wind is turning: a downpour is coming."
-					else "A crash of thunder. The wind is turning: bring in the washing on the balcony before the rain blows in!",
-				"warn"
-			)
 			if not ctx.isDone() then
 				ctx.setUrgent("Bring in the washing (Balcony) — rain coming")
 			end
@@ -17359,12 +17257,13 @@ local function scareDoor(player: Player): boolean
 end
 
 ------------------------------------------------------------------ Footprints
--- One bare wet foot: the ball of the foot and the heel, two flat ovals (`at` faces the way she walks).
+-- Dark wet marks with a satin sheen. The toe points along the direction of travel.
 local function makePrint(at: CFrame): { BasePart }
 	local c = cfg.Footprints
 	local parts = {}
 	for _, piece in {
-		{ size = Vector3.new(c.Width, 0.04, c.Length * 0.58), offset = -c.Length * 0.2 }, -- ball of the foot (front)
+		{ size = Vector3.new(c.Width, 0.045, c.Length * 0.62), offset = -c.Length * 0.14 },
+		{ size = Vector3.new(c.Width * 0.36, 0.045, c.Length * 0.24), offset = -c.Length * 0.47 },
 		{ size = Vector3.new(c.Width * 0.72, 0.04, c.Length * 0.36), offset = c.Length * 0.32 }, -- heel (back)
 	} do
 		local p = Instance.new("Part")
@@ -17376,8 +17275,8 @@ local function makePrint(at: CFrame): { BasePart }
 		p.CastShadow = false
 		p.Size = piece.size
 		p.Color = c.Color
-		p.Material = Enum.Material.Glass
-		p.Reflectance = 0.35
+		p.Material = Enum.Material.SmoothPlastic
+		p.Reflectance = c.Reflectance
 		p.Transparency = 1
 		p.CFrame = at * CFrame.new(0, 0, piece.offset)
 		local mesh = Instance.new("SpecialMesh")
@@ -17525,54 +17424,52 @@ local function scarePeek(player: Player): boolean
 	return true
 end
 
--- Directed wet bare footprints from `fromPos` toward `toPos` (e.g. from the balcony saree into the flat).
-local function scareFootprintsTrail(fromPos: Vector3, toPos: Vector3): boolean
+-- Sample the path along the balcony first, then turn through the doorway into the flat.
+local function scareFootprintsTrail(fromPos: Vector3, outside: Vector3, inside: Vector3)
 	local c = cfg.Footprints
 	local params = rayParams()
-	local delta = flat(toPos - fromPos)
-	local dist = delta.Magnitude
-	if dist < 2 then
-		return false
-	end
-	local dir = delta.Unit
-	local steps = math.clamp(math.ceil(dist / c.Stride) + 1, c.MinSteps, 12)
 	local round = running
+	local points = { flat(fromPos), flat(outside), flat(inside) }
 	task.spawn(function()
 		local prints = {}
-		local playedStep = false
-		for i = 1, steps do
-			if round ~= running then
-				return
+		local step = 0
+		for segment = 1, #points - 1 do
+			local delta = points[segment + 1] - points[segment]
+			local length = delta.Magnitude
+			if length < 0.1 then
+				continue
 			end
-			local spot = fromPos + dir * (dist * (i - 1) / (steps - 1))
-			local side = dir:Cross(Vector3.yAxis).Unit * (if i % 2 == 0 then c.Gap else -c.Gap)
-			spot += side
-			local down = workspace:Raycast(Vector3.new(spot.X, 4, spot.Z), Vector3.new(0, -10, 0), params)
-			if down then
-				local floor = down.Position + Vector3.new(0, 0.03, 0)
-				local turn = math.rad(random:NextNumber(-6, 6))
-				local cf = CFrame.lookAt(floor, floor + dir) * CFrame.Angles(0, turn, 0)
-				local made = makePrint(cf)
-				table.insert(prints, made)
-				if not playedStep and made[1] then
-					playedStep = true
-					SoundUtil.playOnce(made[1], "StepWet1", { Volume = 0.55, RollOffMaxDistance = 40 })
+			local dir = delta.Unit
+			for distance = 0, length, c.Stride do
+				if round ~= running then
+					return
 				end
+				step += 1
+				local side = dir:Cross(Vector3.yAxis) * (if step % 2 == 0 then c.Gap else -c.Gap)
+				local spot = points[segment] + dir * distance + side
+				local down = workspace:Raycast(spot + Vector3.yAxis * 1.2, -Vector3.yAxis * 3, params)
+				if down and down.Normal.Y > 0.7 then
+					local floor = down.Position + Vector3.yAxis * 0.033
+					local turn = math.rad(if step % 2 == 0 then 7 else -7)
+					local made = makePrint(CFrame.lookAt(floor, floor + dir) * CFrame.Angles(0, turn, 0))
+					table.insert(prints, made)
+					if step % 3 == 1 then
+						SoundUtil.playOnce(made[1], "StepWet1", { Volume = 0.55, RollOffMaxDistance = 40 })
+					end
+				end
+				task.wait(c.StepSeconds * 0.42)
 			end
-			task.wait(0.32)
 		end
-		task.wait(c.HoldSeconds + 3)
+		task.wait(c.TrailHoldSeconds)
 		for _, foot in prints do
-			for _, p in foot do
-				if p.Parent then
-					TweenService:Create(p, TweenInfo.new(c.FadeSeconds), { Transparency = 1 }):Play()
-					Debris:AddItem(p, c.FadeSeconds + 0.5)
+			for _, part in foot do
+				if part.Parent then
+					TweenService:Create(part, TweenInfo.new(c.FadeSeconds), { Transparency = 1 }):Play()
+					Debris:AddItem(part, c.FadeSeconds + 0.5)
 				end
 			end
-			task.wait(0.25)
 		end
 	end)
-	return true
 end
 
 -- Her single silver kolusu walks slowly up behind `player` and stops right behind their neck.
@@ -17899,10 +17796,9 @@ function Scares.playStoryBeat(stepId: string, actor: Player?, pos: Vector3?)
 		end
 	end
 
-	local function sendFarCue(soundKey: string, volume: number, subtitle: string)
+	local function sendFarCue(soundKey: string, volume: number)
 		for _, p in farPlayers do
 			State.Remotes.WorldScare:FireClient(p, "DistantCue", { sound = soundKey, volume = volume })
-			State.notify(p, subtitle, "scare")
 		end
 	end
 
@@ -17919,13 +17815,13 @@ function Scares.playStoryBeat(stepId: string, actor: Player?, pos: Vector3?)
 				end
 			end
 			for _, p in nearPlayers do
-				scareWhisper(p, "\"...why is it so cold...\"")
+				scareWhisper(p)
 			end
 		end
-		sendFarCue("DoorCreak", 0.35, "A door creaks shut near the kitchen...")
+		sendFarCue("DoorCreak", 0.35)
 	elseif stepId == "Milk" then
 		if target then
-			scareAnkletsBehind(target, "\"...watch the milk...\"")
+			scareAnkletsBehind(target)
 			if origin then
 				local r = rootOf(target)
 				if r then
@@ -17937,7 +17833,7 @@ function Scares.playStoryBeat(stepId: string, actor: Player?, pos: Vector3?)
 				end
 			end
 		end
-		sendFarCue("KolusuSettle", 0.35, "Silver anklets walk through the kitchen... and stop.")
+		sendFarCue("KolusuSettle", 0.35)
 	elseif stepId == "Clock" then
 		local interact = map and map:FindFirstChild("Interact")
 		local clockPart = interact and interact:FindFirstChild("WallClock")
@@ -17947,24 +17843,32 @@ function Scares.playStoryBeat(stepId: string, actor: Player?, pos: Vector3?)
 		for _, p in nearPlayers do
 			scareWhisper(p, storyCfg.ClockWhisperWord or "\"...OPEN...\"")
 		end
-		sendFarCue("ClockChime", 0.35, "The hall clock chimes once. Something whispers in the hall...")
-	elseif stepId == "Homework" then
-		if Doors.isOpen("Door_Study") == false and not Doors.isLocked("Door_Study") then
-			Doors.setOpen("Door_Study", true, false, true)
+		sendFarCue("ClockChime", 0.35)
+	elseif stepId == "Kolam" then
+		local doors = map and map:FindFirstChild("Doors")
+		local front = doors and doors:FindFirstChild("Door_Front")
+		if origin and front and front:IsA("BasePart") then
+			local closed = front:GetAttribute("ClosedCFrame")
+			local threshold = if typeof(closed) == "CFrame" then closed.Position else front.Position
+			local inward = flat(origin - threshold)
+			if inward.Magnitude > 0.01 then
+				local at = origin + Vector3.yAxis * 0.018
+				local prints = makePrint(CFrame.lookAt(at, at + inward))
+				SoundUtil.playOnce(prints[1], "StepWet1", { Volume = 0.65, RollOffMaxDistance = 40 })
+				for _, printPart in prints do
+					Debris:AddItem(printPart, cfg.Footprints.TrailHoldSeconds)
+				end
+			end
 		end
-		for _, p in nearPlayers do
-			State.Remotes.WorldScare:FireClient(p, "Peek", "Door_Study", deadline)
-			scareWhisper(p, "Valli Miss… class is over.")
-		end
-		sendFarCue("DoorCreak", 0.3, "A door shifts in the study. Someone is watching the desk...")
+		sendFarCue("StepWet1", 0.35)
 	elseif stepId == "TVPicture" then
 		for _, p in nearPlayers do
-			scareWhisper(p, "\"...the screen remembers...\"")
+			scareWhisper(p)
 		end
 		if origin then
 			Ghost.showMoment(origin + Vector3.new(4, 0, 0), origin, 3.0)
 		end
-		sendFarCue("TVOn", 0.3, "Static clears in the hall... and something breathes by the TV.")
+		sendFarCue("TVOn", 0.3)
 	elseif stepId == "Washing" then
 		local markers = map and map:FindFirstChild("Markers")
 		local washMarker = markers and markers:FindFirstChild("Routine_Washing") :: BasePart?
@@ -17972,16 +17876,17 @@ function Scares.playStoryBeat(stepId: string, actor: Player?, pos: Vector3?)
 		local balDoor = doors and doors:FindFirstChild("Door_Balcony") :: BasePart?
 		if washMarker and balDoor then
 			local doorway = balDoor:GetAttribute("ClosedCFrame")
-			local pivot = if typeof(doorway) == "CFrame" then doorway.Position else balDoor.Position
-			local towardFlat = flat(pivot - washMarker.Position).Unit
-			scareFootprintsTrail(origin or washMarker.Position, pivot + towardFlat * 3)
+			local frame = if typeof(doorway) == "CFrame" then doorway else balDoor.CFrame
+			local outward = flat(frame.LookVector).Unit
+			if outward:Dot(washMarker.Position - frame.Position) < 0 then
+				outward = -outward
+			end
+			scareFootprintsTrail(origin or washMarker.Position, frame.Position + outward * 1.5,
+				frame.Position - outward * cfg.Footprints.TrailIndoorStuds)
 		elseif target then
 			scareFootprints(target, true)
 		end
-		sendFarCue("Thunder", 0.35, "Wet footsteps cross from the balcony into the flat.")
-		for _, p in nearPlayers do
-			State.notify(p, "Cold saree, bare footprints. Valli knocked at 403, but nobody opened.", "scare")
-		end
+		sendFarCue("StepWet1", 0.35)
 	elseif stepId == "Garland" then
 		local armedMirror = false
 		if target and canScare(target) and #findNearbyMirrors(target) > 0 then
@@ -17993,7 +17898,7 @@ function Scares.playStoryBeat(stepId: string, actor: Player?, pos: Vector3?)
 		if not armedMirror and origin then
 			Ghost.showMoment(origin + Vector3.new(0, 0, -5), origin, 3.0)
 		end
-		sendFarCue("Whisper", 0.3, "A cold whisper drifts out of Paati's bedroom...")
+		sendFarCue("Whisper", 0.3)
 	elseif stepId == "Fuse" then
 		if target then
 			StoreShift.triggerFor(target)
@@ -18001,14 +17906,14 @@ function Scares.playStoryBeat(stepId: string, actor: Player?, pos: Vector3?)
 		for _, p in nearPlayers do
 			scareWhisper(p, "\"...1:30 AM...\"")
 		end
-		sendFarCue("ShelfScrape", 0.35, "Something scrapes behind the racks in the store room...")
+		sendFarCue("ShelfScrape", 0.35)
 	elseif stepId == "Oil" then
 		if target then
 			StoreShift.triggerFor(target)
 			scareDoor(target)
 			scareWhisper(target, "\"...find the fire...\"")
 		end
-		sendFarCue("ShelfScrape", 0.3, "A carton scrapes in the dark near the store room...")
+		sendFarCue("ShelfScrape", 0.3)
 	end
 end
 
@@ -18110,6 +18015,10 @@ function Scares.init(theMap: Instance)
 	end
 
 	State.Remotes.WorldScare.OnServerEvent:Connect(function(player, kind, status)
+		if kind == "SofaLook" and typeof(status) == "number" then
+			Ghost.dismissSofaStalk(player, status)
+			return
+		end
 		if typeof(kind) ~= "string" or typeof(status) ~= "string" then
 			return
 		end
@@ -18686,7 +18595,7 @@ return Storm
           <string name="Name">TV</string>
           <ProtectedString name="Source"><![CDATA[-- TV: the cursed old TV in the hall.
 -- The server only sets attributes on the screen part:
---   TVState = "off" | "static" | "slide"
+--   TVState = "off" | "static" | "slide" | "film"
 --   SlideText = the text currently shown
 -- Each client draws the picture itself (see ClientModules/TVDisplay.luau),
 -- so the static animation is smooth and costs no network traffic.
@@ -18705,19 +18614,9 @@ local staticSound: Sound? = nil
 local skipping = false
 local staticBaseVolume = 0.6
 
--- Night 1 broadcast on Nizhal TV: "Pudhu Veedu" (The New House) — short slides that
--- foreshadow THIS flat, THIS family's chores, 403's bolted door, and the sofa scare.
-TV.NIGHT1_SLIDES = {
-	string.upper(Config.Story.ChannelName) .. "\n\n" .. string.upper(Config.Story.SerialName) .. "\n9:00 PM — FLAT 404",
-	"Unplugged at the wall.\nYet the screen remembers\nwhat happened at 1:30 AM.",
-	"Valli Miss taught here.\nHer milk and notebooks\nare where she left them.",
-	"Follow her wet footprints.\n403 never opened.\nPaati left a lamp for us.",
-	"SHE IS BEHIND THE SOFA.\n\nTURN AROUND.",
-}
-
 local function setState(state: string, text: string?)
-	screen:SetAttribute("TVState", state)
 	screen:SetAttribute("SlideText", text or "")
+	screen:SetAttribute("TVState", state)
 	glow.Enabled = state ~= "off"
 	if staticSound then
 		if state == "off" then
@@ -18757,27 +18656,35 @@ function TV.skip()
 	skipping = true
 end
 
--- Plays all slides. This function waits (yields) until the episode ends.
-function TV.playSerial(slides: { string }, onLastSlide: (() -> ())?)
+-- Runs the broadcast to its cut to static. Clients render from the same server clock.
+function TV.playSerial(steps: { string })
 	skipping = false
 	SoundUtil.playOnce(screen, "TVOn", { Volume = 0.9 })
 	setState("static")
-	if waitOrSkip(2) then
+	local film = Config.TVFilm
+	if waitOrSkip(film.TuneSeconds) then
 		return
 	end
-	for index, text in slides do
+	if film.Enabled then
+		screen:SetAttribute("FilmSteps", table.concat(steps, ","))
+		screen:SetAttribute("FilmStartedAt", workspace:GetServerTimeNow())
+		setState("film")
+		waitOrSkip(film.Seconds)
+		setState("static")
+		return not skipping
+	end
+	for _, text in Config.TVFallbackSlides do
 		setState("slide", text)
-		if index == #slides and onLastSlide then
-			onLastSlide()
-		end
 		if waitOrSkip(Config.Night.SlideSeconds) then
 			break
 		end
 		setState("static")
-		if waitOrSkip(0.35) then
+		if waitOrSkip(film.SlideBreakSeconds) then
 			break
 		end
 	end
+	setState("static")
+	return not skipping
 end
 
 function TV.init(map: Instance)
@@ -20674,7 +20581,7 @@ local flashFrame: Frame
 local scareWord: TextLabel
 local glitchBars: { Frame } = {}
 
-local SCARE_WORDS = { "1:30 AM", "NOBODY OPENED", "403", "VALLI MISS", "TURN AROUND" }
+local SCARE_WORDS = { "1:30 AM", "NOBODY OPENED", "403", "VALLI", "TURN AROUND" }
 
 local function reduced(): boolean
 	return player:GetAttribute("ReduceFlashes") == true
@@ -20984,7 +20891,6 @@ local function playScare(kind: string)
 	elseif kind == "tv_end" then
 		SoundUtil.playOnce(SoundService, "TVOn", { Volume = 0.8 })
 		SoundUtil.playOnce(SoundService, "Whisper", { Volume = 0.85 })
-		flashSubliminal(0.55, "TURN AROUND", Color3.fromRGB(160, 0, 15))
 		shakeUntil = os.clock() + 0.55
 		shakePower = 0.09
 	elseif kind == "spotted" then
@@ -21041,6 +20947,11 @@ function Effects.init(hud: any, phone: any)
 		hud.notify("You can breathe again. Move!", "warn")
 	end)
 
+	local sofaRemote = remotes:WaitForChild("WorldScare")
+	local sofaAimSince: number? = nil
+	local sofaSent: number? = nil
+	local sofaParams = RaycastParams.new()
+	sofaParams.RespectCanCollide = true
 	local searchTurnStart: number? = nil -- when your view started turning to her at your hiding spot
 	RunService.RenderStepped:Connect(function()
 		local now = os.clock()
@@ -21051,6 +20962,32 @@ function Effects.init(hud: any, phone: any)
 		local searchGhost = if player:GetAttribute("SearchIncoming") or player:GetAttribute("BreathSearch") then getGhost() else nil
 		-- ...lit by a faint cold glow on THIS screen only, so you see her in the dark without a torch
 		local glowGhost = searchGhost or getGhost()
+		local token = glowGhost and glowGhost:GetAttribute("SofaBeat")
+		local camera = workspace.CurrentCamera
+		if glowGhost and typeof(token) == "number" and token ~= sofaSent and camera and not searchGhost
+			and not player:GetAttribute("Downed") and not player:GetAttribute("Hidden") then
+			local target = glowGhost:GetAttribute("SofaFocus")
+			if typeof(target) ~= "Vector3" then
+				target = glowGhost:GetPivot().Position
+			end
+			local delta = target - camera.CFrame.Position
+			local distance = delta.Magnitude
+			if distance > 0.1 and distance <= Config.Story.SofaLookRange
+				and camera.CFrame.LookVector:Dot(delta.Unit) >= Config.Story.SofaLookDot then
+				sofaAimSince = sofaAimSince or now
+				if now - sofaAimSince >= Config.Story.SofaLookHoldSeconds then
+					sofaParams.FilterDescendantsInstances = if player.Character then { glowGhost, player.Character } else { glowGhost }
+					if not workspace:Raycast(camera.CFrame.Position, delta, sofaParams) then
+						sofaSent = token
+						sofaRemote:FireServer("SofaLook", token)
+					end
+				end
+			else
+				sofaAimSince = nil
+			end
+		else
+			sofaAimSince = nil
+		end
 		local glowRoot = glowGhost and glowGhost.PrimaryPart
 		if glowRoot then
 			local glow = glowRoot:FindFirstChild("SearchGlow") :: PointLight?
@@ -24578,7 +24515,35 @@ local function nearness(ghostPos: Vector3?, at: Vector3): number
 	return math.clamp((cfg.GhostFar - d) / (cfg.GhostFar - cfg.GhostNear), 0, 1)
 end
 
+-- Cloth panels are anchored for gameplay. Clients swing the visible panels around the line.
+local function animateWashing()
+	local washing = Config.Routines.Washing
+	local elapsed = 0
+	RunService.Heartbeat:Connect(function(dt)
+		elapsed += dt
+		if elapsed < 1 / 24 then
+			return
+		end
+		elapsed = 0
+		local camera = workspace.CurrentCamera
+		if not camera then
+			return
+		end
+		local time = workspace:GetServerTimeNow() * TAU * washing.ClothSwayHz
+		for _, panel in CollectionService:GetTagged("WashingCloth") do
+			local top = panel:GetAttribute("ClothTop")
+			local rest = panel:GetAttribute("ClothRest")
+			if typeof(top) == "CFrame" and typeof(rest) == "CFrame"
+				and (top.Position - camera.CFrame.Position).Magnitude <= washing.ClothViewDistance then
+				local angle = math.rad(washing.ClothSwayDegrees) * math.sin(time + top.X * 0.47)
+				panel.CFrame = top * CFrame.Angles(angle, 0, angle * 0.13) * rest
+			end
+		end
+	end)
+end
+
 function PropMotion.init()
+	animateWashing()
 	local map = workspace:WaitForChild("Map")
 	-- Places built by tools/build_place.py have no Blender props: then there is nothing to move.
 	local dressing = map:WaitForChild("Dressing", 15)
@@ -25320,7 +25285,7 @@ return Shaders
             <string name="Name">TVDisplay</string>
             <ProtectedString name="Source"><![CDATA[-- TVDisplay: draws the cursed TV picture on YOUR screen.
 -- The server only sets attributes on Map.Interact.TVScreen:
---   TVState = "off" | "static" | "slide",  SlideText = "..."
+--   TVState = "off" | "static" | "slide" | "film". FilmStartedAt is server time.
 -- We put a SurfaceGui in PlayerGui and point it at the screen (Adornee),
 -- then animate the static locally so it's smooth for everyone.
 -- GameState PictureTorn (Routines/TVPicture.luau): the picture tears, bands of static slide
@@ -25328,6 +25293,8 @@ return Shaders
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
 
 local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
 
@@ -25335,6 +25302,8 @@ local player = Players.LocalPlayer
 local gameState = ReplicatedStorage:WaitForChild("GameState")
 
 local TVDisplay = {}
+local filmConfig = Config.TVFilm
+local CAMERA_STEP = "Flat404TVNudge"
 
 local COLS, ROWS = 24, 16
 local STATIC_INTERVAL = 1 / 12
@@ -25486,11 +25455,166 @@ function TVDisplay.init()
 		end
 	end
 
+	-- Camera assistance runs after Roblox's camera, so looking and moving stay available.
+	local nudgeActive = false
+	local skipNudge = false
+	local filmEnd: number? = nil
+	local function stopNudge()
+		if nudgeActive then
+			RunService:UnbindFromRenderStep(CAMERA_STEP)
+			nudgeActive = false
+		end
+	end
+	local input = UserInputService.InputBegan:Connect(function(key)
+		if key.KeyCode == filmConfig.SkipKey and nudgeActive then
+			skipNudge = true
+			stopNudge()
+		end
+	end)
+
+	local filmLayer: Frame? = nil
+	local filmThread: thread? = nil
+	local playingStart: number? = nil
+	local failedStart: number? = nil
+	local alive = true
+
+	local function stopFilm()
+		if filmThread then
+			task.cancel(filmThread)
+			filmThread = nil
+		end
+		if filmLayer then
+			filmLayer:Destroy()
+			filmLayer = nil
+		end
+	end
+
+	local function nudge(startedAt: number)
+		stopNudge()
+		skipNudge = false
+		if not filmConfig.PushEnabled or player:GetAttribute("ReduceFlashes") == true then
+			return
+		end
+		nudgeActive = true
+		RunService:BindToRenderStep(CAMERA_STEP, Enum.RenderPriority.Camera.Value + 1, function()
+			local now = workspace:GetServerTimeNow()
+			if skipNudge or now >= (filmEnd or math.huge) + filmConfig.PullSeconds then
+				stopNudge()
+				return
+			end
+			local camera = workspace.CurrentCamera
+			if not camera or camera.CameraType ~= Enum.CameraType.Custom or player:GetAttribute("Downed") then
+				return
+			end
+			local frame = camera.CFrame
+			local toTV = screen.Position - frame.Position
+			local distance = toTV.Magnitude
+			if distance < 2 or distance > filmConfig.ViewDistance then
+				return
+			end
+			local aim = toTV.Unit
+			if frame.LookVector:Dot(aim) < 0.52 then
+				return
+			end
+			local strength = 0
+			local elapsed = now - startedAt
+			if filmEnd then
+				strength = -0.45 * math.sin(math.pi * math.clamp((now - filmEnd) / filmConfig.PullSeconds, 0, 1))
+			elseif elapsed < filmConfig.PushSeconds then
+				strength = math.sin(math.pi * math.clamp(elapsed / filmConfig.PushSeconds, 0, 1))
+			end
+			if strength == 0 then
+				return
+			end
+			local position = frame.Position + aim * (filmConfig.PushStuds * strength)
+			camera.CFrame = if strength > 0
+				then CFrame.lookAt(position, position + frame.LookVector:Lerp(aim, strength * 0.18), frame.UpVector)
+				else frame + (position - frame.Position)
+		end)
+	end
+
+	local refresh
+	local function playFilm(startedAt: number, steps: string)
+		local layer = Instance.new("Frame")
+		layer.Size = UDim2.fromScale(1, 1)
+		layer.BackgroundColor3 = Color3.new()
+		layer.BorderSizePixel = 0
+		layer.ZIndex = 4
+		layer.Parent = background
+		filmLayer = layer
+		local viewport = Instance.new("ViewportFrame")
+		viewport.Size = UDim2.fromScale(1, 1)
+		viewport.BackgroundColor3 = Color3.fromRGB(22, 22, 22)
+		viewport.BorderSizePixel = 0
+		viewport.ZIndex = 4
+		viewport.Parent = layer
+
+		-- Defer loading so an init error can never stop the rest of the client from starting.
+		filmThread = task.defer(function()
+			local function fail(problem)
+				warn("Flat 404 TV film: " .. tostring(problem))
+				failedStart = startedAt
+				filmThread = nil
+				stopFilm()
+				refresh()
+			end
+			local ok, draw = pcall(function()
+				return require(script.Parent.TVFilm).build(viewport, screen.Parent.Parent, steps)
+			end)
+			if not ok then
+				fail(draw)
+				return
+			end
+			local interval = 1 / math.clamp(filmConfig.FramesPerSecond, 1, 30)
+			while alive and playingStart == startedAt do
+				local elapsed = workspace:GetServerTimeNow() - startedAt
+				if elapsed >= filmConfig.Seconds then
+					filmThread = nil
+					stopFilm()
+					refresh()
+					return
+				end
+				local camera = workspace.CurrentCamera
+				if camera then
+					local toTV = screen.Position - camera.CFrame.Position
+					local distance = toTV.Magnitude
+					if distance <= filmConfig.ViewDistance and camera.CFrame.LookVector:Dot(toTV) > distance * MIN_VIEW_DOT
+						and screen.CFrame.LookVector:Dot(toTV) < 0 then
+						local drew, issue = pcall(draw, math.floor(elapsed / interval) * interval, player:GetAttribute("ReduceFlashes") == true)
+						if not drew then
+							fail(issue)
+							return
+						end
+					end
+				end
+				task.wait(interval)
+			end
+		end)
+	end
+
 	local wasSlide = false
 	local wasScare = false
-	local function refresh()
+	refresh = function()
 		local stateNow = screen:GetAttribute("TVState") or "off"
-		local isSlide = stateNow == "slide"
+		local startedAt = screen:GetAttribute("FilmStartedAt")
+		local steps = screen:GetAttribute("FilmSteps")
+		local isFilm = stateNow == "film" and typeof(startedAt) == "number" and typeof(steps) == "string"
+		if isFilm and playingStart ~= startedAt then
+			stopFilm()
+			playingStart = startedAt
+			filmEnd = nil
+			nudge(startedAt)
+			playFilm(startedAt, steps)
+		elseif not isFilm and playingStart then
+			stopFilm()
+			playingStart = nil
+			filmEnd = workspace:GetServerTimeNow()
+			if stateNow == "off" then
+				stopNudge()
+			end
+		end
+		local fallback = isFilm and failedStart == startedAt
+		local isSlide = stateNow == "slide" or fallback
 		local text = screen:GetAttribute("SlideText") or ""
 		torn = stateNow ~= "off" and gameState:GetAttribute("PictureTorn") == true
 		scareSlide = isSlide and string.find(text, "TURN AROUND", 1, true) ~= nil
@@ -25498,7 +25622,7 @@ function TVDisplay.init()
 		slide.Visible = isSlide or torn
 		slide.TextColor3 = if scareSlide then Color3.fromRGB(255, 55, 55) else Color3.fromRGB(240, 235, 220)
 		logo.Visible = isSlide
-		staticFrame.Visible = stateNow ~= "off"
+		staticFrame.Visible = stateNow ~= "off" and (not isFilm or filmLayer == nil)
 		background.BackgroundColor3 = if scareSlide
 			then Color3.fromRGB(48, 4, 8)
 			elseif isSlide then Color3.fromRGB(10, 14, 40)
@@ -25515,8 +25639,19 @@ function TVDisplay.init()
 		if not scareSlide then
 			slide.Position = UDim2.fromScale(0.05, 0.1)
 		end
-		if stateNow == "off" then
+		if stateNow == "off" or (isFilm and filmLayer) then
 			stopStatic()
+		elseif fallback then
+			stopStatic()
+			local slides = Config.TVFallbackSlides
+			staticThread = task.defer(function()
+				while true do
+					local elapsed = workspace:GetServerTimeNow() - startedAt
+					local index = math.clamp(math.floor(elapsed / filmConfig.Seconds * #slides) + 1, 1, #slides)
+					slide.Text = slides[index]
+					task.wait(0.15)
+				end
+			end)
 		elseif not staticThread then
 			staticThread = task.spawn(animateStatic)
 		end
@@ -25528,6 +25663,10 @@ function TVDisplay.init()
 		gui:Destroy()
 	end)
 	gui.Destroying:Once(function()
+		alive = false
+		input:Disconnect()
+		stopNudge()
+		stopFilm()
 		attributeConnection:Disconnect()
 		tornConnection:Disconnect()
 		screenConnection:Disconnect()
@@ -25541,6 +25680,411 @@ return TVDisplay
           </Properties>
         </Item>
         <Item class="ModuleScript" referent="RBX000001EE">
+          <Properties>
+            <string name="Name">TVFilm</string>
+            <ProtectedString name="Source"><![CDATA[-- A miniature set. Every pose and cut is derived from the broadcast clock.
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Config = require(ReplicatedStorage.Shared.Config)
+local cfg = Config.TVFilm
+
+local TVFilm = {}
+local V = Vector3.new
+local CF = CFrame.new
+
+local function grey(shade)
+	return Color3.fromRGB(shade, shade, shade)
+end
+
+local function panel(parent, z, size, position, transparency)
+	local frame = Instance.new("Frame")
+	frame.Size = size
+	frame.Position = position
+	frame.BorderSizePixel = 0
+	frame.BackgroundColor3 = Color3.new()
+	frame.BackgroundTransparency = transparency
+	frame.ZIndex = z
+	frame.Parent = parent
+	return frame
+end
+
+function TVFilm.build(view, map, stepList)
+	local world = Instance.new("WorldModel")
+	world.Parent = view
+	local camera = Instance.new("Camera")
+	camera.FieldOfView = cfg.FieldOfView
+	camera.Parent = view
+	view.CurrentCamera = camera
+	view.Ambient = grey(150)
+	view.LightColor = grey(235)
+	view.LightDirection = V(-3, -5, -2)
+
+	local count = 0
+	local function part(parent, size, frame, shade, shape)
+		count += 1
+		assert(count <= cfg.MaxParts, "TV film exceeded its part budget")
+		local p = Instance.new("Part")
+		p.Size = size
+		p.CFrame = frame
+		p.Color = grey(shade)
+		p.Shape = shape or Enum.PartType.Block
+		p.Anchored = true
+		p.CanCollide = false
+		p.CanTouch = false
+		p.CanQuery = false
+		p.Parent = parent
+		return p
+	end
+	local function block(x, y, z, w, h, d, shade, angle)
+		return part(world, V(w, h, d), CF(x, y, z) * CFrame.Angles(0, 0, angle or 0), shade)
+	end
+	local function room(x, shade)
+		block(x, -0.12, 0, 16, 0.24, 13, 51)
+		block(x, 4, 5, 16, 8, 0.3, shade)
+		block(x - 8, 4, 0, 0.25, 8, 10, shade - 12)
+		block(x, 0.25, 4.78, 16, 0.45, 0.14, 51)
+	end
+	local function furniture(name, at, targetSize, shade, axis)
+		local dressing = map:FindFirstChild("Dressing")
+		local assets = ReplicatedStorage:FindFirstChild("Assets")
+		local props = assets and assets:FindFirstChild("Props")
+		local source = (dressing and dressing:FindFirstChild(name)) or (props and props:FindFirstChild(name))
+		if not source or not source:IsA("Model") then
+			return false
+		end
+		local bounds, size = source:GetBoundingBox()
+		local scale = targetSize / math.max(size.X, size.Y, size.Z)
+		local orientation = if axis and size.Z > size.X then CFrame.Angles(0, math.pi / 2, 0) else CF()
+		local model = Instance.new("Model")
+		model.Parent = world
+		local originalParts = {}
+		for _, original in source:GetDescendants() do
+			if original:IsA("BasePart") and original.Transparency < 1 and original.Archivable then
+				table.insert(originalParts, original)
+			end
+		end
+		if #originalParts == 0 or #originalParts > 12 or count + #originalParts > cfg.MaxParts then
+			model:Destroy()
+			return false
+		end
+		for _, original in originalParts do
+			local clone = original:Clone()
+			clone:ClearAllChildren()
+			for _, tag in clone:GetTags() do
+				clone:RemoveTag(tag)
+			end
+			if clone:IsA("MeshPart") then
+				clone.TextureID = ""
+			end
+			local relative = bounds:ToObjectSpace(original.CFrame)
+			clone.Size = original.Size * scale
+			clone.CFrame = at * orientation * (relative.Rotation + relative.Position * scale)
+			clone.Color = grey(shade)
+			clone.Material = Enum.Material.SmoothPlastic
+			clone.MaterialVariant = ""
+			clone.LocalTransparencyModifier = 0
+			clone.Transparency = 0
+			clone.Anchored = true
+			clone.CanCollide = false
+			clone.CanTouch = false
+			clone.CanQuery = false
+			clone.Parent = model
+			count += 1
+		end
+		return true
+	end
+
+	-- Hall, kitchen, doorstep and balcony sit side by side on the miniature soundstage.
+	room(0, 104)
+	room(24, 118)
+	room(48, 89)
+	room(72, 69)
+	if not furniture("WoodenSofa", CF(0, 1.35, 1.2), 6.3, 62, true) then
+		block(0, 0.65, 1.2, 6, 1.3, 2, 66)
+		block(0, 1.5, 2.06, 6, 2.4, 0.35, 86)
+		for _, x in { -2.8, 2.8 } do
+			block(x, 1, 1.2, 0.5, 1.1, 2, 65)
+		end
+	end
+	local clock = part(world, V(0.2, 2.1, 2.1), CF(-4.3, 4.4, 4.68) * CFrame.Angles(0, math.pi / 2, 0), 198, Enum.PartType.Cylinder)
+	for i = 1, 12 do
+		local a = i * math.pi / 6
+		block(-4.3 + math.sin(a) * 0.84, 4.4 + math.cos(a) * 0.84, 4.54, 0.06, 0.13, 0.04, 35, -a)
+	end
+	local hour = block(-4.3, 4.4, 4.44, 0.09, 0.52, 0.05, 20)
+	local minute = block(-4.3, 4.4, 4.38, 0.065, 0.78, 0.05, 20)
+	local crt = block(4, 1.55, 3, 2.6, 1.85, 1.65, 28)
+	local picture = block(4, 1.56, 2.15, 2.13, 1.46, 0.05, 177)
+	block(4, 0.42, 3, 3.2, 0.83, 2, 57)
+
+	block(20, 2.2, 3.83, 2.7, 4.4, 0.23, 156)
+	for _, x in { 18.75, 21.25 } do
+		block(x, 2.2, 3, 0.2, 4.4, 1.8, 156)
+	end
+	for _, y in { 0.1, 4.3 } do
+		block(20, y, 3, 2.7, 0.2, 1.8, 156)
+	end
+	local fridgeDoor = block(20, 2.2, 2.04, 2.7, 4.35, 0.16, 196)
+	local fridgeHandle = block(20.9, 2.5, 1.91, 0.11, 0.8, 0.17, 68)
+	block(20, 1.7, 2, 2.5, 0.12, 1, 174)
+	block(19.65, 2.13, 1.68, 0.46, 0.76, 0.44, 217)
+	block(20.46, 1.85, 1.65, 0.62, 0.105, 0.22, 222, 0.2)
+	block(24, 1.3, 2.5, 5, 2.6, 2.2, 74)
+	block(24, 2.66, 2.5, 5.2, 0.14, 2.3, 159)
+	block(24, 2.79, 1.9, 1.6, 0.15, 1.25, 44)
+	part(world, V(0.63, 1.14, 1.14), CF(24, 3.1, 1.9) * CFrame.Angles(0, 0, math.pi / 2), 114, Enum.PartType.Cylinder)
+	block(24.7, 3.14, 1.9, 0.56, 0.12, 0.19, 63)
+	local milk = part(world, V(0.18, 1.04, 1.04), CF(24, 3.19, 1.9) * CFrame.Angles(0, 0, math.pi / 2), 247, Enum.PartType.Cylinder)
+
+	for _, x in { 46.45, 49.55 } do
+		block(x, 2.2, 3.5, 0.25, 4.4, 0.24, 155)
+	end
+	block(48, 0.065, 3.5, 3.35, 0.13, 0.55, 113)
+	local flour = {}
+	for i = 1, 4 do
+		local angle = (i - 0.5) * math.pi / 2
+		local centre = CF(48, 0.023, 1.8) * CFrame.Angles(0, angle, 0) * CF(0, 0, -0.75)
+		flour[i] = part(world, V(1.52, 0.025, 0.085), centre, 220)
+	end
+	local wetPrint = {}
+	for _, dimensions in { V(0.48, 0.025, 0.67), V(0.32, 0.025, 0.4), V(0.19, 0.025, 0.22) } do
+		local mark = part(world, dimensions, CF(), 18, Enum.PartType.Ball)
+		mark.Transparency = 1
+		table.insert(wetPrint, mark)
+	end
+
+	block(72, 2.55, 3.65, 14, 0.12, 0.46, 160)
+	block(72, 1.25, 3.65, 14, 2.5, 0.3, 95)
+	block(72, 4.6, 1.5, 12, 0.04, 0.04, 207)
+	local washing = {}
+	local drips = {}
+	for i = 1, 4 do
+		drips[i] = part(world, V(0.04, 0.15, 0.04), CF(), 187, Enum.PartType.Ball)
+	end
+	for i = 1, 15 do
+		local x = 68.7 + (i - 1) * 0.46
+		local length = if i <= 6 then 2.55 else if i <= 10 then 1.65 else 2.02
+		washing[i] = block(x, 4.6 - length / 2, 1.5, 0.49, length, 0.065, 104 + (i % 3) * 22)
+	end
+	-- The small inserts show the actual chore objects.
+	block(96, 1.2, 2, 8, 2.4, 1.9, 87)
+	local oil = block(94, 2.83, 1.65, 0.65, 0.83, 0.62, 163)
+	block(94, 3.34, 1.65, 0.31, 0.22, 0.31, 52)
+	block(93.7, 4.02, 2.12, 2.5, 0.14, 1.9, 59)
+	block(92.51, 3.18, 2.85, 0.13, 1.76, 0.16, 49)
+	-- An abstract close-up keeps the randomized matchbox hiding place unrevealed.
+	block(105, 1.86, 2, 4.5, 0.26, 2.8, 28)
+	block(105, 2.12, 2, 0.62, 0.17, 0.43, 163)
+	local matchTray = block(105, 2.12, 2, 0.51, 0.13, 0.36, 95)
+	local match = block(105, 2.22, 2, 0.44, 0.027, 0.042, 218)
+	block(96.5, 3.08, 2.24, 1.35, 1.35, 0.16, 40)
+	local flowers = {}
+	for i = 0, 8 do
+		local a = math.pi * i / 8
+		local rest = V(math.cos(a) * 0.72, -math.sin(a) * 0.56, 0)
+		local flower = block(96.5 + rest.X, 3.4 + rest.Y, 2.06, 0.23, 0.22, 0.18, 227)
+		table.insert(flowers, { flower, rest })
+	end
+	block(98.6, 3.35, 2, 1.06, 1.8, 0.3, 66)
+	for i = 1, 3 do
+		block(98.16 + i * 0.22, 3.42, 1.8, 0.11, 0.58, 0.11, 153)
+	end
+	local fuseWire = block(98.58, 3.43, 1.71, 0.32, 0.055, 0.052, 212, 0.16)
+	local lampStem = block(92, 3.04, 2, 0.15, 1.27, 0.15, 163)
+	block(92, 2.46, 2, 0.66, 0.11, 0.66, 135)
+	part(world, V(0.16, 0.72, 0.72), CF(92, 3.64, 2) * CFrame.Angles(0, 0, math.pi / 2), 185, Enum.PartType.Cylinder)
+	local flame = part(world, V(0.14, 0.34, 0.14), CF(92, 3.86, 2), 255, Enum.PartType.Ball)
+	flame.Material = Enum.Material.Neon
+
+	-- The 15 R15 body pieces are posed directly. The sari and hair follow their body pivots.
+	local actorModel = Instance.new("Model")
+	actorModel.Name = "Valli"
+	actorModel.Parent = world
+	local actor = {}
+	local function limb(size, frame, shade, shape, movesWith, name)
+		local p = part(actorModel, size, CF(), shade, shape)
+		p.Name = name or "Costume"
+		table.insert(actor, { p, frame, movesWith })
+	end
+	local ball = Enum.PartType.Ball
+	limb(V(0.87, 0.89, 0.55), CF(0, 2.76, 0), 118, ball, nil, "UpperTorso")
+	limb(V(0.78, 0.44, 0.54), CF(0, 2.26, 0.03), 106, ball, nil, "LowerTorso")
+	limb(V(0.96, 1.82, 0.67), CF(0, 1.4, 0.02), 72)
+	for i = -2, 2 do
+		limb(V(0.16, 1.82, 0.15), CF(i * 0.17, 1.4, -0.34), 81 + (i % 2) * 12)
+	end
+	limb(V(1, 0.18, 0.73), CF(0, 0.53, 0), 172)
+	limb(V(0.34, 1.25, 0.14), CF(0.09, 2.68, -0.3) * CFrame.Angles(0, 0, -0.55), 76)
+	for _, sign in { -1, 1 } do
+		local side = if sign == -1 then "Right" else "Left"
+		limb(V(0.32, 0.58, 0.32), CF(0, -0.2, 0), 108, ball, side, side .. "UpperArm")
+		limb(V(0.22, 0.52, 0.23), CF(0, -0.64, -0.06), 173, ball, side, side .. "LowerArm")
+		limb(V(0.19, 0.23, 0.21), CF(0, -0.93, -0.08), 179, ball, side, side .. "Hand")
+		limb(V(0.31, 0.87, 0.34), CF(sign * 0.25, 1.74, 0.02), 155, ball, nil, side .. "UpperLeg")
+		limb(V(0.25, 0.86, 0.28), CF(sign * 0.25, 0.91, 0.02), 155, ball, nil, side .. "LowerLeg")
+		limb(V(0.29, 0.21, 0.46), CF(sign * 0.25, 0.3, -0.08), 155, ball, nil, side .. "Foot")
+	end
+	limb(V(0.28, 0.31, 0.28), CF(0, 3.28, 0), 167, ball)
+	limb(V(0.62, 0.76, 0.62), CF(0, 0.31, 0), 182, ball, "head", "Head")
+	limb(V(0.68, 0.63, 0.6), CF(0, 0.48, 0.1), 38, ball, "head")
+	limb(V(0.45, 0.43, 0.39), CF(0, 0.43, 0.43), 33, ball, "head")
+	for _, sign in { -1, 1 } do
+		limb(V(0.11, 0.046, 0.047), CF(sign * 0.13, 0.37, -0.28), 41, ball, "head")
+	end
+	limb(V(0.1, 0.14, 0.1), CF(0, 0.285, -0.299), 173, ball, "head")
+	limb(V(0.16, 0.033, 0.042), CF(0, 0.2, -0.279), 88, ball, "head")
+	local function pose(root, turn, reach)
+		local neck = root * CF(0, 3.28, 0) * CFrame.Angles(0, turn, 0)
+		local anchors = {
+			head = neck,
+			Right = root * CF(-0.49, 2.92, 0) * CFrame.Angles(reach, 0, -0.13),
+			Left = root * CF(0.49, 2.92, 0) * CFrame.Angles(reach * 0.62, 0, 0.13),
+		}
+		for _, piece in actor do
+			piece[1].CFrame = (anchors[piece[3] or ""] or root) * piece[2]
+		end
+	end
+	if not furniture("MohiniRig", CF(-1.5, 2.18, 3.4), 4.36, 20, false) then
+		block(-1.5, 1.65, 3.4, 0.74, 3.3, 0.48, 24)
+		part(world, V(0.69, 0.86, 0.59), CF(-1.5, 3.43, 3.4), 23, ball)
+	end
+
+	local shots = {
+		Key = { V(21.3, 2.45, -2.2), V(20.32, 2.03, 1.82) },
+		Milk = { V(26.5, 4.46, -3.8), V(24.45, 3.37, 1.7) },
+		Clock = { V(-3.2, 4.64, 0.58), clock.Position },
+		Kolam = { V(49.55, 3.8, -1.85), V(48, 0.22, 2.0) },
+		TVPicture = { V(4.75, 2.35, -1.7), crt.Position },
+		Washing = { V(70, 3.8, -6.1), V(71.45, 3.38, 1.4) },
+		Garland = { V(96.98, 3.51, -0.3), V(96.5, 3.02, 2.1) },
+		Fuse = { V(99.02, 3.82, -0.2), V(98.6, 3.35, 1.83) },
+		Oil = { V(94.75, 3.62, -0.7), oil.Position },
+		Matchbox = { V(105.72, 2.88, 0.34), V(105, 2.08, 2) },
+		PoojaLamp = { V(91.05, 3.64, -1.55), lampStem.Position + V(0, 0.42, 0) },
+		Sofa = { V(1.63, 3.72, -4.3), V(0.32, 2.92, 0.55) },
+	}
+	local timeline = {}
+	local total = 0
+	local function add(id)
+		local weight = cfg.ShotWeights[id]
+		assert(shots[id] and weight and weight > 0, "Missing TV film shot: " .. id)
+		table.insert(timeline, { id = id, start = total, weight = weight })
+		total += weight
+	end
+	for _, id in string.split(stepList, ",") do
+		if id ~= "" and shots[id] then
+			add(id)
+		end
+	end
+	add("Matchbox")
+	add("PoojaLamp")
+	add("Sofa")
+
+	for i = 0, cfg.Scanlines - 1 do
+		panel(view.Parent, 5, UDim2.fromScale(1, 0.36 / cfg.Scanlines), UDim2.fromScale(0, i / cfg.Scanlines), 0.77)
+	end
+	local grain = Instance.new("ImageLabel")
+	grain.Size = UDim2.fromScale(1.12, 1.12)
+	grain.BackgroundTransparency = 1
+	grain.Image = Config.Shaders.GrainImage
+	grain.ImageTransparency = 1 - cfg.GrainOpacity
+	grain.ScaleType = Enum.ScaleType.Tile
+	grain.TileSize = UDim2.fromOffset(96, 96)
+	grain.ZIndex = 6
+	grain.Parent = view.Parent
+	local vignette = Instance.new("ImageLabel")
+	vignette.Size = UDim2.fromScale(1, 1)
+	vignette.BackgroundTransparency = 1
+	vignette.Image = Config.Shaders.VignetteImage
+	vignette.ImageTransparency = 1 - cfg.VignetteOpacity
+	vignette.ZIndex = 7
+	vignette.Parent = view.Parent
+	local roll = panel(view.Parent, 8, UDim2.fromScale(1, 0.07), UDim2.fromScale(0, 0), 0.91)
+
+	return function(elapsed, calm)
+		local t = math.clamp(elapsed / cfg.Seconds * total, 0, total)
+		local shot = timeline[#timeline]
+		for _, candidate in timeline do
+			if t < candidate.start + candidate.weight then
+				shot = candidate
+				break
+			end
+		end
+		local u = (t - shot.start) / shot.weight
+		local id = shot.id
+		local from, target = table.unpack(shots[id])
+		local wobble = if calm then 0 else 1
+		camera.CFrame = CFrame.lookAt(from:Lerp(target, u * 0.18) + V(math.sin(elapsed * 3.6) * 0.039, math.sin(elapsed * 2.7) * 0.03, 0) * wobble, target)
+			* CFrame.Angles(0, 0, math.sin(elapsed * 2.2) * cfg.Roll * wobble)
+		view.ImageColor3 = grey(255 * (1 - cfg.Flicker * wobble * (0.5 + 0.5 * math.sin(elapsed * 15))))
+		roll.Position = UDim2.fromScale(0, (elapsed / 4) % 1)
+		roll.Visible = not calm
+		grain.Position = if calm then UDim2.fromScale(-0.05, -0.05)
+			else UDim2.fromScale(-0.055 + math.sin(elapsed * 43) * 0.031, -0.055 + math.cos(elapsed * 37) * 0.031)
+
+		local root = CF(0, -15, 0)
+		local turn, reach = 0, 0
+		if id == "Key" then
+			local hinge = CF(18.65, 2.2, 2.03) * CFrame.Angles(0, math.min(u * 2, 1) * 1.9, 0)
+			fridgeDoor.CFrame = hinge * CF(1.35, 0, 0)
+			fridgeHandle.CFrame = hinge * CF(2.25, 0.3, -0.13)
+		elseif id == "Milk" then
+			root = CF(25.73, 0, 0.88) * CFrame.Angles(0, math.rad(122), 0)
+			reach = 0.92 + math.sin(u * math.pi) * 0.22
+			milk.CFrame = CF(24, 3.34 + u * u * 0.14, 1.9) * CFrame.Angles(0, 0, math.pi / 2)
+		elseif id == "Clock" then
+			-- The historical outage stopped it at 1:30.
+			local motion = math.max(0, 1 - u * 3)
+			hour.CFrame = CF(-4.3, 4.4, 4.44) * CFrame.Angles(0, 0, math.pi / 4 + motion * 0.016) * CF(0, 0.24, 0)
+			minute.CFrame = CF(-4.3, 4.4, 4.38) * CFrame.Angles(0, 0, math.pi + motion * 0.12) * CF(0, 0.38, 0)
+		elseif id == "Kolam" then
+			local arrival = math.clamp((u - 0.15) * 3, 0, 1)
+			local smudge = math.clamp((u - 0.44) * 8, 0, 1)
+			for i, mark in wetPrint do
+				mark.Position = V(48.48, 0.047, 3.4 - 1.13 * arrival + ({ 0, 0.44, -0.43 })[i])
+				mark.Transparency = 1 - arrival
+			end
+			flour[3].Transparency = smudge * 0.55
+			flour[3].Size = V(1.52 - 0.46 * smudge, 0.025, 0.085 + 0.23 * smudge)
+		elseif id == "TVPicture" then
+			picture.Position = crt.Position + V(math.sin(u * 21) * 0.14, 0, -0.85)
+			picture.Color = grey(151 + 28 * math.sin(u * 27) * wobble)
+		elseif id == "Washing" then
+			for i, drip in drips do
+				drip.Position = V(68.64 + i * 0.58, 2.17 - ((elapsed * 2.3 + i * 0.37) % 1.5), 1.47)
+			end
+			for i, cloth in washing do
+				local x = 68.7 + (i - 1) * 0.46
+				cloth.CFrame = CF(x, 4.6, 1.5) * CFrame.Angles(math.sin(u * 8 + i * 0.23) * 0.16, (i % 2 - 0.5) * 0.55, 0)
+					* CF(0, -cloth.Size.Y / 2, 0)
+			end
+		elseif id == "Garland" then
+			local pivot = CF(96.5, 3.4, 2.06) * CFrame.Angles(math.sin(u * 8) * (1 - u) * 0.35, 0, 0)
+			for _, flower in flowers do
+				flower[1].Position = pivot:PointToWorldSpace(flower[2])
+			end
+		elseif id == "Fuse" then
+			fuseWire.Position = V(98.58, 3.43, 1.71 - 0.35 * (1 - math.clamp(u * 1.7, 0, 1)))
+		elseif id == "Matchbox" then
+			local slide = math.clamp(u * 1.6 - 0.22, 0, 1) * 0.36
+			matchTray.Position = V(105 + slide, 2.12, 2)
+			match.Position = V(105 + slide, 2.22, 2)
+		elseif id == "PoojaLamp" then
+			flame.Transparency = 1 - math.clamp((u - 0.54) * 7, 0, 1)
+			flame.Size = V(0.14, 0.32 + math.sin(elapsed * 13) * 0.045 * wobble, 0.14)
+		elseif id == "Sofa" then
+			root = CF(0.93, 0, -0.25) * CFrame.Angles(0, math.rad(-70), 0)
+			local reveal = math.clamp((u - 0.22) / 0.58, 0, 1)
+			turn = math.rad(59) * reveal * reveal * (3 - 2 * reveal)
+		end
+		pose(root, turn, reach)
+	end
+end
+
+return TVFilm
+]]></ProtectedString>
+          </Properties>
+        </Item>
+        <Item class="ModuleScript" referent="RBX000001EF">
           <Properties>
             <string name="Name">Weather</string>
             <ProtectedString name="Source"><![CDATA[-- Weather: the storm, drawn on this client only (lobby and game).
@@ -26198,7 +26742,7 @@ return Weather
         </Item>
       </Item>
     </Item>
-    <Item class="StarterCharacterScripts" referent="RBX000001EF">
+    <Item class="StarterCharacterScripts" referent="RBX000001F0">
       <Properties>
         <string name="Name">StarterCharacterScripts</string>
       </Properties>

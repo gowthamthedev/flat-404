@@ -226,12 +226,13 @@ local function scareDoor(player: Player): boolean
 end
 
 ------------------------------------------------------------------ Footprints
--- One bare wet foot: the ball of the foot and the heel, two flat ovals (`at` faces the way she walks).
+-- Dark wet marks with a satin sheen. The toe points along the direction of travel.
 local function makePrint(at: CFrame): { BasePart }
 	local c = cfg.Footprints
 	local parts = {}
 	for _, piece in {
-		{ size = Vector3.new(c.Width, 0.04, c.Length * 0.58), offset = -c.Length * 0.2 }, -- ball of the foot (front)
+		{ size = Vector3.new(c.Width, 0.045, c.Length * 0.62), offset = -c.Length * 0.14 },
+		{ size = Vector3.new(c.Width * 0.36, 0.045, c.Length * 0.24), offset = -c.Length * 0.47 },
 		{ size = Vector3.new(c.Width * 0.72, 0.04, c.Length * 0.36), offset = c.Length * 0.32 }, -- heel (back)
 	} do
 		local p = Instance.new("Part")
@@ -243,8 +244,8 @@ local function makePrint(at: CFrame): { BasePart }
 		p.CastShadow = false
 		p.Size = piece.size
 		p.Color = c.Color
-		p.Material = Enum.Material.Glass
-		p.Reflectance = 0.35
+		p.Material = Enum.Material.SmoothPlastic
+		p.Reflectance = c.Reflectance
 		p.Transparency = 1
 		p.CFrame = at * CFrame.new(0, 0, piece.offset)
 		local mesh = Instance.new("SpecialMesh")
@@ -392,54 +393,52 @@ local function scarePeek(player: Player): boolean
 	return true
 end
 
--- Directed wet bare footprints from `fromPos` toward `toPos` (e.g. from the balcony saree into the flat).
-local function scareFootprintsTrail(fromPos: Vector3, toPos: Vector3): boolean
+-- Sample the path along the balcony first, then turn through the doorway into the flat.
+local function scareFootprintsTrail(fromPos: Vector3, outside: Vector3, inside: Vector3)
 	local c = cfg.Footprints
 	local params = rayParams()
-	local delta = flat(toPos - fromPos)
-	local dist = delta.Magnitude
-	if dist < 2 then
-		return false
-	end
-	local dir = delta.Unit
-	local steps = math.clamp(math.ceil(dist / c.Stride) + 1, c.MinSteps, 12)
 	local round = running
+	local points = { flat(fromPos), flat(outside), flat(inside) }
 	task.spawn(function()
 		local prints = {}
-		local playedStep = false
-		for i = 1, steps do
-			if round ~= running then
-				return
+		local step = 0
+		for segment = 1, #points - 1 do
+			local delta = points[segment + 1] - points[segment]
+			local length = delta.Magnitude
+			if length < 0.1 then
+				continue
 			end
-			local spot = fromPos + dir * (dist * (i - 1) / (steps - 1))
-			local side = dir:Cross(Vector3.yAxis).Unit * (if i % 2 == 0 then c.Gap else -c.Gap)
-			spot += side
-			local down = workspace:Raycast(Vector3.new(spot.X, 4, spot.Z), Vector3.new(0, -10, 0), params)
-			if down then
-				local floor = down.Position + Vector3.new(0, 0.03, 0)
-				local turn = math.rad(random:NextNumber(-6, 6))
-				local cf = CFrame.lookAt(floor, floor + dir) * CFrame.Angles(0, turn, 0)
-				local made = makePrint(cf)
-				table.insert(prints, made)
-				if not playedStep and made[1] then
-					playedStep = true
-					SoundUtil.playOnce(made[1], "StepWet1", { Volume = 0.55, RollOffMaxDistance = 40 })
+			local dir = delta.Unit
+			for distance = 0, length, c.Stride do
+				if round ~= running then
+					return
 				end
+				step += 1
+				local side = dir:Cross(Vector3.yAxis) * (if step % 2 == 0 then c.Gap else -c.Gap)
+				local spot = points[segment] + dir * distance + side
+				local down = workspace:Raycast(spot + Vector3.yAxis * 1.2, -Vector3.yAxis * 3, params)
+				if down and down.Normal.Y > 0.7 then
+					local floor = down.Position + Vector3.yAxis * 0.033
+					local turn = math.rad(if step % 2 == 0 then 7 else -7)
+					local made = makePrint(CFrame.lookAt(floor, floor + dir) * CFrame.Angles(0, turn, 0))
+					table.insert(prints, made)
+					if step % 3 == 1 then
+						SoundUtil.playOnce(made[1], "StepWet1", { Volume = 0.55, RollOffMaxDistance = 40 })
+					end
+				end
+				task.wait(c.StepSeconds * 0.42)
 			end
-			task.wait(0.32)
 		end
-		task.wait(c.HoldSeconds + 3)
+		task.wait(c.TrailHoldSeconds)
 		for _, foot in prints do
-			for _, p in foot do
-				if p.Parent then
-					TweenService:Create(p, TweenInfo.new(c.FadeSeconds), { Transparency = 1 }):Play()
-					Debris:AddItem(p, c.FadeSeconds + 0.5)
+			for _, part in foot do
+				if part.Parent then
+					TweenService:Create(part, TweenInfo.new(c.FadeSeconds), { Transparency = 1 }):Play()
+					Debris:AddItem(part, c.FadeSeconds + 0.5)
 				end
 			end
-			task.wait(0.25)
 		end
 	end)
-	return true
 end
 
 -- Her single silver kolusu walks slowly up behind `player` and stops right behind their neck.
@@ -766,10 +765,9 @@ function Scares.playStoryBeat(stepId: string, actor: Player?, pos: Vector3?)
 		end
 	end
 
-	local function sendFarCue(soundKey: string, volume: number, subtitle: string)
+	local function sendFarCue(soundKey: string, volume: number)
 		for _, p in farPlayers do
 			State.Remotes.WorldScare:FireClient(p, "DistantCue", { sound = soundKey, volume = volume })
-			State.notify(p, subtitle, "scare")
 		end
 	end
 
@@ -786,13 +784,13 @@ function Scares.playStoryBeat(stepId: string, actor: Player?, pos: Vector3?)
 				end
 			end
 			for _, p in nearPlayers do
-				scareWhisper(p, "\"...why is it so cold...\"")
+				scareWhisper(p)
 			end
 		end
-		sendFarCue("DoorCreak", 0.35, "A door creaks shut near the kitchen...")
+		sendFarCue("DoorCreak", 0.35)
 	elseif stepId == "Milk" then
 		if target then
-			scareAnkletsBehind(target, "\"...watch the milk...\"")
+			scareAnkletsBehind(target)
 			if origin then
 				local r = rootOf(target)
 				if r then
@@ -804,7 +802,7 @@ function Scares.playStoryBeat(stepId: string, actor: Player?, pos: Vector3?)
 				end
 			end
 		end
-		sendFarCue("KolusuSettle", 0.35, "Silver anklets walk through the kitchen... and stop.")
+		sendFarCue("KolusuSettle", 0.35)
 	elseif stepId == "Clock" then
 		local interact = map and map:FindFirstChild("Interact")
 		local clockPart = interact and interact:FindFirstChild("WallClock")
@@ -814,24 +812,32 @@ function Scares.playStoryBeat(stepId: string, actor: Player?, pos: Vector3?)
 		for _, p in nearPlayers do
 			scareWhisper(p, storyCfg.ClockWhisperWord or "\"...OPEN...\"")
 		end
-		sendFarCue("ClockChime", 0.35, "The hall clock chimes once. Something whispers in the hall...")
-	elseif stepId == "Homework" then
-		if Doors.isOpen("Door_Study") == false and not Doors.isLocked("Door_Study") then
-			Doors.setOpen("Door_Study", true, false, true)
+		sendFarCue("ClockChime", 0.35)
+	elseif stepId == "Kolam" then
+		local doors = map and map:FindFirstChild("Doors")
+		local front = doors and doors:FindFirstChild("Door_Front")
+		if origin and front and front:IsA("BasePart") then
+			local closed = front:GetAttribute("ClosedCFrame")
+			local threshold = if typeof(closed) == "CFrame" then closed.Position else front.Position
+			local inward = flat(origin - threshold)
+			if inward.Magnitude > 0.01 then
+				local at = origin + Vector3.yAxis * 0.018
+				local prints = makePrint(CFrame.lookAt(at, at + inward))
+				SoundUtil.playOnce(prints[1], "StepWet1", { Volume = 0.65, RollOffMaxDistance = 40 })
+				for _, printPart in prints do
+					Debris:AddItem(printPart, cfg.Footprints.TrailHoldSeconds)
+				end
+			end
 		end
-		for _, p in nearPlayers do
-			State.Remotes.WorldScare:FireClient(p, "Peek", "Door_Study", deadline)
-			scareWhisper(p, "Valli Miss… class is over.")
-		end
-		sendFarCue("DoorCreak", 0.3, "A door shifts in the study. Someone is watching the desk...")
+		sendFarCue("StepWet1", 0.35)
 	elseif stepId == "TVPicture" then
 		for _, p in nearPlayers do
-			scareWhisper(p, "\"...the screen remembers...\"")
+			scareWhisper(p)
 		end
 		if origin then
 			Ghost.showMoment(origin + Vector3.new(4, 0, 0), origin, 3.0)
 		end
-		sendFarCue("TVOn", 0.3, "Static clears in the hall... and something breathes by the TV.")
+		sendFarCue("TVOn", 0.3)
 	elseif stepId == "Washing" then
 		local markers = map and map:FindFirstChild("Markers")
 		local washMarker = markers and markers:FindFirstChild("Routine_Washing") :: BasePart?
@@ -839,16 +845,17 @@ function Scares.playStoryBeat(stepId: string, actor: Player?, pos: Vector3?)
 		local balDoor = doors and doors:FindFirstChild("Door_Balcony") :: BasePart?
 		if washMarker and balDoor then
 			local doorway = balDoor:GetAttribute("ClosedCFrame")
-			local pivot = if typeof(doorway) == "CFrame" then doorway.Position else balDoor.Position
-			local towardFlat = flat(pivot - washMarker.Position).Unit
-			scareFootprintsTrail(origin or washMarker.Position, pivot + towardFlat * 3)
+			local frame = if typeof(doorway) == "CFrame" then doorway else balDoor.CFrame
+			local outward = flat(frame.LookVector).Unit
+			if outward:Dot(washMarker.Position - frame.Position) < 0 then
+				outward = -outward
+			end
+			scareFootprintsTrail(origin or washMarker.Position, frame.Position + outward * 1.5,
+				frame.Position - outward * cfg.Footprints.TrailIndoorStuds)
 		elseif target then
 			scareFootprints(target, true)
 		end
-		sendFarCue("Thunder", 0.35, "Wet footsteps cross from the balcony into the flat.")
-		for _, p in nearPlayers do
-			State.notify(p, "Cold saree, bare footprints. Valli knocked at 403, but nobody opened.", "scare")
-		end
+		sendFarCue("StepWet1", 0.35)
 	elseif stepId == "Garland" then
 		local armedMirror = false
 		if target and canScare(target) and #findNearbyMirrors(target) > 0 then
@@ -860,7 +867,7 @@ function Scares.playStoryBeat(stepId: string, actor: Player?, pos: Vector3?)
 		if not armedMirror and origin then
 			Ghost.showMoment(origin + Vector3.new(0, 0, -5), origin, 3.0)
 		end
-		sendFarCue("Whisper", 0.3, "A cold whisper drifts out of Paati's bedroom...")
+		sendFarCue("Whisper", 0.3)
 	elseif stepId == "Fuse" then
 		if target then
 			StoreShift.triggerFor(target)
@@ -868,14 +875,14 @@ function Scares.playStoryBeat(stepId: string, actor: Player?, pos: Vector3?)
 		for _, p in nearPlayers do
 			scareWhisper(p, "\"...1:30 AM...\"")
 		end
-		sendFarCue("ShelfScrape", 0.35, "Something scrapes behind the racks in the store room...")
+		sendFarCue("ShelfScrape", 0.35)
 	elseif stepId == "Oil" then
 		if target then
 			StoreShift.triggerFor(target)
 			scareDoor(target)
 			scareWhisper(target, "\"...find the fire...\"")
 		end
-		sendFarCue("ShelfScrape", 0.3, "A carton scrapes in the dark near the store room...")
+		sendFarCue("ShelfScrape", 0.3)
 	end
 end
 
@@ -977,6 +984,10 @@ function Scares.init(theMap: Instance)
 	end
 
 	State.Remotes.WorldScare.OnServerEvent:Connect(function(player, kind, status)
+		if kind == "SofaLook" and typeof(status) == "number" then
+			Ghost.dismissSofaStalk(player, status)
+			return
+		end
 		if typeof(kind) ~= "string" or typeof(status) ~= "string" then
 			return
 		end
