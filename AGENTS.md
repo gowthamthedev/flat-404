@@ -10,8 +10,9 @@ The owner is new to Roblox Studio and Luau: explain changes in simple English, g
 - `src/` — all game code, Rojo naming: `*.server.luau` = Script, `*.client.luau` = LocalScript, `*.luau` = ModuleScript, folders = Folder.
   - `ReplicatedStorage/Shared/Config.luau` — every tunable + sound ids (`rbxassetid://…`, empty = silent).
   - `ServerScriptService/Main.server.luau` → `Modules/GameManager.luau` wires all services:
-    `State` (GameState attributes + RemoteEvents), `Noise`, `Doors`, `Lights`, `Hide`, `Items`, `TV`, `Tape`, `PlayerService`, `Ghost`, `StoreShift`, `RoutineManager` (+ `Routines/*.luau`, one per chore), `Settings`, `Party`, plus `ValliModel` (her copies inside the tape). Lobby servers run `Lobby` instead (`ServerMode`).
-  - `StarterPlayer/StarterPlayerScripts/ClientMain.client.luau` → `ClientModules/`: `HUD`, `Phone`, `Movement`, `Effects`, `TVDisplay`, `TitleCard`, `DawnPhoto`, `Breath`, `Pour`, `NoLookBack`, `StartScreen`.
+    `State` (GameState attributes + RemoteEvents), `Noise`, `Doors`, `Lights`, `Hide`, `Items`, `TV`, `PlayerService`, `Ghost`, `StoreShift`, `RoutineManager` (+ `Routines/*.luau`, one per chore), `Settings`, `Party`, `Storm` (the sky), `Admin` (test panel commands). Lobby servers run `Lobby` instead (`ServerMode`).
+  - `ReplicatedStorage/Shared/`: `Config`, `SoundUtil`, `MaterialVariants`, `StormClock` (when lightning strikes, same on every client).
+  - `StarterPlayer/StarterPlayerScripts/ClientMain.client.luau` → `ClientModules/`: `HUD`, `Phone`, `Movement`, `Effects`, `TVDisplay`, `GhostPose`, `PropMotion`, `LightFlicker`, `Shaders`, `Weather` (the storm), `Cutscene` (opening film), `LobbyUI`, `Breath` (hold-breath search), `AdminPanel` (F2, Studio/owner only).
 - `tools/build_place.py` — builds `build/Flat404.rbxlx` = map (defined in Python, `build_map()`) + everything in `src/`. Run `python3 tools/build_place.py` after any change.
 - `tools/make_sounds.py` — synthesizes `assets/audio/*.ogg` (stdlib + ffmpeg).
 - `GUIDE.md` — beginner guide for the owner.
@@ -20,13 +21,12 @@ The owner is new to Roblox Studio and Luau: explain changes in simple English, g
 - Map contract (scripts find things by NAME under `workspace.Map`): `Doors/Door_*`, `Lights/Light_*` (`Corridor` in the name = always powered),
   `Interact/{TVScreen,Fridge,Cot,Beero,StoreChest,BathDrum,PoojaLamp,WallClock,LiftDoor,NeighbourDoor_40x}`,
   `Markers/{Spawn_Hall,GhostLair,GhostWP_n,Hide_<Spot>,HideExit_<Spot>,Item_<Item>_<Where>,Writing_<Room>}`, `Signs/<text>`.
-  `workspace.TapeSet` (`Set/`, `Live/`) is built at runtime by `Tape.luau`, not by `build_place.py`.
   Renaming a part in `build_place.py` means updating the matching Luau.
 - All floors are at y = 0; the ghost assumes one floor (`Ghost.toGround`).
 - Server owns state; clients read `ReplicatedStorage.GameState` attributes
-  (`Phase`, `Night`, `Clock`, `Objective`, `Items`, `Title`, `Subtitle`, `TVDone`, `LockedIn`, `FlatPower`, `Tape`, `TapeCard`, `Result`, `HuntWarningUntil`, `Hunting`, `HuntTarget`, `RunDir`)
-  and player attributes (`TorchOn`, `Downed` [means taken into the tape], `Hidden`, `HideSpot`, `GraceUntil`, `Carrying`, `BreathSearch`, `HandIn`, `Breath`, `TapeStation`, `TapeCups`, `TapeReady`).
-  RemoteEvents live in `ReplicatedStorage.Remotes` (`TorchToggle`, `Notify`, `Caught`, `Revived`, `Scare`, `Breath`, `Stared`, `Pour`, `LookedBack`).
+  (`Phase`, `Night`, `Clock`, `Objective`, `Items`, `Title`, `Subtitle`, `TVDone`, `LockedIn`, `FlatPower`, `Result`, `ReviveUntil`, `Raining`)
+  and player attributes (`TorchOn`, `Downed` [dead, waiting for a revive], `Hidden`, `HideSpot`, `GraceUntil`, `Carrying`, `BreathSearch`, `HandIn`, `SearchIncoming`, `ReduceFlashes`, `IsAdmin`).
+  RemoteEvents live in `ReplicatedStorage.Remotes` (`TorchToggle`, `Notify`, `Caught`, `Revived`, `Scare`, `SetSetting`, `BackToLobby`, `Breath`, `ReviveRequest`, `LeaveHide`, `AdminCommand`).
 - Anything tagged `CameraOnly` (ghost parts, wall writing SurfaceGuis) is shown by `Effects.luau` only while the phone camera is up
   or the ghost model has attribute `Manifest = true`.
 - Front of a part = its -Z face; `build_place.py` `FACE` gives the yaw so the Front face points N/S/E/W.
@@ -39,4 +39,4 @@ The owner is new to Roblox Studio and Luau: explain changes in simple English, g
 
 ## Live Studio place
 - The live game is the Studio place "Flat 404" (cloud). Studio's map is NEWER than `build_place.py`'s map: never push the
-  Python map into Studio; push scripts only. `src/` was synced from Studio (branch `studio-snapshot`) and the idea pack merged on top.
+  Python map into Studio; push scripts only. `src/` mirrors Studio's scripts (last synced byte-for-byte on 2026-12-06): pull Studio's version before editing a script a teammate may have changed.

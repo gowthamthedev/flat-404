@@ -18,13 +18,9 @@ remoteFolder.Parent = ReplicatedStorage
 State.Folder = folder
 State.Remotes = {} :: { [string]: RemoteEvent }
 
--- Client -> Server: TorchToggle(on), SetSetting(name, value), BackToLobby(),
---                   Breath(holding), Stared(), Pour(result), LookedBack()
+-- Client -> Server: TorchToggle(on), SetSetting(name, value), BackToLobby(), Breath(holding), ReviveRequest(), LeaveHide(), AdminCommand(name, arg)
 -- Server -> Client: Notify(text, style), Caught(ghostModel), Revived(), Scare(kind, payload)
-for _, name in {
-	"TorchToggle", "Notify", "Caught", "Revived", "Scare", "SetSetting", "BackToLobby",
-	"Breath", "Stared", "Pour", "LookedBack",
-} do
+for _, name in { "TorchToggle", "Notify", "Caught", "Revived", "Scare", "SetSetting", "BackToLobby", "Breath", "ReviveRequest", "LeaveHide", "AdminCommand" } do
 	local remote = Instance.new("RemoteEvent")
 	remote.Name = name
 	remote.Parent = remoteFolder
@@ -67,6 +63,7 @@ State.set("Objective", "")
 State.set("Items", "")
 State.set("Title", "")
 State.set("Subtitle", "")
+State.set("ReviveUntil", 0)
 State.set("TVDone", false)
 State.set("LockedIn", false)
 State.set("FlatPower", false) -- written by Lights.setFlatPower; the ceiling fan reads it
@@ -75,12 +72,5 @@ State.set("ClockTicking", false) -- written by Routines/Clock.luau: the hall clo
 State.set("PictureTorn", false) -- Routines/TVPicture.luau: the TV picture is torn, the phone camera is blind
 State.set("Raining", false) -- Routines/Washing.luau: rain on the balcony, her anklets are hard to hear
 -- "RadioAt" (Vector3, unset when off): Routines/Radio.luau, her song plays there and covers her anklets
-State.set("Result", "") -- "win" | "midnight" | "caught" once a tape ends
-State.set("Tape", 1)
-State.set("TapeCard", "") -- "TAPE 1|HER EVENING" while the VHS title card shows
-State.set("HuntWarningUntil", 0) -- server time; clocks tick backwards until then
-State.set("Hunting", false)
-State.set("HuntTarget", "") -- display name of the player she is hunting (the TV shows it)
--- "RunDir" (Vector3, unset = off): the no-look-back run is on, run this way
 
 return State

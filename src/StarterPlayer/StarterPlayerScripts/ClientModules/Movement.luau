@@ -3,6 +3,7 @@
 -- Holding the phone camera up slows you down. Carrying something in both hands (player
 -- attribute Carrying, the brass pot) is slower still and you cannot run: the server spills it
 -- if you move faster.
+-- Also keeps the view steady while you hide (see applyHidden below).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -71,6 +72,27 @@ function Movement.init(hud: any, phone: any)
 		stamina = cfg.StaminaSeconds
 		exhausted = false
 	end)
+
+	-- Hiding: the server pins your body in the hiding pose (often lying down under a cot).
+	-- Left alone, the humanoid keeps trying to stand up and, in first person, keeps turning the
+	-- body to face the camera; on a pinned body both shake the view hard. So while hidden it
+	-- doesn't balance (PlatformStand) or turn with the camera (AutoRotate); you can still look around.
+	local function applyHidden()
+		local character = player.Character
+		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+		if not humanoid then
+			return
+		end
+		local hidden = player:GetAttribute("Hidden") == true
+		humanoid.PlatformStand = hidden
+		humanoid.AutoRotate = not hidden
+	end
+	player:GetAttributeChangedSignal("Hidden"):Connect(applyHidden)
+	player.CharacterAdded:Connect(function(character)
+		character:WaitForChild("Humanoid")
+		applyHidden()
+	end)
+	applyHidden()
 end
 
 return Movement

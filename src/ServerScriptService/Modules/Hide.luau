@@ -1,12 +1,13 @@
 -- Hide: hiding spots (under the cot, inside the beero, behind the chest,
 -- behind the bathroom drum, behind the hall curtain, under the dining table,
 -- in the kitchen cupboard, under the study cot). Hidden players are invisible to the ghost...
--- unless she SAW you hide (see Ghost.luau, "Extract"), or she searches the spot:
--- then her hand reaches in and you must HOLD YOUR BREATH (Hide.search). Breath is tracked here on the server; the client only
--- says "holding" / "not holding" through the Breath remote.
+-- unless she SAW you hide (see Ghost.luau, "Extract"), or she checks a spot near a noise.
+-- Then she searches it: her hand reaches in and you must HOLD YOUR BREATH (Hide.search).
+-- Breath is tracked here on the server; the client (ClientModules/Breath.luau) only says
+-- "holding" / "not holding" through the Breath remote.
 --
--- Player attributes written here: Hidden, HideSpot, BreathSearch (a search
--- is on), HandIn (her hand is in right now), Breath (0..1 left).
+-- Player attributes written here: Hidden, HideSpot, BreathSearch (a search is on),
+-- HandIn (her hand is in right now), Breath (0..1 left, only during a search).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -16,7 +17,6 @@ local SoundUtil = require(Shared:WaitForChild("SoundUtil"))
 local State = require(script.Parent:WaitForChild("State"))
 
 local Hide = {}
-Hide.Entered = Instance.new("BindableEvent") -- fires (player) when someone hides
 
 type Spot = {
 	name: string,
@@ -40,7 +40,7 @@ local SPOT_DEFS = {
 }
 
 local spots: { [string]: Spot } = {}
-local holding: { [Player]: boolean } = {}
+local holding: { [Player]: boolean } = {} -- is this player holding their breath (client says)
 
 local function getRoot(player: Player): BasePart?
 	local character = player.Character
@@ -74,7 +74,7 @@ local function clearSearch(player: Player)
 	player:SetAttribute("Breath", nil)
 end
 
--- The player hiding nearest to `pos` (their spot's exit within `radius`), or nil.
+-- The player hiding nearest to `pos` (their spot's exit within `radius` studs), or nil.
 function Hide.occupantNear(pos: Vector3, radius: number): Player?
 	local best, bestDist = nil, radius
 	for _, spot in spots do
@@ -88,7 +88,7 @@ function Hide.occupantNear(pos: Vector3, radius: number): Player?
 	return best
 end
 
--- Where her hand goes in (the furniture), for facing it.
+-- Where her hand goes in (the furniture), so she can face it.
 function Hide.getSpotPosition(player: Player): Vector3?
 	local name = player:GetAttribute("HideSpot")
 	local spot = name and spots[name]
@@ -98,8 +98,10 @@ end
 -- She searches `player`'s hiding spot: `reaches` times her hand comes in.
 -- While it is in you must hold your breath; between reaches, breathe.
 -- `shouldStop` (optional) is asked between reaches: true = she gives up early
--- (a teammate made noise somewhere else). Yields. Returns true if she found you.
-function Hide.search(player: Player, reaches: number, shouldStop: (() -> boolean)?): boolean
+-- (a teammate made a noise somewhere else). `isGone` (optional) is asked every step: true = she
+-- is not standing there any more (she caught someone who walked into her, the night ended), so
+-- the search ends at once and finds nobody. Yields. Returns true if she found you.
+function Hide.search(player: Player, reaches: number, shouldStop: (() -> boolean)?, isGone: (() -> boolean)?): boolean
 	local cfg = Config.Breath
 	local name = player:GetAttribute("HideSpot")
 	local spot = name and spots[name]
@@ -108,23 +110,31 @@ function Hide.search(player: Player, reaches: number, shouldStop: (() -> boolean
 	end
 	local breath = cfg.MaxSeconds
 	local found = false
+	holding[player] = nil -- a stale "holding" from the last search must not drain this one
 	player:SetAttribute("BreathSearch", true)
 	player:SetAttribute("Breath", 1)
+	-- "Start holding within ReactSeconds" is measured here, but the player only sees her hand
+	-- after their network delay and answers after it again: give them that time back.
+	-- (the "or" values: Config is edited in Studio by more than one person; a missing key must not break her)
+	local react = cfg.ReactSeconds + math.clamp(player:GetNetworkPing(), 0, cfg.PingSlackMaxSeconds or 0.4)
+	local warnSeconds = cfg.WarnSeconds or 1.2
 
 	local function stillHere(): boolean
-		return player.Parent ~= nil and spot.occupant == player
+		return player.Parent ~= nil and spot.occupant == player and not (isGone ~= nil and isGone())
 	end
-	-- One 0.1 s step of breathing. handInFor = seconds her hand has been in (or nil).
-	local function step(handInFor: number?)
+	-- One 0.1 s step of breathing. handInFor = seconds her hand has been in (nil = it is out).
+	local function step(handInFor: number?): number
 		local dt = task.wait(0.1)
-		if holding[player] then
+		-- Breath only drains while her hand is in AND you hold, and comes back whenever her hand is out:
+		-- "hold while her hand is in" is the whole rule (holding the whole time is fine too).
+		if handInFor and holding[player] then
 			breath -= dt
-		else
+		elseif not handInFor then
 			breath = math.min(cfg.MaxSeconds, breath + cfg.RecoverPerSecond * dt)
 		end
 		if breath <= 0 then
 			found = true -- you gasped
-		elseif handInFor and handInFor > cfg.ReactSeconds and not holding[player] then
+		elseif handInFor and handInFor > react and not holding[player] then
 			found = true -- you breathed with her hand right there
 		end
 		if stillHere() then
@@ -133,8 +143,15 @@ function Hide.search(player: Player, reaches: number, shouldStop: (() -> boolean
 		return dt
 	end
 
+	-- She is at the spot. A moment to get ready (the client shows the bar and the button):
+	-- without it the first reach came in the same instant as the warning.
+	local ready = 0
+	while ready < warnSeconds and not found and stillHere() do
+		ready += step(nil)
+	end
+
 	for i = 1, reaches do
-		if not stillHere() then
+		if found or not stillHere() then
 			break
 		end
 		player:SetAttribute("HandIn", true)
@@ -158,13 +175,15 @@ function Hide.search(player: Player, reaches: number, shouldStop: (() -> boolean
 		end
 	end
 
+	local caught = found and stillHere()
 	if player.Parent then
 		clearSearch(player)
 	end
-	if found then
+	holding[player] = nil
+	if caught then
 		SoundUtil.playOnce(spot.furniture, "Gasp", { Volume = 1, RollOffMaxDistance = 40 })
 	end
-	return found and stillHere()
+	return caught
 end
 
 function Hide.leave(player: Player)
@@ -198,7 +217,6 @@ function Hide.enter(player: Player, spot: Spot)
 	root.CFrame = spot.pose.CFrame
 	player:SetAttribute("Hidden", true)
 	player:SetAttribute("HideSpot", spot.name)
-	Hide.Entered:Fire(player)
 end
 
 function Hide.resetAll()
@@ -210,6 +228,12 @@ function Hide.resetAll()
 end
 
 function Hide.init(map: Instance)
+	-- The COME OUT button / E key while hidden (HUD.luau): works wherever you look
+	State.Remotes.LeaveHide.OnServerEvent:Connect(function(player)
+		if Hide.isHidden(player) then
+			Hide.leave(player)
+		end
+	end)
 	local interact = map:WaitForChild("Interact")
 	local markers = map:WaitForChild("Markers")
 	for _, def in SPOT_DEFS do

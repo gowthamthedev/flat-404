@@ -6,16 +6,15 @@ Welcome to **Flat 404**! This is a 1–4 player co-op horror game inspired by th
 
 ## 🎮 How Night 1 Plays
 
-1. **Start Screen & VHS Card:** When you join, set your room brightness with the lamp preview slider and click **PLAY**. Each round opens with a blue VHS **TAPE 1** title card.
-2. **Corridor & Intermission:** Players spawn in the apartment corridor while a short countdown runs.
-3. **8:45 PM — Power Cut:** Explore dark Flat 404. Only the corridor lights stay on.
-4. **9:00 PM — The Cursed TV:** The old TV turns on by itself and plays *"Pudhu Veedu"* (Channel 13) with clues. The front door slams and locks.
-5. **The Hunt Begins:** The ghost (Valli, a woman in a cream saree, with *kolusu* anklet sounds and falling jasmine petals) wakes up and hunts the flat.
-6. **Find 3 Items (Shared Team Inventory):**
+1. **Corridor & Intermission:** Players spawn in the apartment corridor while a short countdown runs.
+2. **8:45 PM — Power Cut:** Explore dark Flat 404. Only the corridor lights stay on.
+3. **9:00 PM — The Cursed TV:** The old TV turns on by itself and plays *"Pudhu Veedu"* (Channel 13) with clues. The front door slams and locks.
+4. **The Hunt Begins:** The ghost (a woman in a white saree, with *kolusu* anklet sounds and falling jasmine petals) wakes up and hunts the flat.
+5. **Find 3 Items (Shared Team Inventory):**
    - **Pooja Room Key:** Always inside the **fridge**.
-   - **Lamp Oil:** Spawns in 1 of 3 random spots (kitchen, balcony, or store room). Needs **both hands** to carry — walk it to the **pooja room door** and hold **G** to leave it there for the lamp (this is one of her routines).
+   - **Lamp Oil:** Spawns in 1 of 3 random spots (kitchen, balcony, or store room).
    - **Matchbox:** Spawns in 1 of 3 random spots. Its location is written in red on the hall wall — **visible only through your phone camera**.
-7. **Win or Lose:** Finish her routines (the pooja room unlocks), find the matchbox, and hold **E** for 4 seconds to light the lamp before **12:00 AM** to win (lighting it is loud and attracts her!). On a win, a **dawn photo** appears at the end. You lose if everyone is taken into the tape or midnight arrives.
+6. **Win or Lose:** Unlock the pooja room and hold **E** for 4 seconds to light the lamp before **12:00 AM** to win (lighting it is loud and attracts her!). You lose if everyone is caught or midnight arrives.
 
 ### Controls & Co-op Rules
 | Action | Key (PC) | Notes |
@@ -23,66 +22,14 @@ Welcome to **Flat 404**! This is a 1–4 player co-op horror game inspired by th
 | **Torch** | `F` | Lights your way, but makes you visible from further away. |
 | **Phone Camera** | `C` | Reveals the ghost and hidden wall writing. Drains battery faster and slows you down. |
 | **Run** | `Shift` | Uses stamina and makes loud noise the ghost can hear. |
-| **Interact** | `E` | Open doors, pick up items, hide, answer the intercom, light/pour the lamp, or set down the oil (**G**). Rewind taken teammates at the Hall TV with **R**. |
-| **Hold Breath / Pour** | `Space` | Hold your breath when her hand searches a hiding spot, or pour milk when taken into the tape (`E` also pours). |
+| **Interact** | `E` | Open doors, pick up items, hide, or light the lamp. |
+| **Hold breath** | `Space` (or the round button) | When she comes to your hiding spot you see her walk up and stand outside (about 1.6 s, `Config.Breath.StandSeconds`), then she bends over your spot (your view turns to her, and a faint cold light shows her only to you) and her own arm reaches in and feels around your spot (sweeping, patting, wrist twisting; `Config.Ghost.Pose.Search`): hold it while her hand is in. Your breath only drains while her hand is in AND you hold, and refills while it is out, so holding the whole time is safe too. Let go while her hand is in and she finds you. |
+| **Revive** | `REVIVE` button | When she catches you, you are dead. Press REVIVE to come back in the hall. It costs Robux once `Config.Player.ReviveProductId` is set (0 = free, for testing). If everyone is dead, you have 15 s. |
 
 *(First-person camera is locked. Touch buttons on mobile and controller bindings are built in.)*
 
-- **Hiding Spots:** Under the cot, inside the *beero* (steel cupboard), behind the store-room chest, and behind the black Sintex tank/drum in the bathroom. If she **sees** you hide nearby (or hears a noise close to your spot), she will reach in and you must hold your breath!
-- **Ghost AI States:** `Idle` (before 9 PM), `Wander`, `Investigate` (heard a noise), `Chase` (sees you), `Extract` (saw you hide), `Search` (reaching into a hiding spot), `Hunt` (tape skips — visible to everyone), and `Vanished` (off air briefly after a hunt or taking someone). Tunables live in `src/ReplicatedStorage/Shared/Config.luau`.
-
----
-
-## 📼 What's New: The Idea Pack
-
-Here is what happens in the current build from a player's point of view:
-
-- **Start Screen (`StartScreen`):** Opens once when you join with a headphone reminder, content warning, and a **brightness slider** ("Move the slider until the lamp is barely visible") that adjusts a client `ColorCorrectionEffect` (`Lighting > PlayerBrightness`). Works with mouse and touch.
-- **VHS Title Card (`TitleCard`):** Every round opens with a blue VCR card (`▶ PLAY`, `TAPE 1` / `HER EVENING`, `SP 20:45`) and drifting tracking bars for 4 seconds before cutting to black.
-- **Hunts:** Every so often (faster with more players), the tape rewinds. For **5 seconds** before a hunt, `<< REW` flashes and both the HUD clock and the hall wall clock spin **backwards**. Then Valli turns **visible to everyone** (no phone needed) and chases one player — look at the **Hall TV** (`Map > Interact > TVScreen`) to see `SHE IS HUNTING: <NAME>`.
-- **The Stare Rule:** Keep Valli's head centred in your phone camera (`C`) within 45 studs for **3 seconds** and the screen tears with glitch bars — she turns toward you and starts a hunt right away.
-- **Hold Your Breath:** When she searches your hiding spot, her pale hand creeps toward the camera. Hold the **HOLD BREATH** button (or `Space` / controller `A`) while **HOLD** is flashing, and let go during **BREATHE** between reaches to recover breath. Running out of breath or breathing with her hand inside makes you gasp and get caught.
-- **Two-Handed Oil Tin:** Picking up the **Lamp Oil** takes both hands — you walk slower (`Config.Player.CarryWalkSpeed`) and cannot sprint, use your torch, or open your phone camera. Walk to `Map > Doors > Door_Pooja` and hold **G** (`Leave the oil for the lamp`). Hiding or getting taken drops the tin where you are.
-- **Taken Into the Tape (Milk Pour & TV Rewind):** Catching you pulls you into a black-and-white 1998 kitchen inside the tape instead of leaving you on the floor:
-  - **If you are taken:** Hold **POUR** (or `Space` / `E`) to fill the steel tumbler between the two marks (`82%–98%`). Going over `100%` spills and makes Valli jump closer behind you; if she reaches you, your cups reset to `0`.
-  - **For teammates outside:** The Hall TV shows a live black-and-white feed from inside the tape and each taken player's cup count (`0/3` or `READY`). Hold **R** (`Rewind`) at the Hall TV to pull them back — **5 seconds** normally, or **2 seconds** once they finish **3 good cups** (rewinding is loud!).
-- **The Intercom:** the routine "Answer the intercom" (`Routines/Intercom.luau`, panel in the Hall by the front door). In **Tape 1** the voice gives a true tip (where the oil tin is); in **Tape 2+** (`Config.Tape.Number = 2`) he may send you into the room Valli is standing in (`Config.Intercom.TrapChance`).
-- **Dawn Photo (`DawnPhoto`):** Winning lights the flat up and immediately prints a tilted VHS still (`06:00 AM`, `TAPE 1`, `"Dawn. Look closer."`) showing the survivors — with Valli faintly visible behind them.
-- **No-Look-Back Run (Tape 3 — off for now):** Watches `ReplicatedStorage > GameState` attribute `RunDir`. Turning more than `100°` away brings static, whispers, and a takedown after `1.5` s. To test it in Studio while playing, switch to **Server** view and run in the Command Bar:
-  - Start: `game.ReplicatedStorage.GameState:SetAttribute("RunDir", Vector3.new(0, 0, 1))`
-  - Stop: `game.ReplicatedStorage.GameState:SetAttribute("RunDir", nil)`
-
-### Tuning (`ReplicatedStorage > Shared > Config`)
-
-| Section | Keys & What Each Number Does |
-| --- | --- |
-| **`Tape`** | `Number` (`1`, set `2` to test Tape 2 intercom traps), `Names` (tape titles), `CardSeconds` (`4` s title card duration). |
-| **`Hunt`** | `WarningSeconds` (`5` s backwards clock warning), `FirstAfterSeconds` (`80` s after wake), `MinGapSeconds` / `MaxGapSeconds` (`70`–`110` s between hunts), `GapPerExtraPlayer` (`-8` s per extra player), `DurationSeconds` (`28` s hunt length), `Speed` (`13`), `RestSeconds` (`20` s breather after a hunt). |
-| **`Stare`** | `Seconds` (`3` s stare to trigger), `MaxDistance` (`45` studs), `ConeDegrees` (`12°` from screen centre), `CooldownSeconds` (`10` s between triggers). |
-| **`Breath`** | `MaxSeconds` (`5` s breath capacity), `RecoverPerSecond` (`2` s/s recovery), `ReachSeconds` (`3` s hand inside), `GapSeconds` (`1.3` s breather between reaches), `ReactSeconds` (`0.6` s grace to start holding), `Reaches` (`2` normal), `ExtractReaches` (`3` if seen hiding), `SearchChance` (`0.5` chance to check a spot near noise). |
-| **`Taken`** | `RewindHoldSeconds` (`5` s TV rewind), `RewindFastSeconds` (`2` s when ready), `RewindNoise` (`60` studs), `CupsNeeded` (`3` good pours), `PourPerSecond` (`38`%/s), `LineMin` / `LineMax` (`82`–`98`% target band), `ValliStartDistance` (`10` studs behind), `ValliTouchDistance` (`2.2` studs reset), `ValliCreepPerSecond` (`0.28` studs/s), `SpillStep` (`2.5` studs jump on spill), `GraceSeconds` (`3` s post-rewind safety). |
-| **`Intercom`** | `TrapChance` (`{ 0, 0.35, 0.5 }` chance per tape that the voice's tip is a trap). Buzz timing is in `Config.Routines.Intercom`. |
-| **`NoLookBack`** | `MaxAngleDegrees` (`100°` turn limit), `GraceSeconds` (`0.35` s before static starts), `TakeSeconds` (`1.5` s looking back before she takes you). |
-
-### New Sounds to Upload
-
-Upload these 6 extra `.ogg` files from `assets/audio/` alongside the original 12 and paste their `rbxassetid://NUMBER` IDs into `ReplicatedStorage > Shared > Config` (`Config.Sounds`):
-
-| File (`assets/audio/`) | Config Key | Description |
-| --- | --- | --- |
-| `tape_rewind.ogg` | `TapeRewind` | Accelerating VHS rewind and backwards clock ticks (5 s hunt warning) |
-| `gasp.ogg` | `Gasp` | Sharp intake of breath when you run out of breath in a hiding spot |
-| `hand_reach.ogg` | `HandReach` | Slow drag across wood with faint static as her hand reaches in |
-| `milk_pour.ogg` | `MilkPour` | Thick milk pouring into a steel tumbler inside the tape (looped) |
-| `intercom_buzz.ogg` | `IntercomBuzz` | Harsh two-pulse intercom buzz by the front door |
-| `tape_insert.ogg` | `TapeInsert` | VCR cassette clunk and whirr for the tape title card |
-
-### Testing Co-op Features
-
-1. In Studio, open **Test > Clients and Servers**, pick **2 Players**, and click **Start**.
-2. Wait for 9:00 PM (or lower `Config.Night.SecondsPerGameMinute` to `1` temporarily so 9:00 PM arrives in 15 seconds).
-3. Have Player 1 get caught (or stare at Valli for 3 seconds through `C` to trigger a hunt) so Player 1 is pulled into the tape and sees the milk-pouring minigame.
-4. Have Player 2 walk to the Hall TV (`Map > Interact > TVScreen`) to watch the live feed and hold **E** (`Rewind`) for 5 s — or let Player 1 finish 3 cups first and test the fast 2 s rewind.
+- **Hiding Spots:** Under the cot, inside the *beero* (steel cupboard), behind the store-room chest, and behind the black Sintex tank/drum in the bathroom. If she **sees** you hide nearby, she will drag you out!
+- **Ghost AI States:** `Idle` (before 9 PM), `Wander`, `Investigate` (heard a noise), `Chase` (sees you), `Extract` (drags you out of hiding), and `Vanished` (pauses briefly after catching someone). Tunables live in `src/ReplicatedStorage/Shared/Config.luau`.
 
 ---
 
@@ -99,7 +46,7 @@ Upload these 6 extra `.ogg` files from `assets/audio/` alongside the original 12
    - Click the red **Stop** button (or **Cleanup** for multi-player) when finished.
 5. **Add the Sounds (Important!):**
    - Right now the game runs silently because sound IDs are blank.
-   - Upload the 18 `.ogg` files from `assets/audio/` via Studio (**View > Asset Manager > Bulk Import**) or on **Creator Hub > Creations > Development Items > Audio > Upload**. *(Note: audio uploads may require an ID-verified Roblox account and have monthly upload limits.)*
+   - Upload the 12 `.ogg` files from `assets/audio/` via Studio (**View > Asset Manager > Bulk Import**) or on **Creator Hub > Creations > Development Items > Audio > Upload**. *(Note: audio uploads may require an ID-verified Roblox account and have monthly upload limits.)*
    - After uploading, right-click each sound > **Copy Asset ID**, then open `ReplicatedStorage > Shared > Config` in Studio and paste each ID into `Config.Sounds` as `"rbxassetid://NUMBER"`.
 
 | File (`assets/audio/`) | Config Key | Description |
@@ -134,33 +81,27 @@ The `src/` folder uses **Rojo-style naming**:
 - `ServerScriptService/Main.server.luau` — Server entry point that starts `GameManager`.
 - `ServerScriptService/Modules/GameManager.luau` — Runs the round loop (intermission, night clock, win/lose, lighting).
 - `ServerScriptService/Modules/State.luau` — Holds shared `GameState` attributes and `Remotes` for clients.
-- `ServerScriptService/Modules/Ghost.luau` — Runs Valli's 8-state AI, pathfinding, hunts, and stare reactions.
-- `ServerScriptService/Modules/ValliModel.luau` — Builds Valli's parts-based character model (used by `Ghost` and `Tape`).
+- `ServerScriptService/Modules/Ghost.luau` — Builds the ghost and runs her 6-state AI and pathfinding.
 - `ServerScriptService/Modules/Doors.luau` — Adds hinged door prompts, open/close tweens, and lock checks.
 - `ServerScriptService/Modules/Lights.luau` — Controls flat/corridor tube lights, ghost flicker, and pooja lamp glow.
-- `ServerScriptService/Modules/Hide.luau` — Manages the 4 hiding spots and hold-your-breath searches.
-- `ServerScriptService/Modules/Items.luau` — Spawns the key, two-handed oil tin, matches, and camera-only wall clues.
-- `ServerScriptService/Modules/Noise.luau` — Tracks loud sounds (running, doors, lamp, intercom, rewind) so the ghost can hear them.
-- `ServerScriptService/Modules/PlayerService.luau` — Owns player torches, spawning, taken state, and TV rewinds.
+- `ServerScriptService/Modules/Hide.luau` — Manages the 4 hiding spots and enter/exit prompts.
+- `ServerScriptService/Modules/Items.luau` — Spawns the key, oil, matches, and camera-only wall clues.
+- `ServerScriptService/Modules/Noise.luau` — Tracks loud sounds (running, doors, lamp) so the ghost can hear them.
+- `ServerScriptService/Modules/PlayerService.luau` — Owns player torches, spawning, the dead state, and the REVIVE button and its Robux purchase (`ProcessReceipt`).
 - `ServerScriptService/Modules/TV.luau` — Runs the 9:00 PM *"Pudhu Veedu"* TV broadcast and static audio.
-- `ServerScriptService/Modules/Tape.luau` — Builds `workspace.TapeSet` at runtime and runs the 1998 milk-pouring tape space.
-- `ServerScriptService/Modules/Routines/Intercom.luau` — the intercom routine: tips in Tape 1, traps in Tape 2+.
 - `StarterPlayer/StarterPlayerScripts/ClientMain.client.luau` — Client entry point that starts all UI and camera modules.
-- `StarterPlayer/StarterPlayerScripts/ClientModules/HUD.luau` — Draws clock, objectives, team items, bars, and overlays.
+- `StarterPlayer/StarterPlayerScripts/ClientModules/HUD.luau` — Draws the screen, in the reference video's quiet film style (no panels):
+  the next task as one handwritten line at the top middle (hold **J** or tap it for the whole list; it also shows for a few seconds when it changes),
+  a small clock top right with a **MENU** pill under it (Reduce flashes, Back to lobby), messages as subtitles at the bottom,
+  a thin stamina line, a small phone-battery line bottom left, and the hiding / death screens. Sizes and fonts are at the top of the file.
 - `StarterPlayer/StarterPlayerScripts/ClientModules/Phone.luau` — Controls `F` torch, `C` night-vision camera, and shared battery.
-- `StarterPlayer/StarterPlayerScripts/ClientModules/Movement.luau` — Handles `Shift` sprinting, stamina, oil-carry slow-down, and camera slow-down.
-- `StarterPlayer/StarterPlayerScripts/ClientModules/Effects.luau` — Hides `CameraOnly` objects, runs backwards clocks, stare detection, heartbeat, shake, and jumpscare.
-- `StarterPlayer/StarterPlayerScripts/ClientModules/TVDisplay.luau` — Renders animated TV static, hunt target, and live tape feed locally.
-- `StarterPlayer/StarterPlayerScripts/ClientModules/StartScreen.luau` — Shows the start screen with content warning and brightness slider.
-- `StarterPlayer/StarterPlayerScripts/ClientModules/TitleCard.luau` — Shows the blue VHS `TAPE 1` title card at round start.
-- `StarterPlayer/StarterPlayerScripts/ClientModules/DawnPhoto.luau` — Prints the VHS dawn photo on a win.
-- `StarterPlayer/StarterPlayerScripts/ClientModules/Breath.luau` — Renders the Hold Breath UI and Valli's reaching hand during hiding searches.
-- `StarterPlayer/StarterPlayerScripts/ClientModules/Pour.luau` — Runs the black-and-white milk-pouring minigame when taken into the tape.
-- `StarterPlayer/StarterPlayerScripts/ClientModules/NoLookBack.luau` — Runs the Tape 3 "DON'T LOOK BACK" camera check (active when `GameState.RunDir` is set).
+- `StarterPlayer/StarterPlayerScripts/ClientModules/Movement.luau` — Handles `Shift` sprinting, stamina, and camera slow-down.
+- `StarterPlayer/StarterPlayerScripts/ClientModules/Effects.luau` — Hides `CameraOnly` objects, plays heartbeat, shake, and jumpscare.
+- `StarterPlayer/StarterPlayerScripts/ClientModules/TVDisplay.luau` — Renders animated TV static and serial text locally.
 
 **Build Tools:**
 - `tools/build_place.py` — Rebuilds `build/Flat404.rbxlx` from `src/` and the Python-defined map (`python3 tools/build_place.py`).
-- `tools/make_sounds.py` — Regenerates the 18 `.ogg` sound files in `assets/audio/`.
+- `tools/make_sounds.py` — Regenerates the 12 `.ogg` sound files in `assets/audio/`.
 
 ---
 
@@ -199,3 +140,10 @@ Open `ReplicatedStorage > Shared > Config` (in Studio) or `src/ReplicatedStorage
 - **Too dark to see:** Increase `Config.Phone.TorchBrightness` / `TorchRange` in `Config`, or raise `Lighting.Brightness` (note: `GameManager.luau` sets `Lighting.Brightness = 0.4` on start).
 - **Ghost gets stuck on furniture:** `Ghost.luau` uses `PathfindingService`. Give doorways/furniture a little more walking space, or check `Config.Ghost.RepathInterval`.
 - **Reading errors:** Open **View > Output** in Studio to see red error messages. Copy and paste them into Claude (or your AI helper) to debug fast!
+
+## Admin panel (for testing)
+In Studio (and for the user ids in `Config.Admin.UserIds` in live games) you get a small **ADMIN** button at the top left; **F2** also opens it.
+- **TIME:** +10 / +30 / +60 minutes, Skip TV serial (wakes her up straight away).
+- **GHOST:** Come to me (if you are hiding she walks to your spot and searches it), Search my spot now, Send her away, Freeze ghost, God mode (she ignores you).
+- **TEAM:** Give lamp items, Finish all routines.  **ME:** Kill me, Revive me.  **TELEPORT:** hall and every hiding spot.  **NIGHT:** Win / Lose.
+Scripts: `ServerScriptService/Modules/Admin.luau` (every command is checked on the server) and `ClientModules/AdminPanel.luau`.

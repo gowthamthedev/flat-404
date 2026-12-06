@@ -1,6 +1,7 @@
 -- Client entry point. Starts every client module in the right order.
 -- In a lobby server (ReplicatedStorage attribute ServerMode, set by the server's ServerMode.luau)
--- only the lobby screen runs; in a room's server the night's modules do.
+-- only the lobby screen runs; in a room's server the night's modules do. The look (Shaders) and
+-- the storm (Weather) run in both.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local StarterGui = game:GetService("StarterGui")
@@ -14,10 +15,11 @@ while mode == nil do
 end
 
 task.spawn(require(Modules:WaitForChild("Shaders")).init, mode)
+task.spawn(require(Modules:WaitForChild("Weather")).init, mode) -- the storm
+task.spawn(require(Modules:WaitForChild("Cutscene")).init, mode) -- the opening film of a room's first night
 
 if mode == "Lobby" then
 	require(Modules:WaitForChild("LobbyUI")).init()
-	require(Modules:WaitForChild("StartScreen")).init() -- headphones, content warning, brightness
 else
 	local SoundUtil = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("SoundUtil"))
 	local HUD = require(Modules:WaitForChild("HUD"))
@@ -38,11 +40,8 @@ else
 	task.spawn(LightFlicker.init)
 	task.spawn(GhostPose.init)
 	task.spawn(SoundUtil.preloadAll)
-	require(Modules:WaitForChild("TitleCard")).init() -- VHS "TAPE 1" card at the start of a tape
-	require(Modules:WaitForChild("DawnPhoto")).init() -- the photo at dawn (she is in it)
-	require(Modules:WaitForChild("Breath")).init() -- hold your breath when her hand comes in
-	require(Modules:WaitForChild("Pour")).init() -- pouring her milk inside the tape when you are taken
-	require(Modules:WaitForChild("NoLookBack")).init() -- the Tape 3 run (off until GameState "RunDir" is set)
+	require(Modules:WaitForChild("Breath")).init() -- hold your breath when her hand reaches into your hiding spot
+	require(Modules:WaitForChild("AdminPanel")).init() -- developer testing panel (only builds for admins)
 
 	-- No resetting your character to escape the ghost :)
 	task.spawn(function()

@@ -32,15 +32,12 @@ Config.Sounds = {
 	BooksFall = "rbxassetid://129560417703721", -- a pile of notebooks toppling off the study desk
 	RadioStatic = "rbxassetid://102275371673679", -- an old valve radio between stations (also the loud burst on a wrong station)
 	RadioSong = "rbxassetid://136802398268885", -- her song on the radio (looped; an old film-song style tune, original)
-	Thunder = "rbxassetid://75146351969614", -- a long roll of thunder (the washing routine: rain is coming)
-	Rain = "rbxassetid://123280008756933", -- heavy rain on the balcony (looped)
+	Thunder = "rbxassetid://75146351969614", -- a crack and a long roll of thunder (the storm, and the washing routine's warning)
+	Rain = "rbxassetid://123280008756933", -- heavy rain (looped): the storm all night, and the washing routine's downpour
 	IntercomBuzz = "rbxassetid://108350858525995", -- the flat's old intercom buzzer
 	KnobTurn = "rbxassetid://75965062413682", -- a stiff knob clicked round (the TV's tracking knob, the radio dial)
-	TapeRewind = "", -- clocks ticking backwards: a hunt starts in 5 seconds
-	Gasp = "", -- you ran out of breath in a hiding spot
-	HandReach = "", -- her hand reaching into your hiding spot
-	MilkPour = "", -- pouring milk inside the tape (looped)
-	TapeInsert = "", -- VHS title card at the start of a tape
+	Gasp = "", -- you ran out of breath in a hiding spot (assets/audio/gasp.ogg)
+	HandReach = "", -- her hand reaching into your hiding spot (assets/audio/hand_reach.ogg)
 }
 
 Config.Audio = {
@@ -48,73 +45,6 @@ Config.Audio = {
 	-- ~0.5 s loading gap (SoundUtil.preloadAll). Longer ones (the ambient drone, rain, the
 	-- radio song) are loops where that gap does not matter.
 	KeepLoadedMaxSeconds = 6,
-}
-
--- TAPES (a "tape" is one night of the story) -------------------------------
-Config.Tape = {
-	Number = 1, -- which tape is playing. Set to 2 to test Tape 2 rules (intercom traps)
-	Names = { "HER EVENING", "THE NEIGHBOURS", "LAST TAPE" },
-	CardSeconds = 4, -- how long the VHS title card stays up
-}
-
--- HUNTS: the tape skips, she appears to everyone and chases one player ------
-Config.Hunt = {
-	WarningSeconds = 5, -- clocks tick backwards for this long before a hunt
-	FirstAfterSeconds = 80, -- first hunt this long after she wakes
-	MinGapSeconds = 70, -- time between hunts (random between min and max)
-	MaxGapSeconds = 110,
-	GapPerExtraPlayer = -8, -- each extra player makes hunts this much more often
-	DurationSeconds = 28,
-	Speed = 13,
-	RestSeconds = 20, -- "off air" after a hunt: a breather for the team
-}
-
--- STARE: holding the phone camera on her face makes her notice you ---------
-Config.Stare = {
-	Seconds = 3,
-	MaxDistance = 45,
-	ConeDegrees = 12, -- how close to the middle of your screen she must be
-	CooldownSeconds = 10,
-}
-
--- HOLD BREATH: when she searches your hiding spot ------------------------------
-Config.Breath = {
-	MaxSeconds = 5, -- how long you can hold your breath
-	RecoverPerSecond = 2, -- breath back per second while you breathe
-	ReachSeconds = 3, -- her hand stays in this long
-	GapSeconds = 1.3, -- pause between reaches: breathe now!
-	ReactSeconds = 0.6, -- time to start holding after her hand comes in
-	Reaches = 2, -- normal search
-	ExtractReaches = 3, -- she SAW you hide
-	SearchChance = 0.5, -- chance she checks an occupied hiding spot near a noise
-}
-
--- TAKEN: caught players go into the tape and pour her milk -------------------
-Config.Taken = {
-	RewindHoldSeconds = 5, -- hold at the Hall TV to bring a friend back
-	RewindFastSeconds = 2, -- ...if they finished their chore in the tape
-	RewindNoise = 60, -- rewinding is LOUD
-	CupsNeeded = 3, -- full tumblers to finish the chore
-	PourPerSecond = 38, -- % of a tumbler per second while pouring
-	LineMin = 82, -- stop pouring between these two marks
-	LineMax = 98,
-	ValliStartDistance = 10, -- studs behind you when you arrive
-	ValliTouchDistance = 2.2,
-	ValliCreepPerSecond = 0.28,
-	SpillStep = 2.5, -- a spill brings her this much closer
-	GraceSeconds = 3, -- after a rewind, she can't take you again for this long
-}
-
--- INTERCOM (Routines/Intercom.luau has the timing; this is what the voice says) --
-Config.Intercom = {
-	TrapChance = { 0, 0.35, 0.5 }, -- per tape: chance his advice sends you to HER room instead of away
-}
-
--- NO LOOK BACK (for the Tape 3 run; turned on by GameState "RunDir") ----------
-Config.NoLookBack = {
-	MaxAngleDegrees = 100, -- looking further back than this = looking back
-	GraceSeconds = 0.35,
-	TakeSeconds = 1.5, -- keep looking back this long and she takes you
 }
 
 -- NIGHT CLOCK -----------------------------------------------------------
@@ -181,9 +111,12 @@ Config.Lobby = {
 	-- the lobby is third person (the game's StarterPlayer camera is locked first person)
 	CameraMinZoom = 4,
 	CameraMaxZoom = 18,
-	-- the ground floor (Map.Lobby): Lighting and the lights Lobby.luau adds there
+	-- the ground floor (Map.Lobby): Lighting and the lights Lobby.luau adds there. A storm evening:
+	-- little light from the sky, the tube lights and street lamps do the work.
+	Brightness = 0.6,
+	FogDensity = 0.34,
 	Ambient = Color3.fromRGB(78, 80, 94),
-	OutdoorAmbient = Color3.fromRGB(80, 84, 104),
+	OutdoorAmbient = Color3.fromRGB(66, 72, 94),
 	TubeBrightness = 3,
 	TubeRange = 24,
 	StreetLampBrightness = 2.5,
@@ -215,6 +148,103 @@ Config.Shaders = {
 	},
 }
 
+-- THE STORM (client: ClientModules/Weather.luau; the sky: server Modules/Storm.luau) ----------
+-- It rains all night, in the lobby and in the game. Where it rains is in the map (Map.Weather,
+-- tools/stormmap.py). When lightning strikes is worked out from the server's clock
+-- (Shared/StormClock.luau), so every player sees and hears the same strike.
+Config.Storm = {
+	RainNearImage = "rbxassetid://104613147434865", -- assets/textures/Flat404RainNear.png (2x2 frames)
+	RainFarImage = "rbxassetid://82740033965124", -- assets/textures/Flat404RainFar.png (2x2 frames)
+	RippleImage = "rbxassetid://110443101973014", -- assets/textures/Flat404Ripple.png
+	MistImage = "rbxasset://textures/particles/smoke_main.dds",
+	DropletImage = "rbxasset://textures/particles/sparkles_main.dds",
+
+	GroundLevelY = -40, -- weather boxes below this belong to the lobby, the ones above to the flat
+	NearViewDistance = 95, -- studs from the camera to a box: further away it is switched off
+	FarViewDistance = 170,
+	CheckSeconds = 0.5, -- how often the boxes are switched on and off
+	WindDegrees = 7, -- the rain's slant, towards +Z (south)
+	RainColor = Color3.fromRGB(206, 212, 222),
+	RainLightInfluence = 0.2, -- 1 = rain is only seen where a lamp lights it
+	RainLightEmission = 0.6,
+	StreakRotation = 90, -- the images' streaks run up; this turns them along the fall
+	-- Density = particles alive per 1000 cubic studs of a box; Size in studs (one particle of the
+	-- Near image carries 3-4 streaks, one of the Far image about 17).
+	Near = { Speed = 85, Size = 2.6, Density = 14, MaxRate = 700, Transparency = 0.42 },
+	Far = { Speed = 78, Size = 10, Density = 1.4, MaxRate = 420, Transparency = 0.46 },
+	Drip = { PerStud = 3, MaxRate = 280, Gravity = 80, Size = 1.3, Transparency = 0.38 }, -- drops off an edge
+	Splash = { PerArea = 0.3, MaxRate = 170, RingSize = 1.0, RingTransparency = 0.4, DropletSize = 0.1 },
+	Mist = { PerVolume = 0.004, MinRate = 3, MaxRate = 16, Size = 8, Transparency = 0.93, Color = Color3.fromRGB(150, 160, 182) },
+	WetReflectance = 0.22, -- the rain-wet floor at the corridor's ends (Structure.WetFloor)
+	PuddleReflectance = 0.5,
+
+	-- Sound: the rain is heard from the map's RainSound points, and as a dull drumming on the
+	-- roof everywhere (quiet, so her anklets still carry; the washing routine's downpour covers them).
+	RainVolume = 0.36,
+	RainRollOffMin = 9,
+	RainRollOffMax = 80,
+	RoofVolume = { Lobby = 0.1, Game = 0.13 },
+	RoofPitch = 0.8,
+
+	Thunder = {
+		SlotSeconds = 7, -- time is cut into slots this long: each has at most one strike
+		StrikeChance = 0.42, -- so lightning comes about every 17 seconds
+		-- Weight = how common; Delay = seconds between the flash and its thunder; Flash = how
+		-- bright (0-1); Bolt = studs from the building to the bolt (nil = sheet lightning in the clouds).
+		Kinds = {
+			{ Name = "Near", Weight = 2, DelayMin = 0.2, DelayMax = 0.55, Volume = 1, PitchMin = 0.95, PitchMax = 1.08, Flash = 1, BoltMin = 170, BoltMax = 260 },
+			{ Name = "Mid", Weight = 4, DelayMin = 1.1, DelayMax = 2.3, Volume = 0.6, PitchMin = 0.8, PitchMax = 0.92, Flash = 0.6, BoltMin = 300, BoltMax = 420 },
+			{ Name = "Far", Weight = 5, DelayMin = 2.8, DelayMax = 5, Volume = 0.32, PitchMin = 0.62, PitchMax = 0.75, Flash = 0.3 },
+		},
+	},
+	-- A flash at full strength. The Flash plates in Map.Weather shine in through the openings.
+	Flash = {
+		OutdoorAmbient = Color3.fromRGB(170, 185, 225),
+		Brightness = 3, -- added to Lighting.Brightness
+		Exposure = 0.1, -- added to Lighting.ExposureCompensation
+		AtmosphereColor = Color3.fromRGB(150, 165, 205),
+		AtmosphereDecay = Color3.fromRGB(96, 106, 140),
+		ClearHaze = 0.35, -- the haze thins by this share, so for a moment the far city shows
+		CloudColor = Color3.fromRGB(190, 200, 230),
+		LightColor = Color3.fromRGB(205, 218, 255),
+		LightBrightness = 2.4,
+		LightRange = 60,
+		LightAngle = 110,
+		LightDistance = 150, -- only plates this close to the camera light up
+		RainGlow = 2.5, -- the rain itself lights up
+		-- Reduce flashes: one slow swell instead of the flicker, and no bolt
+		ReducedStrength = 0.4,
+		ReducedRiseSeconds = 0.6,
+		ReducedFallSeconds = 1.6,
+	},
+	Bolt = {
+		Height = 300, -- studs above the street
+		Segments = 13,
+		Jitter = 0.14, -- sideways kinks, as a share of a segment's length
+		Thickness = 2.4,
+		Color = Color3.fromRGB(228, 234, 255),
+	},
+	-- The sky (server, Modules/Storm.luau): heavy cloud, no stars or moon. The haze (Atmosphere) is
+	-- what the eye reads as the night sky: black haze = a black hole past the grilles, so it is a
+	-- dull storm blue, the same in the lobby and the game.
+	Clouds = { Cover = 0.92, Density = 0.85, Color = Color3.fromRGB(44, 48, 60) },
+	Sky = {
+		Lobby = { HazeColor = Color3.fromRGB(104, 112, 138), HazeDecay = Color3.fromRGB(64, 70, 90) }, -- the dusk there is brighter
+		Game = { HazeColor = Color3.fromRGB(150, 160, 190), HazeDecay = Color3.fromRGB(96, 104, 130) },
+	},
+}
+
+-- OPENING FILM (client: ClientModules/Cutscene.luau) ----------------------
+-- Plays when a room's first night starts, over the quiet minute before the TV event. The shots,
+-- captions and cues are in Cutscene.luau ("THE EDIT"); these are the knobs.
+Config.Cutscene = {
+	Enabled = true, -- false: the first night starts without the film
+	SkipAfterSeconds = 1.5, -- the SKIP button (and Enter / gamepad B) works from here on
+	BarHeight = 0.11, -- the two black bars: each this share of the screen's height
+	TypeLettersPerSecond = 34, -- how fast a caption types itself in
+	HandheldDegrees = 0.5, -- how far the "held" camera drifts
+}
+
 -- PLAYER ----------------------------------------------------------------
 Config.Player = {
 	WalkSpeed = 10,
@@ -223,8 +253,28 @@ Config.Player = {
 	CarryWalkSpeed = 6, -- speed while carrying something in both hands (the brass pot); no running
 	StaminaSeconds = 5, -- how long you can sprint from full
 	StaminaRegenPerSecond = 0.6, -- fraction of seconds regained per second
-	ReviveHoldSeconds = 3,
-	ReviveHoldToleranceSeconds = 0.35, -- server allows this much network slack on the hold
+	ReviveWindowSeconds = 15, -- everyone dead: seconds left to press Revive before the night is lost
+	ReviveGraceSeconds = 3, -- seconds of invulnerability after reviving
+	ReviveProductId = 0, -- Robux Developer Product id, set later
+}
+
+-- HOLD BREATH: when she searches your hiding spot (server Hide.search, client Breath.luau) --
+-- Her hand reaches in a few times. While it is in, hold your breath (Space / A / the button);
+-- between reaches, let go and breathe. Run out of breath, or breathe with her hand in: caught.
+Config.Breath = {
+	MaxSeconds = 5, -- how long you can hold your breath
+	RecoverPerSecond = 2, -- breath back per second while you breathe
+	ReachSeconds = 3, -- her hand stays in this long
+	GapSeconds = 1.3, -- pause between reaches: breathe now!
+	WarnSeconds = 1.2, -- she is at your spot: this long to get ready before her hand first comes in
+	ReactSeconds = 0.6, -- time to start holding after her hand comes in...
+	PingSlackMaxSeconds = 0.4, -- ...plus the player's own network delay, up to this much
+	Reaches = 2, -- she checks a spot near a noise: this many reaches
+	ExtractReaches = 3, -- she SAW you hide: this many reaches
+	SearchChance = 0.5, -- chance she checks an occupied hiding spot she walks up to (after a noise)
+	SearchCooldownSeconds = 15, -- at least this long between two noise searches
+	SearchRadius = 9, -- studs: a hiding spot this close to where she stops counts as "near"
+	StandSeconds = 1.6, -- she stands right outside your spot (you see her feet) before the first reach
 }
 
 -- POOJA LAMP ------------------------------------------------------------
@@ -314,6 +364,18 @@ Config.Ghost = {
 		Lunge = {
 			EaseIn = 9,
 			HeadPitch = -10,
+		},
+		-- Searching your hiding spot (BrainState "Search"): she bends over it and her head drops to look in.
+		Search = {
+			ChestPitch = -35, -- degrees, negative = bends forward
+			HeadPitch = -25,
+			EaseSpeed = 1.5, -- share of the bend per second
+			-- her hand feels around your spot: it sweeps side to side and pats down (studs, per second)
+			SweepSpeed = 2.4,
+			SweepWidth = 1.3,
+			SweepDepth = 0.7,
+			PatHeight = 0.5,
+			WristDegrees = 30, -- her wrist twists and claws while she searches
 		},
 	},
 	SightRange = 38,
@@ -424,12 +486,13 @@ Config.Routines = {
 		HoldSeconds = 0.8, -- kneel and draw to the next dot
 		PromptDistance = 4.5, -- from the standing character's middle (3 studs up) to the dot on the floor
 	},
-	-- Bring in the washing (Balcony): five clothes on the line, rain is coming.
+	-- Bring in the washing (Balcony): five clothes on the line under the sunshade; the wind will
+	-- turn and blow the storm's rain in on them.
 	Washing = {
 		ThunderAfterMin = 25, -- seconds after the serial ends
 		ThunderAfterMax = 60,
-		RainAfterThunder = 50, -- the thunder warns this long before the rain
-		RainLastsSeconds = 150, -- the rain covers her anklets while it lasts
+		RainAfterThunder = 50, -- the thunder warns this long before the downpour
+		RainLastsSeconds = 150, -- the downpour covers her anklets while it lasts
 		SoakedHoldSeconds = 2.5, -- a soaked cloth must be wrung out first
 	},
 	-- Garland the photo (Balcony -> Paati's room): pick jasmine, string it to a steady beat, hang it.
@@ -439,16 +502,6 @@ Config.Routines = {
 		MinGapSeconds = 0.45, -- faster than this between taps: the thread knots
 		MaxGapSeconds = 1.8, -- slower: the garland is started again
 		HangHoldSeconds = 2,
-	},
-	-- Answer the intercom (Hall, front door): be there when it buzzes, hold the button.
-	Intercom = {
-		FirstBuzzMin = 35, -- seconds after the serial ends
-		FirstBuzzMax = 100,
-		BuzzSeconds = 20, -- how long it keeps buzzing
-		NoiseEverySeconds = 2, -- she hears every buzz
-		AnswerHoldSeconds = 8,
-		RebuzzMin = 45, -- missed: it buzzes again after this long
-		RebuzzMax = 75,
 	},
 	-- Fix the picture (Hall TV): the picture tears, and the phone camera shows only static until
 	-- someone holds the tracking knob.
@@ -505,6 +558,12 @@ Config.Noise = {
 	RadioBurst = 42, -- a wrong station: a loud burst of static
 	IntercomBuzz = 45, -- every buzz
 	KnobTurn = 8, -- the TV's tracking knob
+}
+
+-- ADMIN PANEL (server Admin.luau, client AdminPanel.luau) ---------------
+Config.Admin = {
+	UserIds = {}, -- Roblox user ids allowed in live servers
+	AllowInStudio = true,
 }
 
 return Config

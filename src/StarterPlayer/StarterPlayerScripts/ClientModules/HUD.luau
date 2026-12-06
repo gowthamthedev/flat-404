@@ -2,14 +2,20 @@
 -- Reads ReplicatedStorage.GameState attributes (written by the server)
 -- and shows: clock, objectives, team items, messages, battery/stamina,
 -- big title screens, and the "caught" / "hiding" overlays.
--- Also the "Reduce flashes" toggle under the clock (the server keeps the choice: Settings.luau)
--- and the LOBBY button under it (tap twice: back down to the lobby, Party.luau).
+-- Style (from the reference video): no panels, just quiet text on the dark scene. One handwritten
+-- objective line top middle (J / tap for the full list), subtitles bottom middle, a thin stamina line.
+-- MENU (top right) holds "Reduce flashes" (the server keeps the choice: Settings.luau)
+-- and "Back to lobby" (tap twice: back down to the lobby, Party.luau).
 
 local GuiService = game:GetService("GuiService")
+local MarketplaceService = game:GetService("MarketplaceService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TextService = game:GetService("TextService")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
+
+local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
 
 local player = Players.LocalPlayer
 local gameState = ReplicatedStorage:WaitForChild("GameState")
@@ -19,32 +25,42 @@ local HUD = {}
 local gui: ScreenGui
 local clockLabel: TextLabel
 local objectiveLabel: TextLabel
+local objectiveList: TextLabel
 local itemsLabel: TextLabel
 local messageLabel: TextLabel
+local messageBox: CanvasGroup
+local controlsHint: TextLabel
 local titleLabel: TextLabel
 local subtitleLabel: TextLabel
 local titleBackdrop: Frame
 local batteryFill: Frame
 local batteryText: TextLabel
 local staminaFill: Frame
+local staminaBack: Frame
 local downedOverlay: Frame
+local reviveButton: TextButton
+local reviveCountdownLabel: TextLabel
 local hiddenOverlay: Frame
+local hiddenHint: TextLabel
 local vignette: Frame
 local flashButton: TextButton
 local lobbyButton: TextButton
-
-local tapeLabel: TextLabel
-local clockOverride: string? = nil
 
 local messageToken = 0
 local messageTween: Tween? = nil
 
 local PANEL_MARGIN, PANEL_GAP = 20, 8
-local OBJECTIVES_WIDTH, MIN_SIDE_BY_SIDE_OBJECTIVES_WIDTH = 340, 250
-local CLOCK_WIDTH, COMPACT_CLOCK_WIDTH, CLOCK_HEIGHT = 190, 172, 64
-local BARS_WIDTH, BARS_HEIGHT = 240, 58
-local HINT_WIDTH, MIN_HINT_COLUMN_WIDTH = 420, 180
+local OBJECTIVE_WIDTH, MIN_OBJECTIVE_WIDTH = 560, 240
+local CLOCK_WIDTH, CLOCK_HEIGHT = 170, 44
+local BARS_WIDTH, BARS_HEIGHT = 200, 24
+local HINT_WIDTH = 520
+local MENU_WIDTH = 190
 local TOGGLE_HEIGHT = 40 -- tall enough to tap on a phone
+local HAND_FONT = Enum.Font.Kalam -- handwritten, like a note to yourself
+local MESSAGE_FONT, MESSAGE_TEXT_SIZE, MESSAGE_MAX_WIDTH = Enum.Font.GothamMedium, 17, 560
+local LIST_KEY = Enum.KeyCode.J
+local LIST_SHOW_SECONDS = 6
+local HINT_SECONDS = 40
 
 local function gamepadButtonName(keyCode: Enum.KeyCode): string
 	local name = UserInputService:GetStringForKeyCode(keyCode)
@@ -66,7 +82,7 @@ local function corner(parent: Instance, radius: number)
 	make("UICorner", { CornerRadius = UDim.new(0, radius) }, parent)
 end
 
-function HUD.formatClock(minutes: number): string
+local function formatClock(minutes: number): string
 	local h24 = math.floor(minutes / 60) % 24
 	local m = minutes % 60
 	local suffix = if h24 >= 12 then "PM" else "AM"
@@ -79,14 +95,6 @@ end
 
 -- PUBLIC -----------------------------------------------------------------
 
--- While set, the clock shows this text instead of the real time (the clocks
--- run backwards before a hunt). nil = back to normal.
-function HUD.setClockOverride(text: string?)
-	clockOverride = text
-	clockLabel.Text = text or HUD.formatClock(gameState:GetAttribute("Clock") or 0)
-	clockLabel.TextColor3 = if text then Color3.fromRGB(255, 90, 90) else Color3.fromRGB(240, 240, 245)
-end
-
 function HUD.getGui(): ScreenGui
 	return gui
 end
@@ -98,13 +106,16 @@ function HUD.setBattery(fraction: number, active: boolean)
 	elseif fraction <= 0.5 then
 		batteryFill.BackgroundColor3 = Color3.fromRGB(235, 185, 70)
 	else
-		batteryFill.BackgroundColor3 = Color3.fromRGB(120, 215, 140)
+		batteryFill.BackgroundColor3 = Color3.fromRGB(225, 225, 230)
 	end
-	batteryText.Text = string.format("PHONE %d%%%s", math.floor(fraction * 100 + 0.5), if active then "  ON" else "")
+	batteryText.Text = string.format("phone %d%%%s", math.floor(fraction * 100 + 0.5), if active then "  ·  torch on" else "")
+	batteryText.TextTransparency = if active or fraction <= 0.5 then 0.15 else 0.5
 end
 
+-- Stamina: a thin white line at the bottom middle, only while you are not fully rested.
 function HUD.setStamina(fraction: number)
 	staminaFill.Size = UDim2.fromScale(math.clamp(fraction, 0, 1), 1)
+	staminaBack.Visible = fraction < 0.99
 end
 
 -- Red/black edge vignette; 0 = none, 1 = strong (used when she is close)
@@ -117,6 +128,7 @@ function HUD.setFear(amount: number)
 	end
 end
 
+-- Messages show like film subtitles: small white text on a soft dark box, bottom middle.
 function HUD.notify(text: string, style: string?)
 	messageToken += 1
 	local token = messageToken
@@ -124,20 +136,141 @@ function HUD.notify(text: string, style: string?)
 		messageTween:Cancel()
 		messageTween = nil
 	end
+	local maxWidth = math.min(MESSAGE_MAX_WIDTH, math.max(200, gui.AbsoluteSize.X - 80))
+	local size = TextService:GetTextSize(text, MESSAGE_TEXT_SIZE, MESSAGE_FONT, Vector2.new(maxWidth, 400))
+	messageBox.Size = UDim2.fromOffset(size.X + 28, size.Y + 14)
 	messageLabel.Text = text
 	messageLabel.TextColor3 = if style == "scare"
-		then Color3.fromRGB(255, 90, 90)
-		elseif style == "warn" then Color3.fromRGB(255, 210, 120)
-		else Color3.fromRGB(235, 235, 240)
-	messageLabel.TextTransparency = 0
-	messageLabel.TextStrokeTransparency = 0.4
+		then Color3.fromRGB(255, 110, 110)
+		elseif style == "warn" then Color3.fromRGB(255, 215, 140)
+		else Color3.fromRGB(240, 240, 244)
+	messageBox.GroupTransparency = 0
+	messageBox.Visible = true
 	task.delay(4.5, function()
 		if token == messageToken then
-			local info = TweenInfo.new(0.8)
-			messageTween = TweenService:Create(messageLabel, info, { TextTransparency = 1, TextStrokeTransparency = 1 })
+			messageTween = TweenService:Create(messageBox, TweenInfo.new(0.8), { GroupTransparency = 1 })
 			messageTween:Play()
 		end
 	end)
+end
+
+-- OBJECTIVES -------------------------------------------------------------------
+-- The server sends one text: "[x] done task", "[  ] task to do", and plain note lines.
+-- On screen: only the task you should do next, one handwritten line at the top middle
+-- (like a note to yourself). The whole list shows for a few seconds when it changes,
+-- and while you hold J (or tap the line on a phone).
+
+local function escape(text: string): string
+	return (string.gsub(string.gsub(string.gsub(text, "&", "&amp;"), "<", "&lt;"), ">", "&gt;"))
+end
+
+type Task = { label: string, done: boolean }
+
+local function parseObjective(text: string): ({ Task }, { string })
+	local tasks: { Task } = {}
+	local notes: { string } = {}
+	for _, line in string.split(text, "\n") do
+		local doneLabel = string.match(line, "^%[[xX]%]%s*(.+)$")
+		local todoLabel = string.match(line, "^%[%s*%]%s*(.+)$")
+		if doneLabel then
+			table.insert(tasks, { label = doneLabel, done = true })
+		elseif todoLabel then
+			table.insert(tasks, { label = todoLabel, done = false })
+		elseif string.match(line, "%S") then
+			table.insert(notes, line)
+		end
+	end
+	return tasks, notes
+end
+
+local lastObjectiveText = ""
+local lastMainLabel: string? = nil
+local strikeToken = 0
+local listShownUntil = 0
+local listHeld = false
+local listShown = false
+
+local function setListShown(shown: boolean)
+	if shown == listShown then
+		return
+	end
+	listShown = shown
+	local goal = if shown then 0 else 1
+	TweenService:Create(objectiveList, TweenInfo.new(if shown then 0.25 else 0.6), {
+		TextTransparency = goal,
+		TextStrokeTransparency = if shown then 0.6 else 1,
+	}):Play()
+end
+
+local function refreshObjective()
+	local text = gameState:GetAttribute("Objective") or ""
+	if text == lastObjectiveText then
+		return
+	end
+	lastObjectiveText = text
+	local tasks, notes = parseObjective(text)
+
+	local doneCount, nextTask = 0, nil
+	for _, t in tasks do
+		if t.done then
+			doneCount += 1
+		elseif not nextTask then
+			nextTask = t
+		end
+	end
+
+	local main: string
+	if nextTask then
+		main = escape(nextTask.label)
+	elseif #tasks > 0 then
+		main = "Everything is done. Get through the night."
+	else
+		main = escape(notes[1] or "")
+	end
+	local counter = if #tasks > 1
+		then string.format('<font color="#9b9ba3" size="17">  (%d/%d)</font>', doneCount, #tasks)
+		else ""
+
+	-- the task you just finished gets struck through for a moment before the next one shows
+	local finished = false
+	if lastMainLabel then
+		for _, t in tasks do
+			if t.done and t.label == lastMainLabel then
+				finished = true
+			end
+		end
+	end
+	strikeToken += 1
+	local token = strikeToken
+	if finished and lastMainLabel then
+		objectiveLabel.Text = "<s>" .. escape(lastMainLabel) .. "</s>" .. counter
+		task.delay(1.6, function()
+			if token == strikeToken then
+				objectiveLabel.Text = main .. counter
+			end
+		end)
+	else
+		objectiveLabel.Text = main .. counter
+	end
+	lastMainLabel = if nextTask then nextTask.label else nil
+
+	local rows = {}
+	for _, t in tasks do
+		if t.done then
+			table.insert(rows, '<font color="#85858d"><s>' .. escape(t.label) .. "</s></font>")
+		elseif t ~= nextTask then -- the next task is already the big line above
+			table.insert(rows, escape(t.label))
+		end
+	end
+	for _, n in notes do
+		if not (#tasks == 0 and n == notes[1]) then
+			table.insert(rows, '<font color="#a3a3ab" size="16">' .. escape(n) .. "</font>")
+		end
+	end
+	objectiveList.Text = table.concat(rows, "\n")
+	if text ~= "" then
+		listShownUntil = os.clock() + LIST_SHOW_SECONDS
+	end
 end
 
 -- BUILD --------------------------------------------------------------------
@@ -177,195 +310,265 @@ local function build()
 		}, edge)
 	end
 
-	-- Position the panels in the core UI safe area while the overlays fill the HUD.
+	-- Everything sits inside the core UI safe area (layoutPanels() below). No boxes or panels:
+	-- just text with a soft shadow on the dark scene, like a film.
 	local panelArea: Frame = make("Frame", {
 		Name = "PanelArea",
 		BackgroundTransparency = 1,
 	}, gui)
 
-	-- Clock (top right)
-	local clockBox = make("Frame", {
-		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.fromScale(1, 0),
-		BackgroundColor3 = Color3.fromRGB(10, 10, 14),
-		BackgroundTransparency = 0.35,
-	}, panelArea)
-	corner(clockBox, 8)
-	clockLabel = make("TextLabel", {
-		Size = UDim2.new(1, 0, 0, 40),
-		BackgroundTransparency = 1,
-		Font = Enum.Font.SpecialElite,
-		TextSize = 30,
-		TextColor3 = Color3.fromRGB(240, 240, 245),
-		Text = "8:45 PM",
-	}, clockBox)
-	tapeLabel = make("TextLabel", {
-		Size = UDim2.new(1, 0, 0, 20),
-		Position = UDim2.fromOffset(0, 40),
-		BackgroundTransparency = 1,
-		Font = Enum.Font.GothamBold,
-		TextSize = 14,
-		TextColor3 = Color3.fromRGB(200, 80, 80),
-		Text = "TAPE 1 - HER EVENING",
-	}, clockBox)
-
-	-- Reduce flashes toggle (under the clock). Parented to the ScreenGui itself, above the title
-	-- screen, so it can be changed before a night starts; layoutPanels() places it.
-	flashButton = make("TextButton", {
-		Name = "ReduceFlashesToggle",
-		AnchorPoint = Vector2.new(1, 0),
-		BackgroundColor3 = Color3.fromRGB(10, 10, 14),
-		BackgroundTransparency = 0.35,
-		AutoButtonColor = true,
-		Font = Enum.Font.GothamBold,
-		TextSize = 14,
-		TextColor3 = Color3.fromRGB(235, 235, 240),
-		Text = "Reduce flashes: OFF",
-		ZIndex = 10,
-	}, gui)
-	corner(flashButton, 8)
-	lobbyButton = make("TextButton", {
-		Name = "LobbyButton",
-		AnchorPoint = Vector2.new(1, 0),
-		BackgroundColor3 = Color3.fromRGB(10, 10, 14),
-		BackgroundTransparency = 0.35,
-		AutoButtonColor = true,
-		Font = Enum.Font.GothamBold,
-		TextSize = 14,
-		TextColor3 = Color3.fromRGB(235, 235, 240),
-		Text = "LOBBY",
-		ZIndex = 10,
-	}, gui)
-	corner(lobbyButton, 8)
-
-	-- Objectives (top left)
-	local objBox = make("Frame", {
+	-- Objective (top middle): the next task, handwritten. Tap it (or hold J) for the whole list.
+	local objFrame = make("TextButton", {
+		Name = "Objective",
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.fromScale(0.5, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
-		BackgroundColor3 = Color3.fromRGB(10, 10, 14),
-		BackgroundTransparency = 0.35,
+		BackgroundTransparency = 1,
+		AutoButtonColor = false,
+		Text = "",
+		Selectable = false,
 	}, panelArea)
-	corner(objBox, 8)
-	make("UIPadding", {
-		PaddingLeft = UDim.new(0, 12),
-		PaddingRight = UDim.new(0, 12),
-		PaddingTop = UDim.new(0, 8),
-		PaddingBottom = UDim.new(0, 4),
-	}, objBox)
 	make("UIListLayout", {
-		Padding = UDim.new(0, 2),
+		Padding = UDim.new(0, 4),
+		HorizontalAlignment = Enum.HorizontalAlignment.Center,
 		SortOrder = Enum.SortOrder.LayoutOrder,
-	}, objBox)
-	make("TextLabel", {
-		Size = UDim2.new(1, 0, 0, 22),
+	}, objFrame)
+	objectiveLabel = make("TextLabel", {
+		Name = "Next",
+		Size = UDim2.fromScale(1, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
 		LayoutOrder = 1,
 		BackgroundTransparency = 1,
-		Font = Enum.Font.GothamBlack,
-		TextSize = 14,
-		TextColor3 = Color3.fromRGB(200, 80, 80),
-		TextXAlignment = Enum.TextXAlignment.Left,
-		Text = "OBJECTIVES",
-	}, objBox)
-	objectiveLabel = make("TextLabel", {
-		Size = UDim2.new(1, 0, 0, 112),
+		Font = HAND_FONT,
+		TextSize = 24,
+		RichText = true,
+		TextWrapped = true,
+		TextColor3 = Color3.fromRGB(240, 240, 244),
+		TextStrokeColor3 = Color3.new(0, 0, 0),
+		TextStrokeTransparency = 0.55,
+		Text = "",
+	}, objFrame)
+	objectiveList = make("TextLabel", {
+		Name = "List",
+		Size = UDim2.fromScale(1, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
 		LayoutOrder = 2,
 		BackgroundTransparency = 1,
-		Font = Enum.Font.Gotham,
-		TextSize = 14,
-		TextColor3 = Color3.fromRGB(230, 230, 235),
-		TextXAlignment = Enum.TextXAlignment.Left,
-		TextYAlignment = Enum.TextYAlignment.Top,
+		Font = HAND_FONT,
+		TextSize = 19,
+		RichText = true,
 		TextWrapped = true,
+		LineHeight = 1.05,
+		TextColor3 = Color3.fromRGB(225, 225, 230),
+		TextStrokeColor3 = Color3.new(0, 0, 0),
+		TextStrokeTransparency = 1,
+		TextTransparency = 1,
 		Text = "",
-	}, objBox)
-	itemsLabel = make("TextLabel", {
-		Size = UDim2.new(1, 0, 0, 20),
-		AutomaticSize = Enum.AutomaticSize.Y,
-		LayoutOrder = 3,
-		BackgroundTransparency = 1,
-		Font = Enum.Font.GothamBold,
-		TextSize = 14,
-		TextColor3 = Color3.fromRGB(235, 200, 110),
-		TextXAlignment = Enum.TextXAlignment.Left,
-		TextWrapped = true,
-		Text = "",
-	}, objBox)
+	}, objFrame)
+	objFrame.Activated:Connect(function()
+		listShownUntil = if listShown then 0 else os.clock() + LIST_SHOW_SECONDS
+	end)
 
-	-- Battery + stamina (bottom left)
+	-- Clock (top right): just the time, quiet, no box
+	local clockBox = make("Frame", {
+		Name = "Clock",
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.fromScale(1, 0),
+		Size = UDim2.fromOffset(CLOCK_WIDTH, CLOCK_HEIGHT),
+		BackgroundTransparency = 1,
+	}, panelArea)
+	clockLabel = make("TextLabel", {
+		Size = UDim2.new(1, 0, 0, 26),
+		BackgroundTransparency = 1,
+		Font = Enum.Font.SpecialElite,
+		TextSize = 24,
+		TextXAlignment = Enum.TextXAlignment.Right,
+		TextColor3 = Color3.fromRGB(235, 235, 240),
+		TextTransparency = 0.1,
+		TextStrokeTransparency = 0.6,
+		Text = "8:45 PM",
+	}, clockBox)
+	make("TextLabel", {
+		Size = UDim2.new(1, 0, 0, 14),
+		Position = UDim2.fromOffset(0, 27),
+		BackgroundTransparency = 1,
+		Font = Enum.Font.GothamMedium,
+		TextSize = 11,
+		TextXAlignment = Enum.TextXAlignment.Right,
+		TextColor3 = Color3.fromRGB(205, 95, 95),
+		TextStrokeTransparency = 0.7,
+		Text = "NIGHT 1  ·  AMAVASAI",
+	}, clockBox)
+	itemsLabel = make("TextLabel", {
+		Size = UDim2.new(1, 0, 0, 14),
+		Position = UDim2.fromOffset(0, CLOCK_HEIGHT + 26 + 8), -- under the MENU button
+		AutomaticSize = Enum.AutomaticSize.Y,
+		BackgroundTransparency = 1,
+		Font = Enum.Font.GothamMedium,
+		TextSize = 12,
+		TextWrapped = true,
+		TextXAlignment = Enum.TextXAlignment.Right,
+		TextYAlignment = Enum.TextYAlignment.Top,
+		TextColor3 = Color3.fromRGB(230, 200, 120),
+		TextStrokeTransparency = 0.7,
+		Text = "",
+	}, clockBox)
+
+	-- MENU (top right, under the clock): Reduce flashes + LOBBY live in here.
+	-- Parented to the ScreenGui itself, above the title screen, so it works before a night starts.
+	local menuButton = make("TextButton", {
+		Name = "MenuButton",
+		AnchorPoint = Vector2.new(1, 0),
+		Size = UDim2.fromOffset(64, 26),
+		BackgroundColor3 = Color3.new(0, 0, 0),
+		BackgroundTransparency = 0.55,
+		AutoButtonColor = true,
+		Font = Enum.Font.GothamMedium,
+		TextSize = 12,
+		TextColor3 = Color3.fromRGB(225, 225, 230),
+		Text = "MENU",
+		ZIndex = 10,
+	}, gui)
+	corner(menuButton, 13)
+	local menuFrame = make("Frame", {
+		Name = "Menu",
+		AnchorPoint = Vector2.new(1, 0),
+		Size = UDim2.fromOffset(MENU_WIDTH, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		BackgroundColor3 = Color3.fromRGB(8, 8, 10),
+		BackgroundTransparency = 0.25,
+		Visible = false,
+		ZIndex = 10,
+	}, gui)
+	corner(menuFrame, 8)
+	make("UIPadding", {
+		PaddingLeft = UDim.new(0, 6),
+		PaddingRight = UDim.new(0, 6),
+		PaddingTop = UDim.new(0, 6),
+		PaddingBottom = UDim.new(0, 6),
+	}, menuFrame)
+	make("UIListLayout", { Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder }, menuFrame)
+	local function menuItem(name: string, text: string, order: number): TextButton
+		local b = make("TextButton", {
+			Name = name,
+			Size = UDim2.new(1, 0, 0, TOGGLE_HEIGHT),
+			LayoutOrder = order,
+			BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+			BackgroundTransparency = 0.94,
+			AutoButtonColor = true,
+			Font = Enum.Font.GothamMedium,
+			TextSize = 14,
+			TextColor3 = Color3.fromRGB(235, 235, 240),
+			Text = text,
+			ZIndex = 11,
+		}, menuFrame)
+		corner(b, 6)
+		return b
+	end
+	flashButton = menuItem("ReduceFlashesToggle", "Reduce flashes: OFF", 1)
+	lobbyButton = menuItem("LobbyButton", "Back to lobby", 2)
+	menuButton.Activated:Connect(function()
+		menuFrame.Visible = not menuFrame.Visible
+		menuButton.Text = if menuFrame.Visible then "CLOSE" else "MENU"
+	end)
+
+	-- Phone battery (bottom left): small and quiet, brighter while the torch is on or it runs low
 	local bars = make("Frame", {
+		Name = "Phone",
 		AnchorPoint = Vector2.new(0, 1),
 		Position = UDim2.fromScale(0, 1),
-		BackgroundColor3 = Color3.fromRGB(10, 10, 14),
-		BackgroundTransparency = 0.35,
-	}, panelArea)
-	corner(bars, 8)
-	batteryText = make("TextLabel", {
-		Size = UDim2.new(1, -20, 0, 16),
-		Position = UDim2.fromOffset(10, 6),
+		Size = UDim2.fromOffset(BARS_WIDTH, BARS_HEIGHT),
 		BackgroundTransparency = 1,
-		Font = Enum.Font.GothamBold,
-		TextSize = 14,
+	}, panelArea)
+	batteryText = make("TextLabel", {
+		Size = UDim2.new(1, 0, 0, 14),
+		BackgroundTransparency = 1,
+		Font = Enum.Font.GothamMedium,
+		TextSize = 12,
 		TextColor3 = Color3.fromRGB(230, 230, 235),
+		TextStrokeTransparency = 0.7,
+		TextTransparency = 0.5,
 		TextXAlignment = Enum.TextXAlignment.Left,
-		Text = "PHONE 100%",
+		Text = "phone 100%",
 	}, bars)
 	local batteryBack = make("Frame", {
-		Size = UDim2.new(1, -20, 0, 8),
-		Position = UDim2.fromOffset(10, 24),
-		BackgroundColor3 = Color3.fromRGB(45, 45, 52),
+		Size = UDim2.new(0, 120, 0, 2),
+		Position = UDim2.fromOffset(0, 19),
+		BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+		BackgroundTransparency = 0.8,
 		BorderSizePixel = 0,
 	}, bars)
 	batteryFill = make("Frame", {
 		Size = UDim2.fromScale(1, 1),
-		BackgroundColor3 = Color3.fromRGB(120, 215, 140),
+		BackgroundColor3 = Color3.fromRGB(225, 225, 230),
 		BorderSizePixel = 0,
 	}, batteryBack)
-	local staminaBack = make("Frame", {
-		Size = UDim2.new(1, -20, 0, 5),
-		Position = UDim2.fromOffset(10, 42),
-		BackgroundColor3 = Color3.fromRGB(45, 45, 52),
+
+	-- Stamina (bottom middle): a thin white line, only while you are out of breath from running
+	staminaBack = make("Frame", {
+		Name = "Stamina",
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.new(0.5, 0, 1, -24),
+		Size = UDim2.fromOffset(220, 3),
+		BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+		BackgroundTransparency = 0.8,
 		BorderSizePixel = 0,
-	}, bars)
+		Visible = false,
+		ZIndex = 2,
+	}, gui)
+	corner(staminaBack, 2)
 	staminaFill = make("Frame", {
 		Size = UDim2.fromScale(1, 1),
-		BackgroundColor3 = Color3.fromRGB(140, 170, 235),
+		BackgroundColor3 = Color3.fromRGB(240, 240, 244),
+		BackgroundTransparency = 0.1,
 		BorderSizePixel = 0,
 	}, staminaBack)
+	corner(staminaFill, 2)
 
-	-- Controls hint (bottom right)
-	local controlsHint: TextLabel = make("TextLabel", {
+	-- Controls hint (bottom right): shows at the start of the night, then fades away
+	controlsHint = make("TextLabel", {
 		AnchorPoint = Vector2.new(1, 1),
+		Position = UDim2.fromScale(1, 1),
 		AutomaticSize = Enum.AutomaticSize.Y,
 		BackgroundTransparency = 1,
-		Font = Enum.Font.Gotham,
-		TextSize = 14,
-		TextColor3 = Color3.fromRGB(170, 170, 180),
+		Font = Enum.Font.GothamMedium,
+		TextSize = 12,
+		TextColor3 = Color3.fromRGB(200, 200, 208),
+		TextStrokeTransparency = 0.7,
+		TextTransparency = 1,
 		TextXAlignment = Enum.TextXAlignment.Right,
 		TextWrapped = true,
 		Text = "",
 	}, panelArea)
 
-	-- Centre message
-	messageLabel = make("TextLabel", {
-		Size = UDim2.new(0.7, 0, 0, 60),
-		Position = UDim2.new(0.15, 0, 0.68, 0),
-		BackgroundTransparency = 1,
-		Font = Enum.Font.GothamMedium,
-		TextSize = 20,
-		TextWrapped = true,
-		TextColor3 = Color3.fromRGB(235, 235, 240),
-		TextStrokeColor3 = Color3.new(0, 0, 0),
-		TextTransparency = 1,
-		TextStrokeTransparency = 1,
-		Text = "",
+	-- Messages: subtitles at the bottom middle (HUD.notify)
+	messageBox = make("CanvasGroup", {
+		Name = "Subtitle",
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.new(0.5, 0, 1, -64),
+		BackgroundColor3 = Color3.new(0, 0, 0),
+		BackgroundTransparency = 0.45,
+		GroupTransparency = 1,
+		Visible = false,
 		ZIndex = 5,
 	}, gui)
+	corner(messageBox, 6)
+	messageLabel = make("TextLabel", {
+		Size = UDim2.fromScale(1, 1),
+		BackgroundTransparency = 1,
+		Font = MESSAGE_FONT,
+		TextSize = MESSAGE_TEXT_SIZE,
+		TextWrapped = true,
+		TextColor3 = Color3.fromRGB(240, 240, 244),
+		Text = "",
+		ZIndex = 5,
+	}, messageBox)
 
 	-- Big title screen (intermission / end of night)
 	titleBackdrop = make("Frame", {
 		Size = UDim2.fromScale(1, 1),
 		BackgroundColor3 = Color3.new(0, 0, 0),
-		BackgroundTransparency = 0.25,
+		BackgroundTransparency = 0.15,
 		Visible = false,
 		ZIndex = 8,
 	}, gui)
@@ -383,8 +586,8 @@ local function build()
 		Size = UDim2.new(0.8, 0, 0, 120),
 		Position = UDim2.new(0.1, 0, 0.3, 120),
 		BackgroundTransparency = 1,
-		Font = Enum.Font.SpecialElite,
-		TextSize = 24,
+		Font = HAND_FONT,
+		TextSize = 26,
 		TextWrapped = true,
 		TextColor3 = Color3.fromRGB(230, 230, 230),
 		Text = "",
@@ -397,51 +600,140 @@ local function build()
 		Position = UDim2.new(0.5, 0, 1, -24),
 		BackgroundTransparency = 1,
 		Font = Enum.Font.GothamMedium,
-		TextSize = 16,
+		TextSize = 14,
 		TextWrapped = true,
-		TextColor3 = Color3.fromRGB(200, 200, 205),
-		Text = "Sensitive to flashing light? Turn on \"Reduce flashes\" at the top right.",
+		TextColor3 = Color3.fromRGB(170, 170, 178),
+		Text = "Sensitive to flashing light? Open MENU at the top right and turn on \"Reduce flashes\".",
 		ZIndex = 9,
 	}, titleBackdrop)
 
-	-- Taken overlay: a banner only, the pour minigame (Pour.luau) needs the screen
+	-- Caught overlay
 	downedOverlay = make("Frame", {
-		Size = UDim2.new(1, 0, 0, 70),
-		Position = UDim2.fromScale(0, 0.12),
-		BackgroundColor3 = Color3.new(0, 0, 0),
-		BackgroundTransparency = 0.5,
-		BorderSizePixel = 0,
+		Size = UDim2.fromScale(1, 1),
+		BackgroundColor3 = Color3.fromRGB(45, 0, 0),
+		BackgroundTransparency = 0.4,
 		Visible = false,
 		ZIndex = 6,
 	}, gui)
 	make("TextLabel", {
-		Size = UDim2.fromScale(1, 1),
+		AnchorPoint = Vector2.new(0.5, 0),
+		Size = UDim2.new(0.9, 0, 0, 80),
+		Position = UDim2.new(0.5, 0, 0.3, 0),
 		BackgroundTransparency = 1,
-		Font = Enum.Font.SpecialElite,
-		TextSize = 24,
-		TextColor3 = Color3.fromRGB(235, 235, 235),
-		Text = "You are inside the tape.\nA friend can REWIND you at the Hall TV.",
+		Font = Enum.Font.Creepster,
+		TextSize = 72,
+		TextColor3 = Color3.fromRGB(245, 235, 235),
+		TextStrokeColor3 = Color3.fromRGB(60, 0, 0),
+		TextStrokeTransparency = 0.3,
+		Text = "SHE TOOK YOU",
+		ZIndex = 7,
+	}, downedOverlay)
+	make("TextLabel", {
+		AnchorPoint = Vector2.new(0.5, 0),
+		Size = UDim2.new(0.9, 0, 0, 24),
+		Position = UDim2.new(0.5, 0, 0.3, 84),
+		BackgroundTransparency = 1,
+		Font = Enum.Font.GothamMedium,
+		TextSize = 16,
+		TextWrapped = true,
+		TextColor3 = Color3.fromRGB(235, 210, 210),
+		Text = "You are dead. Press REVIVE to come back.",
+		ZIndex = 7,
+	}, downedOverlay)
+	reviveButton = make("TextButton", {
+		Name = "ReviveButton",
+		AnchorPoint = Vector2.new(0.5, 0),
+		Size = UDim2.fromOffset(200, 48),
+		Position = UDim2.new(0.5, 0, 0.3, 124),
+		BackgroundColor3 = Color3.fromRGB(150, 22, 22),
+		BackgroundTransparency = 0.1,
+		AutoButtonColor = true,
+		Modal = true,
+		Font = Enum.Font.GothamBold,
+		TextSize = 18,
+		TextColor3 = Color3.fromRGB(255, 240, 240),
+		Text = "REVIVE",
+		ZIndex = 8,
+	}, downedOverlay)
+	corner(reviveButton, 24)
+	make("UIStroke", {
+		ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+		Color = Color3.fromRGB(255, 200, 200),
+		Transparency = 0.6,
+		Thickness = 1.5,
+	}, reviveButton)
+	reviveCountdownLabel = make("TextLabel", {
+		AnchorPoint = Vector2.new(0.5, 0),
+		Size = UDim2.new(0.9, 0, 0, 24),
+		Position = UDim2.new(0.5, 0, 0.3, 184),
+		BackgroundTransparency = 1,
+		Font = Enum.Font.GothamMedium,
+		TextSize = 15,
+		TextWrapped = true,
+		TextColor3 = Color3.fromRGB(255, 190, 190),
+		Text = "",
 		ZIndex = 7,
 	}, downedOverlay)
 
-	-- Hiding overlay
+	-- Hiding overlay: darker view, a quiet line and a small "[E] Come out" chip
 	hiddenOverlay = make("Frame", {
 		Size = UDim2.fromScale(1, 1),
 		BackgroundColor3 = Color3.new(0, 0, 0),
-		BackgroundTransparency = 0.3,
+		BackgroundTransparency = 0.55, -- light enough to see her feet when she comes
 		Visible = false,
 		ZIndex = 6,
 	}, gui)
-	make("TextLabel", {
-		Size = UDim2.new(1, 0, 0, 60),
-		Position = UDim2.fromScale(0, 0.8),
+	hiddenHint = make("TextLabel", {
+		AnchorPoint = Vector2.new(0.5, 1),
+		Size = UDim2.new(1, 0, 0, 30),
+		Position = UDim2.new(0.5, 0, 1, -112),
 		BackgroundTransparency = 1,
-		Font = Enum.Font.SpecialElite,
-		TextSize = 22,
-		TextColor3 = Color3.fromRGB(210, 210, 215),
-		Text = "Hiding. If her hand comes in, HOLD YOUR BREATH.\nPress E to come out.",
+		Font = HAND_FONT,
+		TextSize = 24,
+		TextColor3 = Color3.fromRGB(225, 225, 230),
+		TextStrokeTransparency = 0.5,
+		Text = "Hiding. Stay quiet.",
 		ZIndex = 7,
 	}, hiddenOverlay)
+	local leaveButton = make("TextButton", {
+		Name = "LeaveHideButton",
+		AnchorPoint = Vector2.new(0.5, 1),
+		Size = UDim2.fromOffset(150, 36),
+		Position = UDim2.new(0.5, 0, 1, -64),
+		BackgroundColor3 = Color3.new(0, 0, 0),
+		BackgroundTransparency = 0.45,
+		Modal = true,
+		Font = Enum.Font.GothamMedium,
+		TextSize = 15,
+		TextColor3 = Color3.fromRGB(235, 235, 240),
+		Text = "[E]  Come out",
+		ZIndex = 8,
+	}, hiddenOverlay)
+	corner(leaveButton, 18)
+	make("UIStroke", {
+		ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+		Color = Color3.new(1, 1, 1),
+		Transparency = 0.75,
+		Thickness = 1,
+	}, leaveButton)
+	-- COME OUT button, or E anywhere while hidden (the Leave prompt only shows while you look at the spot)
+	local leaveHide = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("LeaveHide") :: RemoteEvent
+	leaveButton.Activated:Connect(function()
+		leaveHide:FireServer()
+	end)
+	UserInputService.InputBegan:Connect(function(input, processed)
+		if not processed and input.KeyCode == Enum.KeyCode.E and player:GetAttribute("Hidden") == true then
+			leaveHide:FireServer()
+		end
+		if not processed and input.KeyCode == LIST_KEY then
+			listHeld = true
+		end
+	end)
+	UserInputService.InputEnded:Connect(function(input)
+		if input.KeyCode == LIST_KEY then
+			listHeld = false
+		end
+	end)
 
 	local function layoutPanels()
 		-- Both rectangles share an origin, so subtracting them accounts for device insets once.
@@ -453,27 +745,16 @@ local function build()
 		panelArea.Position = UDim2.fromOffset(topLeft.X + PANEL_MARGIN, topLeft.Y + PANEL_GAP)
 		panelArea.Size = UDim2.fromOffset(width, height)
 
-		local clockWidth = if width >= OBJECTIVES_WIDTH + CLOCK_WIDTH + PANEL_GAP
-			then CLOCK_WIDTH
-			else COMPACT_CLOCK_WIDTH
-		local stacked = width < MIN_SIDE_BY_SIDE_OBJECTIVES_WIDTH + clockWidth + PANEL_GAP
-		local objectivesWidth = if stacked then width else width - clockWidth - PANEL_GAP
-		clockBox.Size = UDim2.fromOffset(math.min(clockWidth, width), CLOCK_HEIGHT)
-		local toggleTop = CLOCK_HEIGHT + PANEL_GAP
-		flashButton.Size = UDim2.fromOffset(math.min(clockWidth, width), TOGGLE_HEIGHT)
-		flashButton.Position = UDim2.fromOffset(topLeft.X + PANEL_MARGIN + width, topLeft.Y + PANEL_GAP + toggleTop)
-		local lobbyTop = toggleTop + TOGGLE_HEIGHT + PANEL_GAP
-		lobbyButton.Size = UDim2.fromOffset(math.min(clockWidth, width), TOGGLE_HEIGHT)
-		lobbyButton.Position = UDim2.fromOffset(topLeft.X + PANEL_MARGIN + width, topLeft.Y + PANEL_GAP + lobbyTop)
-		objBox.Size = UDim2.fromOffset(math.min(OBJECTIVES_WIDTH, objectivesWidth), 0)
-		objBox.Position = UDim2.fromOffset(0, if stacked then lobbyTop + TOGGLE_HEIGHT + PANEL_GAP else 0)
+		-- the objective stays clear of the clock on the right (and of the same space on the left)
+		local objWidth = math.max(MIN_OBJECTIVE_WIDTH, math.min(OBJECTIVE_WIDTH, width - 2 * (CLOCK_WIDTH + PANEL_GAP)))
+		objFrame.Size = UDim2.fromOffset(objWidth, 0)
 
-		bars.Size = UDim2.fromOffset(math.min(BARS_WIDTH, width), BARS_HEIGHT)
-		local hintColumnWidth = width - BARS_WIDTH - PANEL_GAP
-		local hintsBesideBars = hintColumnWidth >= MIN_HINT_COLUMN_WIDTH
-		local hintWidth = if hintsBesideBars then hintColumnWidth else width
-		controlsHint.Size = UDim2.fromOffset(math.min(HINT_WIDTH, hintWidth), 20)
-		controlsHint.Position = UDim2.new(1, 0, 1, if hintsBesideBars then 6 else -BARS_HEIGHT - PANEL_GAP)
+		local right = topLeft.X + PANEL_MARGIN + width
+		local menuTop = topLeft.Y + PANEL_GAP + CLOCK_HEIGHT
+		menuButton.Position = UDim2.fromOffset(right, menuTop)
+		menuFrame.Position = UDim2.fromOffset(right, menuTop + 26 + 6)
+
+		controlsHint.Size = UDim2.fromOffset(math.min(HINT_WIDTH, math.max(0, width - BARS_WIDTH - PANEL_GAP)), 16)
 	end
 
 	local function updateControlsHint(inputType: Enum.UserInputType)
@@ -484,16 +765,15 @@ local function build()
 			or (UserInputService.GamepadEnabled and not UserInputService.KeyboardEnabled and not UserInputService.TouchEnabled)
 		then
 			controlsHint.Text = string.format(
-				"%s torch   %s phone camera   %s run   %s interact   %s hold breath",
+				"%s torch    %s phone camera    %s run    %s interact",
 				gamepadButtonName(Enum.KeyCode.ButtonY),
 				gamepadButtonName(Enum.KeyCode.ButtonL2),
 				gamepadButtonName(Enum.KeyCode.ButtonL3),
-				gamepadButtonName(Enum.KeyCode.ButtonX),
-				gamepadButtonName(Enum.KeyCode.ButtonA)
+				gamepadButtonName(Enum.KeyCode.ButtonX)
 			)
 			controlsHint.Visible = true
 		else
-			controlsHint.Text = "F torch   C phone camera   Shift run   E interact   Space hold breath"
+			controlsHint.Text = "F torch    C phone camera    Shift run    E interact    J objectives"
 			controlsHint.Visible = UserInputService.KeyboardEnabled or not UserInputService.TouchEnabled
 				or string.sub(inputName, 1, 5) == "Mouse"
 		end
@@ -529,23 +809,48 @@ end
 
 -- REACT TO STATE -------------------------------------------------------------
 
-local function refreshAll()
-	if not clockOverride then
-		clockLabel.Text = HUD.formatClock(gameState:GetAttribute("Clock") or 0)
+local function refreshReviveCountdown()
+	local untilTime = gameState:GetAttribute("ReviveUntil")
+	local now = workspace:GetServerTimeNow()
+	if typeof(untilTime) == "number" and untilTime > now then
+		local secondsLeft = math.ceil(untilTime - now)
+		reviveCountdownLabel.Text = string.format("Everyone is gone. Revive in %d s or the night is lost.", secondsLeft)
+	else
+		reviveCountdownLabel.Text = ""
 	end
-	local tape = gameState:GetAttribute("Tape") or 1
-	local names = { "HER EVENING", "THE NEIGHBOURS", "LAST TAPE" }
-	tapeLabel.Text = "TAPE " .. tape .. " - " .. (names[tape] or "")
-	objectiveLabel.Text = gameState:GetAttribute("Objective") or ""
+end
+
+local lastPhase: string? = nil
+local hintUntil = 0
+
+local function refreshAll()
+	clockLabel.Text = formatClock(gameState:GetAttribute("Clock") or 0)
+	refreshObjective()
 	local items = gameState:GetAttribute("Items") or ""
-	itemsLabel.Text = if items ~= "" then "TEAM ITEMS: " .. items else ""
+	itemsLabel.Text = if items ~= "" then "carrying: " .. items else ""
 	local phase = gameState:GetAttribute("Phase")
+	if phase ~= lastPhase then
+		lastPhase = phase
+		if phase == "Playing" then
+			hintUntil = os.clock() + HINT_SECONDS
+		end
+	end
 	local title = gameState:GetAttribute("Title") or ""
 	titleBackdrop.Visible = title ~= "" and phase ~= "Playing"
 	titleLabel.Text = title
 	subtitleLabel.Text = gameState:GetAttribute("Subtitle") or ""
 	downedOverlay.Visible = player:GetAttribute("Downed") == true and phase == "Playing"
+	refreshReviveCountdown()
 	hiddenOverlay.Visible = player:GetAttribute("Hidden") == true
+	-- COME OUT hides while she searches your spot (it would cover the HOLD BREATH button)
+	local leaveBtn = hiddenOverlay:FindFirstChild("LeaveHideButton") :: GuiObject?
+	if leaveBtn then
+		leaveBtn.Visible = player:GetAttribute("BreathSearch") ~= true
+	end
+	-- while she searches the spot, the hold-breath screen (Breath.luau) stands where the hint is
+	hiddenHint.Visible = player:GetAttribute("BreathSearch") ~= true
+	-- ...and messages move up above its HOLD word so the round button never covers them
+	messageBox.Position = if player:GetAttribute("BreathSearch") == true then UDim2.new(0.5, 0, 1, -226) else UDim2.new(0.5, 0, 1, -64)
 	flashButton.Text = if player:GetAttribute("ReduceFlashes") == true then "Reduce flashes: ON" else "Reduce flashes: OFF"
 end
 
@@ -555,10 +860,51 @@ function HUD.init()
 	player.AttributeChanged:Connect(refreshAll)
 	refreshAll()
 
+	task.spawn(function()
+		while gui.Parent do
+			if downedOverlay.Visible then
+				refreshReviveCountdown()
+			end
+			if not gui.Enabled then
+				-- the intro cutscene hides the HUD: start these timers when it shows again
+				if lastPhase == "Playing" then
+					hintUntil = os.clock() + HINT_SECONDS
+				end
+				if listShownUntil > os.clock() then
+					listShownUntil = os.clock() + LIST_SHOW_SECONDS
+				end
+			end
+			-- the full objectives list: for a few seconds after it changes, or while J is held
+			setListShown(listHeld or os.clock() < listShownUntil)
+			-- the controls line fades away a while after the night starts
+			local hintGoal = if lastPhase == "Playing" and os.clock() < hintUntil then 0.3 else 1
+			controlsHint.TextTransparency += (hintGoal - controlsHint.TextTransparency) * 0.15
+			controlsHint.TextStrokeTransparency = math.max(0.7, controlsHint.TextTransparency)
+			task.wait(0.1)
+		end
+	end)
+
 	local remotes = ReplicatedStorage:WaitForChild("Remotes")
 	remotes:WaitForChild("Notify").OnClientEvent:Connect(function(text, style)
 		HUD.notify(text, style)
 	end)
+	local reviveRequest = remotes:WaitForChild("ReviveRequest") :: RemoteEvent
+	reviveButton.Activated:Connect(function()
+		reviveRequest:FireServer()
+	end)
+	local reviveProductId = Config.Player.ReviveProductId
+	if reviveProductId ~= 0 then
+		task.spawn(function()
+			local ok, info = pcall(function()
+				return MarketplaceService:GetProductInfo(reviveProductId, Enum.InfoType.Product)
+			end)
+			if ok and typeof(info) == "table" and typeof(info.PriceInRobux) == "number" then
+				reviveButton.Text = string.format("REVIVE  R$ %d", info.PriceInRobux)
+			else
+				reviveButton.Text = "REVIVE"
+			end
+		end)
+	end
 	local setSetting = remotes:WaitForChild("SetSetting") :: RemoteEvent
 	flashButton.Activated:Connect(function()
 		-- the server checks it and sets the attribute; refreshAll() updates the text
@@ -571,7 +917,7 @@ function HUD.init()
 		local now = os.clock()
 		if now < armedUntil then
 			armedUntil = 0
-			lobbyButton.Text = "LOBBY"
+			lobbyButton.Text = "Back to lobby"
 			backToLobby:FireServer()
 			return
 		end
@@ -579,7 +925,7 @@ function HUD.init()
 		lobbyButton.Text = "Tap again to leave"
 		task.delay(3, function()
 			if os.clock() >= armedUntil then
-				lobbyButton.Text = "LOBBY"
+				lobbyButton.Text = "Back to lobby"
 			end
 		end)
 	end)

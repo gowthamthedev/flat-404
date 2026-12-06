@@ -170,6 +170,15 @@ local function pose(rig: Rig, dt: number, t: number, serverNow: number)
 	local r = cfg.Reach
 	if typeof(reachAt) == "Vector3" then
 		local target = pivot:PointToObjectSpace(reachAt)
+		if model:GetAttribute("BrainState") == "Search" then
+			-- feeling around inside your hiding spot: the hand sweeps side to side and pats down
+			local g = cfg.Search
+			target += Vector3.new(
+				math.sin(t * g.SweepSpeed) * g.SweepWidth,
+				math.abs(math.sin(t * g.SweepSpeed * 1.7)) * g.PatHeight - g.PatHeight,
+				math.sin(t * g.SweepSpeed * 0.6) * g.SweepDepth
+			)
+		end
 		rig.point = if rig.point then rig.point:Lerp(target, math.min(1, dt * r.Follow)) else target
 		rig.reach = math.min(1, rig.reach + dt * r.EaseIn)
 	else
@@ -181,19 +190,34 @@ local function pose(rig: Rig, dt: number, t: number, serverNow: number)
 		rig.lunge = math.max(0, rig.lunge - dt * r.EaseOut)
 	end
 
+	-- searching a hiding spot: she bends over it, head down
+	local sc = cfg.Search
+	local stoop = (rig :: any).stoop or 0
+	if model:GetAttribute("BrainState") == "Search" then
+		stoop = math.min(1, stoop + dt * sc.EaseSpeed)
+	else
+		stoop = math.max(0, stoop - dt * sc.EaseSpeed)
+	end
+	;(rig :: any).stoop = stoop
+
 	local turns: { [Bone]: CFrame } = {}
 	local breath = math.rad(cfg.BreathDegrees) * math.sin(TAU * t / cfg.BreathSeconds)
-	turns[rig.bones.Chest] = CFrame.Angles(breath, 0, 0)
+	turns[rig.bones.Chest] = CFrame.Angles(breath + math.rad(sc.ChestPitch) * stoop, 0, 0)
 	local drift = math.rad(cfg.HeadDriftDegrees)
 	turns[rig.bones.Head] = CFrame.Angles(rig.twitch.X, rig.twitch.Y, rig.twitch.Z)
 		* CFrame.Angles(
-			drift * math.sin(TAU * t / cfg.HeadDriftSeconds) + math.rad(cfg.Lunge.HeadPitch) * rig.lunge,
+			drift * math.sin(TAU * t / cfg.HeadDriftSeconds) + math.rad(cfg.Lunge.HeadPitch) * rig.lunge + math.rad(sc.HeadPitch) * stoop,
 			drift * math.sin(TAU * t / (cfg.HeadDriftSeconds * 1.6) + 1),
 			drift * 0.6 * math.sin(TAU * t / (cfg.HeadDriftSeconds * 0.8) + 2)
 		)
 	local share = math.max(rig.reach, rig.lunge)
 	armTurns(rig, rig.right, share, t, turns)
 	armTurns(rig, rig.left, math.max(rig.reach * r.OtherArm, rig.lunge), t, turns)
+	-- her wrist twists and claws while she feels around your spot
+	if stoop > 0.01 and rig.reach > 0.01 then
+		local w = math.rad(sc.WristDegrees) * math.min(stoop, rig.reach)
+		turns[rig.right.hand] = CFrame.Angles(w * math.sin(t * 5.3), w * 0.6 * math.sin(t * 3.1), w * math.sin(t * 4.2 + 1))
+	end
 
 	-- walk the bones from the root out: each one keeps its parent's motion, then turns about its joint
 	local posed: { [Bone]: CFrame } = {}

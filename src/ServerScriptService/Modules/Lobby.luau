@@ -27,6 +27,7 @@ local StarterPlayer = game:GetService("StarterPlayer")
 local TeleportService = game:GetService("TeleportService")
 
 local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
+local Storm = require(script.Parent:WaitForChild("Storm"))
 local cfg = Config.Lobby
 
 local Lobby = {}
@@ -510,14 +511,14 @@ end
 
 local function setupLighting()
 	Lighting.ClockTime = 20.6 -- just after dusk, tube lights on
-	Lighting.Brightness = 1.2
+	Lighting.Brightness = cfg.Brightness
 	Lighting.Ambient = cfg.Ambient
 	Lighting.OutdoorAmbient = cfg.OutdoorAmbient
 	Lighting.EnvironmentDiffuseScale = 0.3
 	Lighting.EnvironmentSpecularScale = 0.3
 	Lighting.GlobalShadows = true
 	local atmosphere = Lighting:FindFirstChildOfClass("Atmosphere") or Instance.new("Atmosphere")
-	atmosphere.Density = 0.3
+	atmosphere.Density = cfg.FogDensity
 	atmosphere.Offset = 0.15
 	atmosphere.Color = Color3.fromRGB(70, 76, 100)
 	atmosphere.Decay = Color3.fromRGB(40, 36, 46)
@@ -530,6 +531,7 @@ local function setupLighting()
 	grade.Contrast = 0.08
 	grade.TintColor = Color3.fromRGB(235, 238, 255)
 	grade.Parent = Lighting
+	Storm.setupSky("Lobby")
 end
 
 -- Lights on the ground floor (lobby only: in the game the building's ground floor stays dark).

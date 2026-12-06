@@ -661,6 +661,24 @@ function RoutineManager.allDone(): boolean
 	return remaining() == 0
 end
 
+-- Testing helper: complete every remaining routine through ctx.complete.
+function RoutineManager.debugCompleteAll(): (boolean, string)
+	if not live then
+		return false, "Routines have not begun yet (wait for TVDone)."
+	end
+	local count = 0
+	for _, run in running do
+		if run.active and not run.done then
+			count += 1
+			run.ctx.complete(nil, false)
+		end
+	end
+	if count == 0 then
+		return true, "All routines are already done."
+	end
+	return true, string.format("Completed %d remaining routine%s.", count, if count == 1 then "" else "s")
+end
+
 -- The objectives lines, in order: "[x] Find the pooja key", "[  ] Shut the windows 1/3 (Bedrooms)".
 function RoutineManager.lines(): { string }
 	local lines = {}

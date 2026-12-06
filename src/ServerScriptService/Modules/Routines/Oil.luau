@@ -1,12 +1,10 @@
--- Routine "Carry the oil to the lamp" (every night). The oil tin lies at a random spot
--- (Items.luau) and glows gold in the camera. It needs both hands (player attribute
--- Carrying = "Oil": slow walk, no torch, no phone); caught or hiding = the tin drops.
--- Done when the carrier leaves it at the pooja room door (GameManager's OilPrompt, key G
--- -> Items.depositOil, which fires Items.Collected("Oil")).
+-- Routine "Find the lamp oil" (every night). The oil tin lies at a random spot (Items.luau)
+-- and glows gold in the camera. Done when the team picks it up.
+-- Later (game plan): carry the tin to the pooja door at walking speed without spilling.
 
 local Oil = {
 	Id = "Oil",
-	Label = "Carry the oil to the lamp",
+	Label = "Find the lamp oil",
 	Always = true,
 	Order = 20,
 }

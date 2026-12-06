@@ -1,6 +1,8 @@
 -- Breath: shown when the ghost searches your hiding spot (BreathSearch).
 -- Hold the round button (or Space / ButtonA) whenever her hand reaches in
 -- (HandIn = true), and release between reaches so you don't run out of breath.
+-- The search starts with Config.Breath.WarnSeconds of "GET READY" before the first reach; a key
+-- that is already down when it starts counts. "Reduce flashes": her hand does not flicker.
 
 local ContextActionService = game:GetService("ContextActionService")
 local Players = game:GetService("Players")
@@ -39,6 +41,8 @@ local function make(className: string, props: { [string]: any }, parent: Instanc
 	end
 	return inst
 end
+
+local USE_CAMERA_HAND = false -- the old floating hand (kept in case we want it back)
 
 local function makeHandModel(): (Model, { { part: Part, offset: CFrame, index: number } })
 	local model = Instance.new("Model")
@@ -143,11 +147,11 @@ function Breath.init()
 	local promptLabel: TextLabel = make("TextLabel", {
 		Name = "BreathPrompt",
 		AnchorPoint = Vector2.new(0.5, 1),
-		Position = UDim2.new(0.5, 0, 1, -214),
-		Size = UDim2.fromOffset(300, 48),
+		Position = UDim2.new(0.5, 0, 1, -150),
+		Size = UDim2.fromOffset(360, 64),
 		BackgroundTransparency = 1,
-		Font = Enum.Font.GothamBlack,
-		TextSize = 36,
+		Font = Enum.Font.Creepster, -- the big scary word, like the reference's "NO PEEKING"
+		TextSize = 44,
 		TextColor3 = Color3.fromRGB(205, 228, 245),
 		TextStrokeColor3 = Color3.new(0, 0, 0),
 		TextStrokeTransparency = 0.25,
@@ -159,8 +163,8 @@ function Breath.init()
 	local barBg: Frame = make("Frame", {
 		Name = "BreathBarBg",
 		AnchorPoint = Vector2.new(0.5, 1),
-		Position = UDim2.new(0.5, 0, 1, -184),
-		Size = UDim2.fromOffset(230, 16),
+		Position = UDim2.new(0.5, 0, 1, -138),
+		Size = UDim2.fromOffset(260, 4), -- a thin line
 		BackgroundColor3 = Color3.fromRGB(16, 18, 24),
 		BackgroundTransparency = 0.15,
 		BorderSizePixel = 0,
@@ -181,26 +185,30 @@ function Breath.init()
 	}, barBg)
 	make("UICorner", { CornerRadius = UDim.new(1, 0) }, barFill)
 
-	-- Huge round thumb-friendly HOLD BREATH button (>= 90 px)
+	-- Round HOLD BREATH button: slim and see-through to match the quiet HUD, still thumb-sized (80-92 px)
 	local holdButton: TextButton = make("TextButton", {
 		Name = "HoldBreathButton",
 		AnchorPoint = Vector2.new(0.5, 1),
 		Position = UDim2.new(0.5, 0, 1, -32),
-		Size = UDim2.fromOffset(132, 132),
-		BackgroundColor3 = Color3.fromRGB(24, 28, 36),
-		BackgroundTransparency = 0.1,
+		Size = UDim2.fromScale(0.3, 0.3), -- of the screen's height (see the constraints below)
+		BackgroundColor3 = Color3.fromRGB(10, 12, 16),
+		BackgroundTransparency = 0.5,
 		BorderSizePixel = 0,
 		AutoButtonColor = false,
-		Font = Enum.Font.GothamBlack,
-		TextSize = 20,
-		TextColor3 = Color3.fromRGB(240, 244, 250),
+		Font = Enum.Font.GothamMedium,
+		TextSize = 12,
+		TextColor3 = Color3.fromRGB(230, 235, 240),
 		Text = "HOLD\nBREATH",
 		ZIndex = 4,
 	}, rootFrame)
 	make("UICorner", { CornerRadius = UDim.new(1, 0) }, holdButton)
+	-- round, as big as a thumb needs, but never so big that it covers a phone's screen
+	make("UIAspectRatioConstraint", { AspectRatio = 1, DominantAxis = Enum.DominantAxis.Height }, holdButton)
+	make("UISizeConstraint", { MinSize = Vector2.new(80, 80), MaxSize = Vector2.new(92, 92) }, holdButton)
 	local buttonStroke: UIStroke = make("UIStroke", {
 		Color = Color3.fromRGB(185, 205, 225),
-		Thickness = 4,
+		Thickness = 1.5,
+		Transparency = 0.35,
 	}, holdButton)
 
 	local keyHint: TextLabel = make("TextLabel", {
@@ -209,16 +217,33 @@ function Breath.init()
 		Position = UDim2.new(0.5, 0, 1, -8),
 		Size = UDim2.fromOffset(220, 20),
 		BackgroundTransparency = 1,
-		Font = Enum.Font.RobotoMono,
-		TextSize = 13,
+		Font = Enum.Font.GothamMedium,
+		TextSize = 12,
 		TextColor3 = Color3.fromRGB(185, 192, 205),
 		Text = "[SPACE] HOLD",
 		ZIndex = 3,
 	}, rootFrame)
-	local _ = keyHint
+	-- the hint names the key of whatever the player is using; on a touch screen the button says it all
+	local function refreshKeyHint()
+		local last = UserInputService:GetLastInputType()
+		if last == Enum.UserInputType.Touch then
+			keyHint.Text = ""
+		elseif string.find(last.Name, "Gamepad") then
+			keyHint.Text = "(A) HOLD"
+		else
+			keyHint.Text = "[SPACE] HOLD"
+		end
+	end
+	refreshKeyHint()
+	UserInputService.LastInputTypeChanged:Connect(refreshKeyHint)
+
+	local function reduced(): boolean
+		return player:GetAttribute("ReduceFlashes") == true
+	end
 
 	-- State
 	local searching = false
+	local reachesSeen = 0 -- her hand has come in this many times in this search
 	local buttonHeld = false
 	local keyHeld = false
 	local activeTouchInput: InputObject? = nil
@@ -289,6 +314,10 @@ function Breath.init()
 	end
 
 	local function ensureHand()
+		-- Her real arm reaches in now (Ghost.luau ReachAt + GhostPose.luau), so no extra hand in the camera.
+		if not USE_CAMERA_HAND then
+			return
+		end
 		local camera = workspace.CurrentCamera
 		if not camera then
 			return
@@ -313,10 +342,10 @@ function Breath.init()
 		barStroke.Color = if low then Color3.fromRGB(220, 75, 75) else Color3.fromRGB(95, 110, 125)
 
 		if isCurrentlyHolding() then
-			holdButton.BackgroundColor3 = Color3.fromRGB(48, 72, 92)
+			holdButton.BackgroundColor3 = Color3.fromRGB(40, 60, 78)
 			buttonStroke.Color = if low then Color3.fromRGB(235, 70, 70) else Color3.fromRGB(130, 220, 255)
 		else
-			holdButton.BackgroundColor3 = Color3.fromRGB(24, 28, 36)
+			holdButton.BackgroundColor3 = Color3.fromRGB(10, 12, 16)
 			buttonStroke.Color = if low then Color3.fromRGB(210, 65, 65) else Color3.fromRGB(185, 205, 225)
 		end
 	end
@@ -339,6 +368,11 @@ function Breath.init()
 		if not actionBound then
 			actionBound = true
 			ContextActionService:BindAction(ACTION_NAME, onHoldAction, false, Enum.KeyCode.Space, Enum.KeyCode.ButtonA)
+			-- already holding Space when the search began? count it (the key went down before this bind)
+			if UserInputService:IsKeyDown(Enum.KeyCode.Space) then
+				keyHeld = true
+				syncHoldingRemote()
+			end
 		end
 	end
 
@@ -355,6 +389,7 @@ function Breath.init()
 		end
 		local handIn = player:GetAttribute("HandIn") == true
 		if handIn then
+			reachesSeen += 1
 			ensureHand()
 			handState = "in"
 			reachElapsed = 0
@@ -378,12 +413,16 @@ function Breath.init()
 		searching = nowSearching
 		if searching then
 			buttonHeld = false
-			keyHeld = false
+			-- a key that is already down counts: binding it now sends no "pressed" for it
+			keyHeld = UserInputService:IsKeyDown(Enum.KeyCode.Space)
+				or UserInputService:IsGamepadButtonDown(Enum.UserInputType.Gamepad1, Enum.KeyCode.ButtonA)
 			activeTouchInput = nil
 			lastSentHolding = false
+			reachesSeen = 0
 			rootFrame.Visible = true
 			vignetteLayer.Visible = true
 			bindAction()
+			syncHoldingRemote()
 			updateBreathVisuals()
 			onHandInChanged()
 		else
@@ -467,15 +506,16 @@ function Breath.init()
 		local now = os.clock()
 		local handIn = player:GetAttribute("HandIn") == true
 		if handIn then
-			local pulse = 0.5 + 0.5 * math.sin(now * 10)
+			local pulse = if reduced() then 0.5 else 0.5 + 0.5 * math.sin(now * 10)
 			promptLabel.Text = "HOLD"
-			promptLabel.TextSize = math.floor(38 + pulse * 8)
-			promptLabel.TextColor3 = Color3.fromRGB(255, math.floor(75 + pulse * 55), math.floor(65 + pulse * 45))
+			promptLabel.TextSize = math.floor(52 + pulse * 8)
+			promptLabel.TextColor3 = Color3.fromRGB(255, math.floor(245 - pulse * 150), math.floor(240 - pulse * 160))
 			promptLabel.TextTransparency = pulse * 0.15
 		else
-			promptLabel.Text = "BREATHE"
-			promptLabel.TextSize = 32
-			promptLabel.TextColor3 = Color3.fromRGB(185, 225, 245)
+			-- before her hand first comes in: she is standing right there
+			promptLabel.Text = if reachesSeen == 0 then "GET READY" else "BREATHE"
+			promptLabel.TextSize = 40
+			promptLabel.TextColor3 = Color3.fromRGB(225, 230, 236)
 			promptLabel.TextTransparency = 0.05
 		end
 
@@ -493,9 +533,11 @@ function Breath.init()
 				local reachSecs = math.max(0.1, cfg.ReachSeconds)
 				alpha = math.clamp(reachElapsed / reachSecs, 0, 1)
 				currentDist = START_DIST + (END_DIST - START_DIST) * alpha
-				-- Tape-glitch transparency flicker between 0 and 0.6 a few times a second
+				-- Glitch flicker between 0 and 0.6 a few times a second (steady with Reduce flashes)
 				local phase = math.floor(now * 9)
-				if phase % 3 == 1 or math.random() < 0.12 then
+				if reduced() then
+					baseTransp = 0.15
+				elseif phase % 3 == 1 or math.random() < 0.12 then
 					baseTransp = 0.6
 				else
 					baseTransp = 0
@@ -516,7 +558,8 @@ function Breath.init()
 
 			local xOff = -1.25 + 1.02 * alpha
 			local yOff = -0.95 + 0.76 * alpha
-			local jitter = Vector3.new((math.random() - 0.5) * 0.04, (math.random() - 0.5) * 0.04, 0)
+			local shake = if reduced() then 0 else 0.04
+			local jitter = Vector3.new((math.random() - 0.5) * shake, (math.random() - 0.5) * shake, 0)
 			local handPos = (camera.CFrame * CFrame.new(xOff, yOff, -currentDist)).Position + jitter
 			local baseCF = CFrame.lookAt(handPos, camera.CFrame.Position)
 				* CFrame.Angles(math.rad(-14), math.rad(12), math.rad(-16))

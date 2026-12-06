@@ -16,6 +16,7 @@ local TV = {}
 local screen: BasePart
 local glow: SurfaceLight
 local staticSound: Sound? = nil
+local skipping = false
 
 -- Night 1 episode of the cursed serial "Pudhu Veedu" (The New House).
 TV.NIGHT1_SLIDES = {
@@ -52,16 +53,35 @@ function TV.static()
 	setState("static")
 end
 
+local function waitOrSkip(seconds: number): boolean
+	local left = seconds
+	while left > 0 and not skipping do
+		left -= task.wait(math.min(0.1, left))
+	end
+	return skipping
+end
+
+function TV.skip()
+	skipping = true
+end
+
 -- Plays all slides. This function waits (yields) until the episode ends.
 function TV.playSerial(slides: { string })
+	skipping = false
 	SoundUtil.playOnce(screen, "TVOn", { Volume = 0.9 })
 	setState("static")
-	task.wait(2)
+	if waitOrSkip(2) then
+		return
+	end
 	for _, text in slides do
 		setState("slide", text)
-		task.wait(Config.Night.SlideSeconds)
+		if waitOrSkip(Config.Night.SlideSeconds) then
+			break
+		end
 		setState("static")
-		task.wait(0.35)
+		if waitOrSkip(0.35) then
+			break
+		end
 	end
 end
 

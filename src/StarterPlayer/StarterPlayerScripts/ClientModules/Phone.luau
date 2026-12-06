@@ -225,7 +225,6 @@ function Phone.init(hudModule: any)
 	player:GetAttributeChangedSignal("Carrying"):Connect(function()
 		if player:GetAttribute("Carrying") then
 			setCamera(false) -- the server switches the torch off
-			hud.notify("Both hands full. No phone, no running.", "warn")
 		end
 	end)
 	player.CharacterAdded:Connect(function()
