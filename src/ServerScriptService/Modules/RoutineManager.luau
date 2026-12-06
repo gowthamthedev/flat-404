@@ -105,6 +105,7 @@ type Run = {
 	stepActive: boolean, -- true when this step is currently unlocked (all at once if not Guided)
 	done: boolean,
 	beatPlayed: boolean,
+	beatPending: boolean,
 	spotPos: Vector3?,
 	progress: string?,
 	urgent: string?,
@@ -323,14 +324,39 @@ local function refreshStepHunting()
 	end
 end
 
--- A story beat started: keep her away until it is over.
-local function holdHuntForBeat()
-	if not rhythmOn() or not rhythmStarted or inHuntMoment then
+-- Suspend hunting before dispatch, then start the hold timer from the dispatched beat.
+local function playStepBeat(run: Run, player: Player?, pos: Vector3?)
+	run.beatPlayed = true
+	local beatPos = pos or run.spotPos
+	if not beatPos and player then
+		local root = rootOf(player)
+		beatPos = root and root.Position
+	end
+	local stepId = run.def.Id
+	if not rhythmOn() or (not rhythmStarted and stepId ~= Config.Story.HuntAfterStep) then
+		Scares.playStoryBeat(stepId, player, beatPos)
 		return
 	end
-	beatHold = true
-	Ghost.holdForBeat()
+
 	local token = roundToken
+	run.beatPending = true
+	beatHold = true
+	-- A test hunt may already be running when the chore is finished.
+	while inHuntMoment and token == roundToken and live do
+		task.wait()
+	end
+	if token == roundToken and live then
+		Ghost.holdForBeat()
+		local giveUpAt = os.clock() + 15 -- never let a stuck ghost state stop the story
+		while Ghost.beatBlocked() and token == roundToken and live and os.clock() < giveUpAt do
+			task.wait()
+		end
+	end
+	run.beatPending = false
+	if token ~= roundToken or not live or not run.active then
+		return
+	end
+	Scares.playStoryBeat(stepId, player, beatPos)
 	task.delay(Scares.storyBeatRemaining() + 0.5, function()
 		if token == roundToken then
 			beatHold = false
@@ -426,7 +452,7 @@ local function runHuntMoment(done: () -> ())
 			finish()
 			return
 		end
-		Ghost.endHuntMoment(freeHuntNow())
+		Ghost.endHuntMoment(doneFired or freeHuntNow())
 		finish()
 		done()
 	end)
@@ -695,14 +721,7 @@ local function makeContext(run: Run)
 		if not isGuided() or run.beatPlayed or suppressBeats or not ctx.isLive() then
 			return false
 		end
-		run.beatPlayed = true
-		local beatPos = pos or run.spotPos
-		if not beatPos and player then
-			local r = rootOf(player)
-			beatPos = r and r.Position
-		end
-		Scares.playStoryBeat(def.Id, player, beatPos)
-		holdHuntForBeat()
+		task.spawn(playStepBeat, run, player, pos)
 		return true
 	end
 
@@ -731,20 +750,19 @@ local function makeContext(run: Run)
 		end
 
 		if isGuided() and not suppressBeats then
+			local token = roundToken
 			if not run.beatPlayed then
-				run.beatPlayed = true
-				local beatPos = run.spotPos
-				if not beatPos and player then
-					local r = rootOf(player)
-					beatPos = r and r.Position
-				end
-				Scares.playStoryBeat(def.Id, player, beatPos)
-				holdHuntForBeat()
+				playStepBeat(run, player)
+			end
+			while run.beatPending and token == roundToken and live do
+				task.wait()
+			end
+			if token ~= roundToken or not live or not run.active then
+				return
 			end
 			if def.Id == Config.Story.HuntAfterStep and rhythmOn() then
 				rhythmStarted = true -- the hunt moments begin after this step's beat (the door slam)
 			elseif def.Id == Config.Story.HuntAfterStep and not Ghost.isHunting() then
-				local token = roundToken
 				task.delay(Scares.storyBeatRemaining(), function()
 					if token == roundToken and live and run.active then
 						Ghost.setHunting(true)
@@ -759,7 +777,6 @@ local function makeContext(run: Run)
 				end
 			end
 			if nextIdx then
-				local token = roundToken
 				local beatLeft = Scares.storyBeatRemaining()
 				local delaySec = math.max(Config.Story.StepAdvanceDelaySeconds, beatLeft)
 				task.delay(delaySec, function()
@@ -1029,6 +1046,7 @@ function RoutineManager.pick(playerCount: number)
 			stepActive = startActive,
 			done = false,
 			beatPlayed = false,
+			beatPending = false,
 			spotPos = nil,
 			progress = nil,
 			urgent = nil,
@@ -1123,6 +1141,21 @@ function RoutineManager.debugHuntNow(): (boolean, string)
 	if inHuntMoment then
 		return false, "A hunt moment is already running."
 	end
+	if beatHold then
+		return false, "Wait for the current story transition to finish."
+	end
+	if isGuided() and not doneFired then
+		local stepActive = false
+		for _, run in running do
+			if run.active and run.stepActive and not run.done then
+				stepActive = true
+				break
+			end
+		end
+		if not stepActive then
+			return false, "Wait for the next chore to start."
+		end
+	end
 	if not Config.HuntRhythm then
 		return false, "Config.HuntRhythm is missing."
 	end
@@ -1159,7 +1192,15 @@ function RoutineManager.remaining(): number
 end
 
 function RoutineManager.allDone(): boolean
-	return remaining() == 0
+	if remaining() > 0 then
+		return false
+	end
+	for _, run in running do
+		if run.beatPending then
+			return false
+		end
+	end
+	return true
 end
 
 -- Testing helper: complete every remaining routine through ctx.complete.

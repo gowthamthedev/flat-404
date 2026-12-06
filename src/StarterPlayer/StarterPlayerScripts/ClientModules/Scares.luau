@@ -24,6 +24,10 @@ local Scares = {}
 
 local mirrorBusy = false
 local peekBusy = false
+local cancelAmbientPeek = false
+local flinchActive = false
+local Effects = require(script.Parent:WaitForChild("Effects"))
+local TVDisplay = require(script.Parent:WaitForChild("TVDisplay"))
 local remote: RemoteEvent? = nil
 
 local BUSY_GHOST_STATES = { Chase = true, Extract = true, Approach = true, Search = true, Struggle = true }
@@ -77,22 +81,33 @@ local function isLookingAt(point: Vector3, dot: number): boolean
 end
 
 -- A startled turn of the head toward `point`: a gasp, a fast turn that lands softly. Control stays yours.
-local function flinchToward(point: Vector3)
+local function flinchToward(point: Vector3, valid: () -> boolean): boolean
 	local a = cfg.Attention
+	local function cameraAvailable(camera: Camera?): boolean
+		return camera ~= nil and camera.CameraType == Enum.CameraType.Custom
+			and not TVDisplay.isNudgeActive() and not Effects.isJumpscareActive()
+	end
 	local camera = workspace.CurrentCamera
 	local waitUntil = os.clock() + 1.5
-	while camera and camera.CameraType ~= Enum.CameraType.Custom and os.clock() < waitUntil do
-		task.wait(0.05) -- a TV push-in or cutscene still owns the camera
+	while valid() and (flinchActive or not cameraAvailable(camera)) and os.clock() < waitUntil do
+		task.wait(0.05)
+		camera = workspace.CurrentCamera
 	end
-	if not camera or camera.CameraType ~= Enum.CameraType.Custom then
-		return
+	if not valid() or flinchActive or not camera or not cameraAvailable(camera) then
+		return false
 	end
+	flinchActive = true
 	SoundUtil.playOnce(SoundService, "Gasp", { Volume = a.GaspVolume })
 	local from = CFrame.lookAt(Vector3.zero, camera.CFrame.LookVector)
 	local started = os.clock()
 	local finished = false
+	local completed = false
 	local name = "Flat404ScareFlinch"
 	RunService:BindToRenderStep(name, Enum.RenderPriority.Camera.Value + 1, function()
+		if not valid() or workspace.CurrentCamera ~= camera or not cameraAvailable(camera) then
+			finished = true
+			return
+		end
 		local t = math.min(1, (os.clock() - started) / a.TurnSeconds)
 		local eased = 1 - (1 - t) ^ 3
 		local pos = camera.CFrame.Position
@@ -101,26 +116,32 @@ local function flinchToward(point: Vector3)
 			local look = from:Lerp(CFrame.lookAt(Vector3.zero, toPoint.Unit), eased).LookVector
 			camera.CFrame = CFrame.lookAt(pos, pos + look)
 		end
-		finished = t >= 1
+		completed = t >= 1
+		finished = completed
 	end)
 	while not finished and os.clock() - started < a.TurnSeconds + 0.5 do
 		task.wait()
 	end
 	RunService:UnbindFromRenderStep(name)
+	flinchActive = false
+	return completed and valid() and workspace.CurrentCamera == camera and cameraAvailable(camera)
 end
 
 -- Plays cue(1), waits for you to look at `point`; then cue(2), waits again; then the flinch.
 -- Returns true once you are looking (false if `still()` stops being true or time runs out).
-local function drawEye(point: Vector3, cue: (number) -> (), untilTime: number, still: () -> boolean): boolean
+local function drawEye(point: Vector3, cue: (number) -> (), untilTime: number, still: () -> boolean, ready: (() -> boolean)?): boolean
 	local a = cfg.Attention
 	for i = 1, 2 do
+		if not still() or os.clock() >= untilTime then
+			return false
+		end
 		cue(i)
 		local waitUntil = math.min(untilTime, os.clock() + (if i == 1 then a.FirstWait else a.SecondWait))
 		while os.clock() < waitUntil do
 			if not still() then
 				return false
 			end
-			if isLookingAt(point, a.LookDot) then
+			if (if ready then ready() else isLookingAt(point, a.LookDot)) then
 				return true
 			end
 			task.wait(0.05)
@@ -129,11 +150,10 @@ local function drawEye(point: Vector3, cue: (number) -> (), untilTime: number, s
 			return false
 		end
 	end
-	if not still() then
-		return false
-	end
-	flinchToward(point)
-	return true
+	local turned = flinchToward(point, function()
+		return still() and os.clock() < untilTime
+	end)
+	return turned and (not ready or ready())
 end
 
 -- The side of the mirror's glass that faces the camera (the glass is the part's thinnest side).
@@ -241,9 +261,10 @@ local function showFace(mirror: BasePart, storyBeat: string?): boolean
 	SoundUtil.playOnce(mirror, "Whisper", { Volume = c.Volume, RollOffMinDistance = 4 })
 	TweenService:Create(view, TweenInfo.new(0.12), { ImageTransparency = c.Transparency }):Play()
 	local started = os.clock()
+	local displayed = false
 	local function update()
 		local gameCamera = workspace.CurrentCamera
-		if not gameCamera or not mirror.Parent or not lookingAt(mirror, storyBeat) then
+		if not gameCamera or not mirror.Parent or not canShowScare(storyBeat) or not lookingAt(mirror, storyBeat) then
 			view.Visible = false
 			return
 		end
@@ -257,7 +278,9 @@ local function showFace(mirror: BasePart, storyBeat: string?): boolean
 		local right = math.min(math.max(a.X, b.X), math.max(d.X, e.X))
 		local top = math.min(a.Y, b.Y, d.Y, e.Y)
 		local bottom = math.max(a.Y, b.Y, d.Y, e.Y)
-		view.Visible = math.min(a.Z, b.Z, d.Z, e.Z) > 0 and right > left
+		view.Visible = math.min(a.Z, b.Z, d.Z, e.Z) > 0 and right > left and bottom > top
+			and right > 0 and left < gameCamera.ViewportSize.X and bottom > 0 and top < gameCamera.ViewportSize.Y
+		displayed = displayed or (view.Visible and view.ImageTransparency < 1)
 		view.Position = UDim2.fromOffset(left, top)
 		view.Size = UDim2.fromOffset(math.max(0, right - left), bottom - top)
 		local progress = math.min(1, (os.clock() - started) / c.ShowSeconds)
@@ -268,19 +291,19 @@ local function showFace(mirror: BasePart, storyBeat: string?): boolean
 	task.wait(c.ShowSeconds)
 	conn:Disconnect()
 	gui:Destroy() -- gone in a blink
-	return true
+	return displayed
 end
 
 local function mirrorScare(mirror: Instance, deadline: number?, storyBeat: string?)
 	if mirrorBusy then
 		if remote then
-			remote:FireServer("Mirror", "missed")
+			remote:FireServer("Mirror", "missed", deadline)
 		end
 		return
 	end
 	if typeof(mirror) ~= "Instance" or not mirror:IsA("BasePart") then
 		if remote then
-			remote:FireServer("Mirror", "missed")
+			remote:FireServer("Mirror", "missed", deadline)
 		end
 		return
 	end
@@ -294,16 +317,17 @@ local function mirrorScare(mirror: Instance, deadline: number?, storyBeat: strin
 	while os.clock() < untilTime and mirror.Parent do
 		-- the story mirror: something knocks inside the beero, so you look into its glass
 		if storyBeat and not drawn and canShowScare(storyBeat) and lookingAt(mirror, storyBeat, true) then
-			drawn = true
 			local a = cfg.Attention
 			local at = mirror.Position
-			drawEye(at, function(i)
+			drawn = drawEye(at, function(i)
 				cueAt(at, a.MirrorCues[i], a.MirrorVolumes[i])
-			end, untilTime - c.Delay - c.ShowSeconds, function()
+			end, untilTime, function()
 				return mirror.Parent ~= nil and canShowScare(storyBeat)
+			end, function()
+				return lookingAt(mirror, storyBeat)
 			end)
 		end
-		if canShowScare(storyBeat) and lookingAt(mirror, storyBeat) then
+		if os.clock() < untilTime and canShowScare(storyBeat) and lookingAt(mirror, storyBeat) then
 			task.wait(cfg.Mirror.Delay) -- let you look for a moment first
 			if mirror.Parent and canShowScare(storyBeat) and lookingAt(mirror, storyBeat) then
 				local ok, err = pcall(showFace, mirror, storyBeat)
@@ -477,6 +501,9 @@ end
 local peekModel: Model? = nil -- her model while she is out, so it is always cleaned up
 
 local function runPeek(doorName: string?, deadline: number?, storyBeat: string?): boolean
+	local function cancelled(): boolean
+		return not storyBeat and cancelAmbientPeek
+	end
 	local assets = ReplicatedStorage:FindFirstChild("Assets")
 	local props = assets and assets:FindFirstChild("Props")
 	local prefab = props and props:FindFirstChild("Mohini")
@@ -497,6 +524,9 @@ local function runPeek(doorName: string?, deadline: number?, storyBeat: string?)
 	local drawn = false
 	while not plan and os.clock() < untilTime do
 		task.wait(0.25)
+		if cancelled() then
+			return false
+		end
 		if canShowScare(storyBeat) and os.clock() < untilTime then
 			local authoredDoor = doorName and doors:FindFirstChild(doorName)
 			-- the story peek: a wet step in that doorway first, so you are already watching it when she leans out
@@ -508,9 +538,8 @@ local function runPeek(doorName: string?, deadline: number?, storyBeat: string?)
 				local flatDist = Vector3.new(at.X - camera.CFrame.Position.X, 0, at.Z - camera.CFrame.Position.Z).Magnitude
 				if flatDist >= beatCfg.MinDistance and flatDist <= beatCfg.MaxDistance
 					and clearView(camera.CFrame.Position, at, seeThrough(authoredDoor)) then
-					drawn = true
 					local a = cfg.Attention
-					drawEye(at, function(i)
+					drawn = drawEye(at, function(i)
 						cueAt(at, a.PeekCues[i], a.PeekVolumes[i])
 					end, untilTime, function()
 						return canShowScare(storyBeat)
@@ -532,7 +561,7 @@ local function runPeek(doorName: string?, deadline: number?, storyBeat: string?)
 			end
 		end
 	end
-	if not plan or not canShowScare(storyBeat) then
+	if cancelled() or not plan or os.clock() >= untilTime or not canShowScare(storyBeat) then
 		return false
 	end
 	if remote then
@@ -588,6 +617,9 @@ local function runPeek(doorName: string?, deadline: number?, storyBeat: string?)
 	-- she leans out, slowly
 	local started = os.clock()
 	while os.clock() - started < c.LeanInSeconds do
+		if cancelled() then
+			return false
+		end
 		local a = (os.clock() - started) / c.LeanInSeconds
 		pose(0.5 - math.cos(a * math.pi) / 2)
 		RunService.RenderStepped:Wait()
@@ -600,6 +632,9 @@ local function runPeek(doorName: string?, deadline: number?, storyBeat: string?)
 	local last = os.clock()
 	while true do
 		RunService.RenderStepped:Wait()
+		if cancelled() then
+			return false
+		end
 		local now = os.clock()
 		local dt = now - last
 		last = now
@@ -622,6 +657,9 @@ local function runPeek(doorName: string?, deadline: number?, storyBeat: string?)
 	-- she snaps back behind the wall
 	started = os.clock()
 	while os.clock() - started < c.PullBackSeconds do
+		if cancelled() then
+			return false
+		end
 		pose(1 - (os.clock() - started) / c.PullBackSeconds)
 		RunService.RenderStepped:Wait()
 	end
@@ -629,9 +667,16 @@ local function runPeek(doorName: string?, deadline: number?, storyBeat: string?)
 end
 
 local function peekScare(doorName: string?, deadline: number?, storyBeat: string?)
+	if storyBeat and peekBusy then
+		cancelAmbientPeek = true
+		while peekBusy and deadline and workspace:GetServerTimeNow() < deadline do
+			task.wait()
+		end
+		cancelAmbientPeek = false
+	end
 	if peekBusy then
 		if remote then
-			remote:FireServer("Peek", "missed")
+			remote:FireServer("Peek", "missed", deadline)
 		end
 		return
 	end
@@ -646,28 +691,45 @@ local function peekScare(doorName: string?, deadline: number?, storyBeat: string
 	end
 	peekBusy = false
 	if remote then
-		remote:FireServer("Peek", if ok and result == true then "done" else "missed")
+		remote:FireServer("Peek", if ok and result == true then "done" else "missed", deadline)
 	end
 end
 
 -- The TV said "behind the sofa". When the serial cuts to static, her anklets settle right there, so you check.
 local function watchSofa(ghost: Instance)
-	ghost:GetAttributeChangedSignal("SofaBeat"):Connect(function()
+	local function onSofaBeat()
 		local token = ghost:GetAttribute("SofaBeat")
 		local focus = ghost:GetAttribute("SofaFocus")
 		if typeof(token) ~= "number" or typeof(focus) ~= "Vector3" then
 			return
 		end
+		local untilTime = os.clock() + Config.Story.Beats.TV.Seconds
 		task.spawn(function()
 			local a = cfg.Attention
+			local function active(): boolean
+				return ghost.Parent ~= nil and ghost:GetAttribute("SofaBeat") == token
+					and not Effects.isSofaDismissed(token)
+			end
 			task.wait(a.SofaLead)
-			drawEye(focus, function(i)
-				cueAt(focus, a.SofaCue, a.SofaVolumes[i])
-			end, os.clock() + Config.Story.Beats.TV.Seconds - a.SofaLead, function()
-				return ghost:GetAttribute("SofaBeat") == token and canShowScare("TV")
-			end)
+			while active() and os.clock() < untilTime do
+				if canShowScare("TV") and drawEye(focus, function(i)
+					cueAt(focus, a.SofaCue, a.SofaVolumes[i])
+				end, untilTime, function()
+					return active() and canShowScare("TV")
+				end, function()
+					local camera = workspace.CurrentCamera
+					return camera ~= nil and (focus - camera.CFrame.Position).Magnitude <= Config.Story.SofaLookRange
+						and isLookingAt(focus, Config.Story.SofaLookDot)
+						and clearView(camera.CFrame.Position, focus, seeThrough(ghost))
+				end) then
+					return
+				end
+				task.wait(0.1)
+			end
 		end)
-	end)
+	end
+	ghost:GetAttributeChangedSignal("SofaBeat"):Connect(onSofaBeat)
+	onSofaBeat()
 end
 
 function Scares.init()

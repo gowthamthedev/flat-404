@@ -10950,6 +10950,17 @@ end
 
 -- BRAIN (runs every ThinkInterval) ------------------------------------------
 
+local function guaranteedSearchExit(player: Player, now: number, serverNow: number): Vector3?
+	local alreadySearched = if momentActive then momentSearched[player] else searchedThisNight[player]
+	local entered = Hide.getEnteredAt(player)
+	if not alreadySearched and not player:GetAttribute("Downed") and player:GetAttribute("AdminGod") ~= true
+		and (player:GetAttribute("GraceUntil") or 0) <= serverNow
+		and entered and now - entered >= (Config.Breath.GuaranteedHideGraceSeconds or 4) then
+		return Hide.getExitPosition(player)
+	end
+	return nil
+end
+
 local function think()
 	if debugFrozen or not active or brainState == "Vanished" or brainState == "Idle" or brainState == "Struggle" or not model then
 		return
@@ -11063,35 +11074,24 @@ local function think()
 			and now - lastSearchAt >= (Config.Breath.SearchCooldownSeconds or 15)
 		then
 			local serverNow = workspace:GetServerTimeNow()
-			local grace = Config.Breath.GuaranteedHideGraceSeconds or 4
 			local searchRadius = Config.Breath.SearchRadius or 12
 			for _, hp in Hide.getHiddenPlayers() do
-				local entered = Hide.getEnteredAt(hp)
-				local alreadySearched = if momentActive then momentSearched[hp] else searchedThisNight[hp]
-				if
-					not alreadySearched
-					and hp:GetAttribute("AdminGod") ~= true
-					and (hp:GetAttribute("GraceUntil") or 0) <= serverNow
-					and entered
-					and now - entered >= grace
-				then
-					local exitPos = Hide.getExitPosition(hp)
-					if exitPos then
-						if (flat(exitPos) - flat(groundPos)).Magnitude <= searchRadius and now >= approachBackoffUntil then
-							setBrain("Approach")
-							target = hp
-							approachReaches = Config.Breath.Reaches or 2
-							searchVictim = hp
-							hp:SetAttribute("SearchIncoming", true)
-							goTo(exitPos, true)
-							return
-						elseif (flat(exitPos) - flat(groundPos)).Magnitude > searchRadius then
-							guaranteedTarget = hp
-							setBrain("Investigate")
-							lingerUntil = 0
-							goTo(exitPos, true)
-							return
-						end
+				local exitPos = guaranteedSearchExit(hp, now, serverNow)
+				if exitPos then
+					if (flat(exitPos) - flat(groundPos)).Magnitude <= searchRadius and now >= approachBackoffUntil then
+						setBrain("Approach")
+						target = hp
+						approachReaches = Config.Breath.Reaches or 2
+						searchVictim = hp
+						hp:SetAttribute("SearchIncoming", true)
+						goTo(exitPos, true)
+						return
+					elseif (flat(exitPos) - flat(groundPos)).Magnitude > searchRadius then
+						guaranteedTarget = hp
+						setBrain("Investigate")
+						lingerUntil = 0
+						goTo(exitPos, true)
+						return
 					end
 				end
 			end
@@ -11450,6 +11450,14 @@ end
 
 -- Is she in the middle of something that should not be cut off (chasing, grabbing, searching, struggling)?
 function Ghost.huntBusy(): boolean
+	if momentActive then
+		local now, serverNow = os.clock(), workspace:GetServerTimeNow()
+		for _, player in Hide.getHiddenPlayers() do
+			if guaranteedSearchExit(player, now, serverNow) then
+				return true
+			end
+		end
+	end
 	return grabTarget ~= nil
 		or brainState == "Chase"
 		or brainState == "Extract"
@@ -11502,18 +11510,27 @@ function Ghost.endHuntMoment(keepHunting: boolean)
 	end
 end
 
--- A story beat is playing: she stops hunting so the scare is seen as written (not during a search or struggle).
+-- Let any existing search or struggle finish without starting another hunt interaction.
 function Ghost.holdForBeat(): boolean
-	if not hunting or brainState == "Search" or brainState == "Struggle" then
+	if not hunting then
 		return false
 	end
+	if brainState == "Search" or brainState == "Struggle" then
+		hunting = false
+		grabTarget = nil
+		return true
+	end
+	searchToken += 1 -- invalidate any hunt think paused in pathfinding
 	Ghost.setHunting(false)
 	return true
 end
 
--- After the broadcast cuts to static, place Valli right behind the sofa,
--- visible when the hall light flickers,
--- then vanish as soon as someone looks at her (or when the beat ends).
+function Ghost.beatBlocked(): boolean
+	return brainState == "Search" or brainState == "Struggle"
+		or (brainState == "Vanished" and model ~= nil and model:GetAttribute("Manifest") == true)
+end
+
+-- Each viewer dismisses Valli locally when they look directly at the sofa figure.
 function Ghost.playSofaStalk(sofaPos: Vector3, lookAtPos: Vector3, onFinish: (() -> ())?)
 	if not model then
 		Ghost.spawn()
@@ -11571,11 +11588,7 @@ function Ghost.dismissSofaStalk(player: Player, token: number)
 		or not hasLineOfSight(head.Position, target) then
 		return
 	end
-	model:SetAttribute("SofaBeat", nil)
-	model:SetAttribute("Manifest", false)
-	if root then
-		SoundUtil.playOnce(root, "Whisper", { Volume = 0.7 })
-	end
+	State.Remotes.WorldScare:FireClient(player, "SofaDismiss", token)
 end
 
 -- Briefly place her nearby for a story beat when she isn't actively chasing/searching.
@@ -16403,6 +16416,7 @@ type Run = {
 	stepActive: boolean, -- true when this step is currently unlocked (all at once if not Guided)
 	done: boolean,
 	beatPlayed: boolean,
+	beatPending: boolean,
 	spotPos: Vector3?,
 	progress: string?,
 	urgent: string?,
@@ -16621,14 +16635,39 @@ local function refreshStepHunting()
 	end
 end
 
--- A story beat started: keep her away until it is over.
-local function holdHuntForBeat()
-	if not rhythmOn() or not rhythmStarted or inHuntMoment then
+-- Suspend hunting before dispatch, then start the hold timer from the dispatched beat.
+local function playStepBeat(run: Run, player: Player?, pos: Vector3?)
+	run.beatPlayed = true
+	local beatPos = pos or run.spotPos
+	if not beatPos and player then
+		local root = rootOf(player)
+		beatPos = root and root.Position
+	end
+	local stepId = run.def.Id
+	if not rhythmOn() or (not rhythmStarted and stepId ~= Config.Story.HuntAfterStep) then
+		Scares.playStoryBeat(stepId, player, beatPos)
 		return
 	end
-	beatHold = true
-	Ghost.holdForBeat()
+
 	local token = roundToken
+	run.beatPending = true
+	beatHold = true
+	-- A test hunt may already be running when the chore is finished.
+	while inHuntMoment and token == roundToken and live do
+		task.wait()
+	end
+	if token == roundToken and live then
+		Ghost.holdForBeat()
+		local giveUpAt = os.clock() + 15 -- never let a stuck ghost state stop the story
+		while Ghost.beatBlocked() and token == roundToken and live and os.clock() < giveUpAt do
+			task.wait()
+		end
+	end
+	run.beatPending = false
+	if token ~= roundToken or not live or not run.active then
+		return
+	end
+	Scares.playStoryBeat(stepId, player, beatPos)
 	task.delay(Scares.storyBeatRemaining() + 0.5, function()
 		if token == roundToken then
 			beatHold = false
@@ -16724,7 +16763,7 @@ local function runHuntMoment(done: () -> ())
 			finish()
 			return
 		end
-		Ghost.endHuntMoment(freeHuntNow())
+		Ghost.endHuntMoment(doneFired or freeHuntNow())
 		finish()
 		done()
 	end)
@@ -16993,14 +17032,7 @@ local function makeContext(run: Run)
 		if not isGuided() or run.beatPlayed or suppressBeats or not ctx.isLive() then
 			return false
 		end
-		run.beatPlayed = true
-		local beatPos = pos or run.spotPos
-		if not beatPos and player then
-			local r = rootOf(player)
-			beatPos = r and r.Position
-		end
-		Scares.playStoryBeat(def.Id, player, beatPos)
-		holdHuntForBeat()
+		task.spawn(playStepBeat, run, player, pos)
 		return true
 	end
 
@@ -17029,20 +17061,19 @@ local function makeContext(run: Run)
 		end
 
 		if isGuided() and not suppressBeats then
+			local token = roundToken
 			if not run.beatPlayed then
-				run.beatPlayed = true
-				local beatPos = run.spotPos
-				if not beatPos and player then
-					local r = rootOf(player)
-					beatPos = r and r.Position
-				end
-				Scares.playStoryBeat(def.Id, player, beatPos)
-				holdHuntForBeat()
+				playStepBeat(run, player)
+			end
+			while run.beatPending and token == roundToken and live do
+				task.wait()
+			end
+			if token ~= roundToken or not live or not run.active then
+				return
 			end
 			if def.Id == Config.Story.HuntAfterStep and rhythmOn() then
 				rhythmStarted = true -- the hunt moments begin after this step's beat (the door slam)
 			elseif def.Id == Config.Story.HuntAfterStep and not Ghost.isHunting() then
-				local token = roundToken
 				task.delay(Scares.storyBeatRemaining(), function()
 					if token == roundToken and live and run.active then
 						Ghost.setHunting(true)
@@ -17057,7 +17088,6 @@ local function makeContext(run: Run)
 				end
 			end
 			if nextIdx then
-				local token = roundToken
 				local beatLeft = Scares.storyBeatRemaining()
 				local delaySec = math.max(Config.Story.StepAdvanceDelaySeconds, beatLeft)
 				task.delay(delaySec, function()
@@ -17327,6 +17357,7 @@ function RoutineManager.pick(playerCount: number)
 			stepActive = startActive,
 			done = false,
 			beatPlayed = false,
+			beatPending = false,
 			spotPos = nil,
 			progress = nil,
 			urgent = nil,
@@ -17421,6 +17452,21 @@ function RoutineManager.debugHuntNow(): (boolean, string)
 	if inHuntMoment then
 		return false, "A hunt moment is already running."
 	end
+	if beatHold then
+		return false, "Wait for the current story transition to finish."
+	end
+	if isGuided() and not doneFired then
+		local stepActive = false
+		for _, run in running do
+			if run.active and run.stepActive and not run.done then
+				stepActive = true
+				break
+			end
+		end
+		if not stepActive then
+			return false, "Wait for the next chore to start."
+		end
+	end
 	if not Config.HuntRhythm then
 		return false, "Config.HuntRhythm is missing."
 	end
@@ -17457,7 +17503,15 @@ function RoutineManager.remaining(): number
 end
 
 function RoutineManager.allDone(): boolean
-	return remaining() == 0
+	if remaining() > 0 then
+		return false
+	end
+	for _, run in running do
+		if run.beatPending then
+			return false
+		end
+	end
+	return true
 end
 
 -- Testing helper: complete every remaining routine through ctx.complete.
@@ -20014,20 +20068,28 @@ local function armStoryView(kind: string, payload: any, viewers: { Player }, dea
 			State.Remotes.WorldScare:FireClient(viewer, kind, payload, deadline, stepId)
 		end
 	end
+	local round = running
 	task.delay(math.max(0, deadline - workspace:GetServerTimeNow() - beat.FallbackSeconds), function()
-		local actorMissed = false
+		if running ~= round or State.get("Phase") ~= "Playing" then
+			return
+		end
+		local fallbackRoot: BasePart? = nil
 		for _, viewer in viewers do
 			local pending = storyPending[viewer]
 			if pending and pending.deadline == deadline then
 				storyPending[viewer] = nil
 				if viewer.Parent and not viewer:GetAttribute("Downed") then
 					State.Remotes.WorldScare:FireClient(viewer, "DistantCue", { sound = beat.Cue, volume = beat.FallbackVolume })
-					actorMissed = actorMissed or viewer == target
+					if not viewer:GetAttribute("Hidden") and not viewer:GetAttribute("Struggling")
+						and not viewer:GetAttribute("SearchIncoming") and not viewer:GetAttribute("BreathSearch")
+						and (not fallbackRoot or viewer == target) then
+						fallbackRoot = rootOf(viewer) or fallbackRoot
+					end
 				end
 			end
 		end
-		if actorMissed and target and rootOf(target) then
-			local root = rootOf(target) :: BasePart
+		if fallbackRoot then
+			local root = fallbackRoot
 			local at = origin
 			if kind == "Mirror" then
 				local offset = -root.CFrame.LookVector * beat.FallbackDistance
@@ -20285,6 +20347,9 @@ function Scares.init(theMap: Instance)
 				end
 			end
 			return
+		end
+		if kind == "Peek" and deadline ~= nil then
+			return -- the story peek has already been handled or expired
 		end
 		local st = playerStates[player]
 		if not st or st.pendingKind ~= kind then
@@ -22856,6 +22921,16 @@ local shakePower = 0
 local glitchUntil = 0
 local scareToken = 0
 
+local sofaDismissed: number? = nil
+
+function Effects.isSofaDismissed(token: number): boolean
+	return sofaDismissed == token
+end
+
+function Effects.isJumpscareActive(): boolean
+	return os.clock() < jumpscareUntil
+end
+
 local flashFrame: Frame
 local scareWord: TextLabel
 local glitchBars: { Frame } = {}
@@ -23213,7 +23288,17 @@ function Effects.init(hud: any)
 		hud.notify("You can breathe again. Move!", "warn")
 	end)
 
-	local sofaRemote = remotes:WaitForChild("WorldScare")
+	local sofaRemote = remotes:WaitForChild("WorldScare") :: RemoteEvent
+	sofaRemote.OnClientEvent:Connect(function(kind, token)
+		if kind == "SofaDismiss" and typeof(token) == "number" then
+			sofaDismissed = token
+			local g = getGhost()
+			local r = g and g.PrimaryPart
+			if r then
+				SoundUtil.playOnce(r, "Whisper", { Volume = 0.7 }) -- gone the moment you look, with a breath
+			end
+		end
+	end)
 	local sofaAimSince: number? = nil
 	local sofaSent: number? = nil
 	local sofaParams = RaycastParams.new()
@@ -23227,6 +23312,8 @@ function Effects.init(hud: any)
 		-- ...lit by a faint cold glow on THIS screen only, so you see her in the dark without a torch
 		local glowGhost = searchGhost or getGhost()
 		local token = glowGhost and glowGhost:GetAttribute("SofaBeat")
+		local manifested = glowGhost and glowGhost:GetAttribute("Manifest") == true
+			and (typeof(token) ~= "number" or not Effects.isSofaDismissed(token))
 		local camera = workspace.CurrentCamera
 		if glowGhost and typeof(token) == "number" and token ~= sofaSent and camera and not searchGhost
 			and not player:GetAttribute("Downed") and not player:GetAttribute("Hidden") then
@@ -23265,7 +23352,7 @@ function Effects.init(hud: any)
 				light.Parent = glowRoot
 				glow = light
 			end
-			local sofaLit = typeof(token) == "number" and glowGhost:GetAttribute("Manifest") == true
+			local sofaLit = typeof(token) == "number" and manifested
 			glow.Brightness = if sofaLit then Config.Story.Beats.TV.LightBrightness else 1.4
 			glow.Range = if sofaLit then Config.Story.Beats.TV.LightRange else 11
 			glow.Enabled = searchGhost ~= nil or sofaLit
@@ -23285,7 +23372,7 @@ function Effects.init(hud: any)
 			searchTurnStart = nil
 		end
 		if glowGhost then
-			local hidden = glowGhost:GetAttribute("Manifest") ~= true and searchGhost == nil and now >= jumpscareUntil
+			local hidden = not manifested and searchGhost == nil and now >= jumpscareUntil
 			for _, part in CollectionService:GetTagged("ValliBody") do
 				if part:IsA("BasePart") and part:IsDescendantOf(glowGhost) then
 					part.LocalTransparencyModifier = if hidden then 1 else 0
@@ -30615,6 +30702,10 @@ local Scares = {}
 
 local mirrorBusy = false
 local peekBusy = false
+local cancelAmbientPeek = false
+local flinchActive = false
+local Effects = require(script.Parent:WaitForChild("Effects"))
+local TVDisplay = require(script.Parent:WaitForChild("TVDisplay"))
 local remote: RemoteEvent? = nil
 
 local BUSY_GHOST_STATES = { Chase = true, Extract = true, Approach = true, Search = true, Struggle = true }
@@ -30668,22 +30759,33 @@ local function isLookingAt(point: Vector3, dot: number): boolean
 end
 
 -- A startled turn of the head toward `point`: a gasp, a fast turn that lands softly. Control stays yours.
-local function flinchToward(point: Vector3)
+local function flinchToward(point: Vector3, valid: () -> boolean): boolean
 	local a = cfg.Attention
+	local function cameraAvailable(camera: Camera?): boolean
+		return camera ~= nil and camera.CameraType == Enum.CameraType.Custom
+			and not TVDisplay.isNudgeActive() and not Effects.isJumpscareActive()
+	end
 	local camera = workspace.CurrentCamera
 	local waitUntil = os.clock() + 1.5
-	while camera and camera.CameraType ~= Enum.CameraType.Custom and os.clock() < waitUntil do
-		task.wait(0.05) -- a TV push-in or cutscene still owns the camera
+	while valid() and (flinchActive or not cameraAvailable(camera)) and os.clock() < waitUntil do
+		task.wait(0.05)
+		camera = workspace.CurrentCamera
 	end
-	if not camera or camera.CameraType ~= Enum.CameraType.Custom then
-		return
+	if not valid() or flinchActive or not camera or not cameraAvailable(camera) then
+		return false
 	end
+	flinchActive = true
 	SoundUtil.playOnce(SoundService, "Gasp", { Volume = a.GaspVolume })
 	local from = CFrame.lookAt(Vector3.zero, camera.CFrame.LookVector)
 	local started = os.clock()
 	local finished = false
+	local completed = false
 	local name = "Flat404ScareFlinch"
 	RunService:BindToRenderStep(name, Enum.RenderPriority.Camera.Value + 1, function()
+		if not valid() or workspace.CurrentCamera ~= camera or not cameraAvailable(camera) then
+			finished = true
+			return
+		end
 		local t = math.min(1, (os.clock() - started) / a.TurnSeconds)
 		local eased = 1 - (1 - t) ^ 3
 		local pos = camera.CFrame.Position
@@ -30692,26 +30794,32 @@ local function flinchToward(point: Vector3)
 			local look = from:Lerp(CFrame.lookAt(Vector3.zero, toPoint.Unit), eased).LookVector
 			camera.CFrame = CFrame.lookAt(pos, pos + look)
 		end
-		finished = t >= 1
+		completed = t >= 1
+		finished = completed
 	end)
 	while not finished and os.clock() - started < a.TurnSeconds + 0.5 do
 		task.wait()
 	end
 	RunService:UnbindFromRenderStep(name)
+	flinchActive = false
+	return completed and valid() and workspace.CurrentCamera == camera and cameraAvailable(camera)
 end
 
 -- Plays cue(1), waits for you to look at `point`; then cue(2), waits again; then the flinch.
 -- Returns true once you are looking (false if `still()` stops being true or time runs out).
-local function drawEye(point: Vector3, cue: (number) -> (), untilTime: number, still: () -> boolean): boolean
+local function drawEye(point: Vector3, cue: (number) -> (), untilTime: number, still: () -> boolean, ready: (() -> boolean)?): boolean
 	local a = cfg.Attention
 	for i = 1, 2 do
+		if not still() or os.clock() >= untilTime then
+			return false
+		end
 		cue(i)
 		local waitUntil = math.min(untilTime, os.clock() + (if i == 1 then a.FirstWait else a.SecondWait))
 		while os.clock() < waitUntil do
 			if not still() then
 				return false
 			end
-			if isLookingAt(point, a.LookDot) then
+			if (if ready then ready() else isLookingAt(point, a.LookDot)) then
 				return true
 			end
 			task.wait(0.05)
@@ -30720,11 +30828,10 @@ local function drawEye(point: Vector3, cue: (number) -> (), untilTime: number, s
 			return false
 		end
 	end
-	if not still() then
-		return false
-	end
-	flinchToward(point)
-	return true
+	local turned = flinchToward(point, function()
+		return still() and os.clock() < untilTime
+	end)
+	return turned and (not ready or ready())
 end
 
 -- The side of the mirror's glass that faces the camera (the glass is the part's thinnest side).
@@ -30832,9 +30939,10 @@ local function showFace(mirror: BasePart, storyBeat: string?): boolean
 	SoundUtil.playOnce(mirror, "Whisper", { Volume = c.Volume, RollOffMinDistance = 4 })
 	TweenService:Create(view, TweenInfo.new(0.12), { ImageTransparency = c.Transparency }):Play()
 	local started = os.clock()
+	local displayed = false
 	local function update()
 		local gameCamera = workspace.CurrentCamera
-		if not gameCamera or not mirror.Parent or not lookingAt(mirror, storyBeat) then
+		if not gameCamera or not mirror.Parent or not canShowScare(storyBeat) or not lookingAt(mirror, storyBeat) then
 			view.Visible = false
 			return
 		end
@@ -30848,7 +30956,9 @@ local function showFace(mirror: BasePart, storyBeat: string?): boolean
 		local right = math.min(math.max(a.X, b.X), math.max(d.X, e.X))
 		local top = math.min(a.Y, b.Y, d.Y, e.Y)
 		local bottom = math.max(a.Y, b.Y, d.Y, e.Y)
-		view.Visible = math.min(a.Z, b.Z, d.Z, e.Z) > 0 and right > left
+		view.Visible = math.min(a.Z, b.Z, d.Z, e.Z) > 0 and right > left and bottom > top
+			and right > 0 and left < gameCamera.ViewportSize.X and bottom > 0 and top < gameCamera.ViewportSize.Y
+		displayed = displayed or (view.Visible and view.ImageTransparency < 1)
 		view.Position = UDim2.fromOffset(left, top)
 		view.Size = UDim2.fromOffset(math.max(0, right - left), bottom - top)
 		local progress = math.min(1, (os.clock() - started) / c.ShowSeconds)
@@ -30859,19 +30969,19 @@ local function showFace(mirror: BasePart, storyBeat: string?): boolean
 	task.wait(c.ShowSeconds)
 	conn:Disconnect()
 	gui:Destroy() -- gone in a blink
-	return true
+	return displayed
 end
 
 local function mirrorScare(mirror: Instance, deadline: number?, storyBeat: string?)
 	if mirrorBusy then
 		if remote then
-			remote:FireServer("Mirror", "missed")
+			remote:FireServer("Mirror", "missed", deadline)
 		end
 		return
 	end
 	if typeof(mirror) ~= "Instance" or not mirror:IsA("BasePart") then
 		if remote then
-			remote:FireServer("Mirror", "missed")
+			remote:FireServer("Mirror", "missed", deadline)
 		end
 		return
 	end
@@ -30885,16 +30995,17 @@ local function mirrorScare(mirror: Instance, deadline: number?, storyBeat: strin
 	while os.clock() < untilTime and mirror.Parent do
 		-- the story mirror: something knocks inside the beero, so you look into its glass
 		if storyBeat and not drawn and canShowScare(storyBeat) and lookingAt(mirror, storyBeat, true) then
-			drawn = true
 			local a = cfg.Attention
 			local at = mirror.Position
-			drawEye(at, function(i)
+			drawn = drawEye(at, function(i)
 				cueAt(at, a.MirrorCues[i], a.MirrorVolumes[i])
-			end, untilTime - c.Delay - c.ShowSeconds, function()
+			end, untilTime, function()
 				return mirror.Parent ~= nil and canShowScare(storyBeat)
+			end, function()
+				return lookingAt(mirror, storyBeat)
 			end)
 		end
-		if canShowScare(storyBeat) and lookingAt(mirror, storyBeat) then
+		if os.clock() < untilTime and canShowScare(storyBeat) and lookingAt(mirror, storyBeat) then
 			task.wait(cfg.Mirror.Delay) -- let you look for a moment first
 			if mirror.Parent and canShowScare(storyBeat) and lookingAt(mirror, storyBeat) then
 				local ok, err = pcall(showFace, mirror, storyBeat)
@@ -31068,6 +31179,9 @@ end
 local peekModel: Model? = nil -- her model while she is out, so it is always cleaned up
 
 local function runPeek(doorName: string?, deadline: number?, storyBeat: string?): boolean
+	local function cancelled(): boolean
+		return not storyBeat and cancelAmbientPeek
+	end
 	local assets = ReplicatedStorage:FindFirstChild("Assets")
 	local props = assets and assets:FindFirstChild("Props")
 	local prefab = props and props:FindFirstChild("Mohini")
@@ -31088,6 +31202,9 @@ local function runPeek(doorName: string?, deadline: number?, storyBeat: string?)
 	local drawn = false
 	while not plan and os.clock() < untilTime do
 		task.wait(0.25)
+		if cancelled() then
+			return false
+		end
 		if canShowScare(storyBeat) and os.clock() < untilTime then
 			local authoredDoor = doorName and doors:FindFirstChild(doorName)
 			-- the story peek: a wet step in that doorway first, so you are already watching it when she leans out
@@ -31099,9 +31216,8 @@ local function runPeek(doorName: string?, deadline: number?, storyBeat: string?)
 				local flatDist = Vector3.new(at.X - camera.CFrame.Position.X, 0, at.Z - camera.CFrame.Position.Z).Magnitude
 				if flatDist >= beatCfg.MinDistance and flatDist <= beatCfg.MaxDistance
 					and clearView(camera.CFrame.Position, at, seeThrough(authoredDoor)) then
-					drawn = true
 					local a = cfg.Attention
-					drawEye(at, function(i)
+					drawn = drawEye(at, function(i)
 						cueAt(at, a.PeekCues[i], a.PeekVolumes[i])
 					end, untilTime, function()
 						return canShowScare(storyBeat)
@@ -31123,7 +31239,7 @@ local function runPeek(doorName: string?, deadline: number?, storyBeat: string?)
 			end
 		end
 	end
-	if not plan or not canShowScare(storyBeat) then
+	if cancelled() or not plan or os.clock() >= untilTime or not canShowScare(storyBeat) then
 		return false
 	end
 	if remote then
@@ -31179,6 +31295,9 @@ local function runPeek(doorName: string?, deadline: number?, storyBeat: string?)
 	-- she leans out, slowly
 	local started = os.clock()
 	while os.clock() - started < c.LeanInSeconds do
+		if cancelled() then
+			return false
+		end
 		local a = (os.clock() - started) / c.LeanInSeconds
 		pose(0.5 - math.cos(a * math.pi) / 2)
 		RunService.RenderStepped:Wait()
@@ -31191,6 +31310,9 @@ local function runPeek(doorName: string?, deadline: number?, storyBeat: string?)
 	local last = os.clock()
 	while true do
 		RunService.RenderStepped:Wait()
+		if cancelled() then
+			return false
+		end
 		local now = os.clock()
 		local dt = now - last
 		last = now
@@ -31213,6 +31335,9 @@ local function runPeek(doorName: string?, deadline: number?, storyBeat: string?)
 	-- she snaps back behind the wall
 	started = os.clock()
 	while os.clock() - started < c.PullBackSeconds do
+		if cancelled() then
+			return false
+		end
 		pose(1 - (os.clock() - started) / c.PullBackSeconds)
 		RunService.RenderStepped:Wait()
 	end
@@ -31220,9 +31345,16 @@ local function runPeek(doorName: string?, deadline: number?, storyBeat: string?)
 end
 
 local function peekScare(doorName: string?, deadline: number?, storyBeat: string?)
+	if storyBeat and peekBusy then
+		cancelAmbientPeek = true
+		while peekBusy and deadline and workspace:GetServerTimeNow() < deadline do
+			task.wait()
+		end
+		cancelAmbientPeek = false
+	end
 	if peekBusy then
 		if remote then
-			remote:FireServer("Peek", "missed")
+			remote:FireServer("Peek", "missed", deadline)
 		end
 		return
 	end
@@ -31237,28 +31369,45 @@ local function peekScare(doorName: string?, deadline: number?, storyBeat: string
 	end
 	peekBusy = false
 	if remote then
-		remote:FireServer("Peek", if ok and result == true then "done" else "missed")
+		remote:FireServer("Peek", if ok and result == true then "done" else "missed", deadline)
 	end
 end
 
 -- The TV said "behind the sofa". When the serial cuts to static, her anklets settle right there, so you check.
 local function watchSofa(ghost: Instance)
-	ghost:GetAttributeChangedSignal("SofaBeat"):Connect(function()
+	local function onSofaBeat()
 		local token = ghost:GetAttribute("SofaBeat")
 		local focus = ghost:GetAttribute("SofaFocus")
 		if typeof(token) ~= "number" or typeof(focus) ~= "Vector3" then
 			return
 		end
+		local untilTime = os.clock() + Config.Story.Beats.TV.Seconds
 		task.spawn(function()
 			local a = cfg.Attention
+			local function active(): boolean
+				return ghost.Parent ~= nil and ghost:GetAttribute("SofaBeat") == token
+					and not Effects.isSofaDismissed(token)
+			end
 			task.wait(a.SofaLead)
-			drawEye(focus, function(i)
-				cueAt(focus, a.SofaCue, a.SofaVolumes[i])
-			end, os.clock() + Config.Story.Beats.TV.Seconds - a.SofaLead, function()
-				return ghost:GetAttribute("SofaBeat") == token and canShowScare("TV")
-			end)
+			while active() and os.clock() < untilTime do
+				if canShowScare("TV") and drawEye(focus, function(i)
+					cueAt(focus, a.SofaCue, a.SofaVolumes[i])
+				end, untilTime, function()
+					return active() and canShowScare("TV")
+				end, function()
+					local camera = workspace.CurrentCamera
+					return camera ~= nil and (focus - camera.CFrame.Position).Magnitude <= Config.Story.SofaLookRange
+						and isLookingAt(focus, Config.Story.SofaLookDot)
+						and clearView(camera.CFrame.Position, focus, seeThrough(ghost))
+				end) then
+					return
+				end
+				task.wait(0.1)
+			end
 		end)
-	end)
+	end
+	ghost:GetAttributeChangedSignal("SofaBeat"):Connect(onSofaBeat)
+	onSofaBeat()
 end
 
 function Scares.init()
@@ -31449,6 +31598,11 @@ local gameState = ReplicatedStorage:WaitForChild("GameState")
 local TVDisplay = {}
 local filmConfig = Config.TVFilm
 local CAMERA_STEP = "Flat404TVNudge"
+local nudgeActive = false
+
+function TVDisplay.isNudgeActive(): boolean
+	return nudgeActive
+end
 
 local COLS, ROWS = 24, 16
 local STATIC_INTERVAL = 1 / 12
@@ -31601,7 +31755,6 @@ function TVDisplay.init()
 	end
 
 	-- Camera assistance runs after Roblox's camera, so looking and moving stay available.
-	local nudgeActive = false
 	local skipNudge = false
 	local filmEnd: number? = nil
 	local function stopNudge()

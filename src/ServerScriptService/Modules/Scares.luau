@@ -689,20 +689,28 @@ local function armStoryView(kind: string, payload: any, viewers: { Player }, dea
 			State.Remotes.WorldScare:FireClient(viewer, kind, payload, deadline, stepId)
 		end
 	end
+	local round = running
 	task.delay(math.max(0, deadline - workspace:GetServerTimeNow() - beat.FallbackSeconds), function()
-		local actorMissed = false
+		if running ~= round or State.get("Phase") ~= "Playing" then
+			return
+		end
+		local fallbackRoot: BasePart? = nil
 		for _, viewer in viewers do
 			local pending = storyPending[viewer]
 			if pending and pending.deadline == deadline then
 				storyPending[viewer] = nil
 				if viewer.Parent and not viewer:GetAttribute("Downed") then
 					State.Remotes.WorldScare:FireClient(viewer, "DistantCue", { sound = beat.Cue, volume = beat.FallbackVolume })
-					actorMissed = actorMissed or viewer == target
+					if not viewer:GetAttribute("Hidden") and not viewer:GetAttribute("Struggling")
+						and not viewer:GetAttribute("SearchIncoming") and not viewer:GetAttribute("BreathSearch")
+						and (not fallbackRoot or viewer == target) then
+						fallbackRoot = rootOf(viewer) or fallbackRoot
+					end
 				end
 			end
 		end
-		if actorMissed and target and rootOf(target) then
-			local root = rootOf(target) :: BasePart
+		if fallbackRoot then
+			local root = fallbackRoot
 			local at = origin
 			if kind == "Mirror" then
 				local offset = -root.CFrame.LookVector * beat.FallbackDistance
@@ -960,6 +968,9 @@ function Scares.init(theMap: Instance)
 				end
 			end
 			return
+		end
+		if kind == "Peek" and deadline ~= nil then
+			return -- the story peek has already been handled or expired
 		end
 		local st = playerStates[player]
 		if not st or st.pendingKind ~= kind then

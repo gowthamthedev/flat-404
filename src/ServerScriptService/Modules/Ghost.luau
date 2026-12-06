@@ -883,6 +883,17 @@ end
 
 -- BRAIN (runs every ThinkInterval) ------------------------------------------
 
+local function guaranteedSearchExit(player: Player, now: number, serverNow: number): Vector3?
+	local alreadySearched = if momentActive then momentSearched[player] else searchedThisNight[player]
+	local entered = Hide.getEnteredAt(player)
+	if not alreadySearched and not player:GetAttribute("Downed") and player:GetAttribute("AdminGod") ~= true
+		and (player:GetAttribute("GraceUntil") or 0) <= serverNow
+		and entered and now - entered >= (Config.Breath.GuaranteedHideGraceSeconds or 4) then
+		return Hide.getExitPosition(player)
+	end
+	return nil
+end
+
 local function think()
 	if debugFrozen or not active or brainState == "Vanished" or brainState == "Idle" or brainState == "Struggle" or not model then
 		return
@@ -996,35 +1007,24 @@ local function think()
 			and now - lastSearchAt >= (Config.Breath.SearchCooldownSeconds or 15)
 		then
 			local serverNow = workspace:GetServerTimeNow()
-			local grace = Config.Breath.GuaranteedHideGraceSeconds or 4
 			local searchRadius = Config.Breath.SearchRadius or 12
 			for _, hp in Hide.getHiddenPlayers() do
-				local entered = Hide.getEnteredAt(hp)
-				local alreadySearched = if momentActive then momentSearched[hp] else searchedThisNight[hp]
-				if
-					not alreadySearched
-					and hp:GetAttribute("AdminGod") ~= true
-					and (hp:GetAttribute("GraceUntil") or 0) <= serverNow
-					and entered
-					and now - entered >= grace
-				then
-					local exitPos = Hide.getExitPosition(hp)
-					if exitPos then
-						if (flat(exitPos) - flat(groundPos)).Magnitude <= searchRadius and now >= approachBackoffUntil then
-							setBrain("Approach")
-							target = hp
-							approachReaches = Config.Breath.Reaches or 2
-							searchVictim = hp
-							hp:SetAttribute("SearchIncoming", true)
-							goTo(exitPos, true)
-							return
-						elseif (flat(exitPos) - flat(groundPos)).Magnitude > searchRadius then
-							guaranteedTarget = hp
-							setBrain("Investigate")
-							lingerUntil = 0
-							goTo(exitPos, true)
-							return
-						end
+				local exitPos = guaranteedSearchExit(hp, now, serverNow)
+				if exitPos then
+					if (flat(exitPos) - flat(groundPos)).Magnitude <= searchRadius and now >= approachBackoffUntil then
+						setBrain("Approach")
+						target = hp
+						approachReaches = Config.Breath.Reaches or 2
+						searchVictim = hp
+						hp:SetAttribute("SearchIncoming", true)
+						goTo(exitPos, true)
+						return
+					elseif (flat(exitPos) - flat(groundPos)).Magnitude > searchRadius then
+						guaranteedTarget = hp
+						setBrain("Investigate")
+						lingerUntil = 0
+						goTo(exitPos, true)
+						return
 					end
 				end
 			end
@@ -1383,6 +1383,14 @@ end
 
 -- Is she in the middle of something that should not be cut off (chasing, grabbing, searching, struggling)?
 function Ghost.huntBusy(): boolean
+	if momentActive then
+		local now, serverNow = os.clock(), workspace:GetServerTimeNow()
+		for _, player in Hide.getHiddenPlayers() do
+			if guaranteedSearchExit(player, now, serverNow) then
+				return true
+			end
+		end
+	end
 	return grabTarget ~= nil
 		or brainState == "Chase"
 		or brainState == "Extract"
@@ -1435,18 +1443,27 @@ function Ghost.endHuntMoment(keepHunting: boolean)
 	end
 end
 
--- A story beat is playing: she stops hunting so the scare is seen as written (not during a search or struggle).
+-- Let any existing search or struggle finish without starting another hunt interaction.
 function Ghost.holdForBeat(): boolean
-	if not hunting or brainState == "Search" or brainState == "Struggle" then
+	if not hunting then
 		return false
 	end
+	if brainState == "Search" or brainState == "Struggle" then
+		hunting = false
+		grabTarget = nil
+		return true
+	end
+	searchToken += 1 -- invalidate any hunt think paused in pathfinding
 	Ghost.setHunting(false)
 	return true
 end
 
--- After the broadcast cuts to static, place Valli right behind the sofa,
--- visible when the hall light flickers,
--- then vanish as soon as someone looks at her (or when the beat ends).
+function Ghost.beatBlocked(): boolean
+	return brainState == "Search" or brainState == "Struggle"
+		or (brainState == "Vanished" and model ~= nil and model:GetAttribute("Manifest") == true)
+end
+
+-- Each viewer dismisses Valli locally when they look directly at the sofa figure.
 function Ghost.playSofaStalk(sofaPos: Vector3, lookAtPos: Vector3, onFinish: (() -> ())?)
 	if not model then
 		Ghost.spawn()
@@ -1504,11 +1521,7 @@ function Ghost.dismissSofaStalk(player: Player, token: number)
 		or not hasLineOfSight(head.Position, target) then
 		return
 	end
-	model:SetAttribute("SofaBeat", nil)
-	model:SetAttribute("Manifest", false)
-	if root then
-		SoundUtil.playOnce(root, "Whisper", { Volume = 0.7 })
-	end
+	State.Remotes.WorldScare:FireClient(player, "SofaDismiss", token)
 end
 
 -- Briefly place her nearby for a story beat when she isn't actively chasing/searching.

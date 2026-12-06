@@ -35,6 +35,16 @@ local shakePower = 0
 local glitchUntil = 0
 local scareToken = 0
 
+local sofaDismissed: number? = nil
+
+function Effects.isSofaDismissed(token: number): boolean
+	return sofaDismissed == token
+end
+
+function Effects.isJumpscareActive(): boolean
+	return os.clock() < jumpscareUntil
+end
+
 local flashFrame: Frame
 local scareWord: TextLabel
 local glitchBars: { Frame } = {}
@@ -392,7 +402,17 @@ function Effects.init(hud: any)
 		hud.notify("You can breathe again. Move!", "warn")
 	end)
 
-	local sofaRemote = remotes:WaitForChild("WorldScare")
+	local sofaRemote = remotes:WaitForChild("WorldScare") :: RemoteEvent
+	sofaRemote.OnClientEvent:Connect(function(kind, token)
+		if kind == "SofaDismiss" and typeof(token) == "number" then
+			sofaDismissed = token
+			local g = getGhost()
+			local r = g and g.PrimaryPart
+			if r then
+				SoundUtil.playOnce(r, "Whisper", { Volume = 0.7 }) -- gone the moment you look, with a breath
+			end
+		end
+	end)
 	local sofaAimSince: number? = nil
 	local sofaSent: number? = nil
 	local sofaParams = RaycastParams.new()
@@ -406,6 +426,8 @@ function Effects.init(hud: any)
 		-- ...lit by a faint cold glow on THIS screen only, so you see her in the dark without a torch
 		local glowGhost = searchGhost or getGhost()
 		local token = glowGhost and glowGhost:GetAttribute("SofaBeat")
+		local manifested = glowGhost and glowGhost:GetAttribute("Manifest") == true
+			and (typeof(token) ~= "number" or not Effects.isSofaDismissed(token))
 		local camera = workspace.CurrentCamera
 		if glowGhost and typeof(token) == "number" and token ~= sofaSent and camera and not searchGhost
 			and not player:GetAttribute("Downed") and not player:GetAttribute("Hidden") then
@@ -444,7 +466,7 @@ function Effects.init(hud: any)
 				light.Parent = glowRoot
 				glow = light
 			end
-			local sofaLit = typeof(token) == "number" and glowGhost:GetAttribute("Manifest") == true
+			local sofaLit = typeof(token) == "number" and manifested
 			glow.Brightness = if sofaLit then Config.Story.Beats.TV.LightBrightness else 1.4
 			glow.Range = if sofaLit then Config.Story.Beats.TV.LightRange else 11
 			glow.Enabled = searchGhost ~= nil or sofaLit
@@ -464,7 +486,7 @@ function Effects.init(hud: any)
 			searchTurnStart = nil
 		end
 		if glowGhost then
-			local hidden = glowGhost:GetAttribute("Manifest") ~= true and searchGhost == nil and now >= jumpscareUntil
+			local hidden = not manifested and searchGhost == nil and now >= jumpscareUntil
 			for _, part in CollectionService:GetTagged("ValliBody") do
 				if part:IsA("BasePart") and part:IsDescendantOf(glowGhost) then
 					part.LocalTransparencyModifier = if hidden then 1 else 0

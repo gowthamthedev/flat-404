@@ -19,6 +19,11 @@ local gameState = ReplicatedStorage:WaitForChild("GameState")
 local TVDisplay = {}
 local filmConfig = Config.TVFilm
 local CAMERA_STEP = "Flat404TVNudge"
+local nudgeActive = false
+
+function TVDisplay.isNudgeActive(): boolean
+	return nudgeActive
+end
 
 local COLS, ROWS = 24, 16
 local STATIC_INTERVAL = 1 / 12
@@ -171,7 +176,6 @@ function TVDisplay.init()
 	end
 
 	-- Camera assistance runs after Roblox's camera, so looking and moving stay available.
-	local nudgeActive = false
 	local skipNudge = false
 	local filmEnd: number? = nil
 	local function stopNudge()
