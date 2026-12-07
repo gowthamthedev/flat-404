@@ -1617,6 +1617,12 @@ function Ghost.holdAt(pos: Vector3, lookAtPos: Vector3): boolean
 		return false
 	end
 	if heldGeneration == generation and brainState == "SofaStalk" then
+		groundPos = toGround(pos)
+		local dir = flat(lookAtPos) - flat(groundPos)
+		if dir.Magnitude > 0.05 then
+			facing = dir.Unit
+		end
+		placeModel(0)
 		return true
 	end
 	if brainState ~= "Wander" and brainState ~= "Investigate" and brainState ~= "Chase" then

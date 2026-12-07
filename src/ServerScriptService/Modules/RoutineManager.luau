@@ -125,6 +125,7 @@ local defs: { Def } = {}
 local running: { Run } = {}
 local live = false
 local doneFired = false
+local storyComplete = false
 local roundToken = 0
 local suppressBeats = false
 local map: Instance
@@ -476,7 +477,7 @@ end
 
 local function waitForBeat(token: number, minimum: number): boolean
 	local earliest = os.clock() + minimum
-	local deadline = os.clock() + math.max(minimum, Scares.storyBeatRemaining()) + 0.5
+	local deadline = os.clock() + math.max(minimum, Scares.storyBeatRemaining()) + Config.Story.RevealTailSeconds + Config.Story.TextAfterHitSeconds + 0.5
 	while token == roundToken and live and os.clock() < deadline
 		and (os.clock() < earliest or Scares.storyBeatRemaining() > 0) do
 		task.wait(0.1)
@@ -497,10 +498,13 @@ local function checkAllDone()
 					beatHold = false
 					Ghost.setHunting(true)
 				end
+				storyComplete = true
 				RoutineManager.Done:Fire()
+				RoutineManager.Changed:Fire()
 			end
 		end)
 	else
+		storyComplete = true
 		RoutineManager.Done:Fire()
 	end
 end
@@ -814,10 +818,8 @@ local function makeContext(run: Run)
 			local text = completionText
 			if text then
 				task.spawn(function()
-					local limit = os.clock() + Scares.storyBeatRemaining() + 0.5
-					while token == roundToken and live and os.clock() < limit
-						and workspace:GetServerTimeNow() < (State.get("BeatTextUntil") or 0) do
-						task.wait(0.1)
+					if not waitForBeat(token, 0) then
+						return
 					end
 					if token == roundToken and live then
 						State.notifyAll(text, "info")
@@ -1205,6 +1207,7 @@ end
 function RoutineManager.reset()
 	live = false
 	doneFired = false
+	storyComplete = false
 	roundToken += 1
 	resetRhythm()
 	suppressBeats = false
@@ -1276,7 +1279,7 @@ function RoutineManager.remaining(): number
 end
 
 function RoutineManager.allDone(): boolean
-	if remaining() > 0 then
+	if remaining() > 0 or (isGuided() and not storyComplete) then
 		return false
 	end
 	for _, run in running do
@@ -1309,11 +1312,15 @@ function RoutineManager.debugCompleteAll(): (boolean, string)
 	return true, string.format("Completed %d remaining routine%s.", count, if count == 1 then "" else "s")
 end
 
--- The objectives lines, in order. In Guided mode, only completed steps and the current active step are shown.
+-- During the gap before the next chore, keep the last checked-off objective visible.
 function RoutineManager.lines(): { string }
 	local lines = {}
 	local guided = isGuided()
+	local lastDone: Run? = nil
 	for _, run in running do
+		if run.done then
+			lastDone = run
+		end
 		if not guided or run.stepActive then
 			local def = run.def
 			local text = (if run.done then "[x] " else "[  ] ") .. def.Label
@@ -1325,6 +1332,9 @@ function RoutineManager.lines(): { string }
 			end
 			table.insert(lines, text)
 		end
+	end
+	if guided and #lines == 0 and lastDone and not RoutineManager.allDone() then
+		table.insert(lines, "[x] " .. lastDone.def.Label)
 	end
 	return lines
 end

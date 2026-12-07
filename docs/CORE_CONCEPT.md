@@ -48,20 +48,21 @@ Every big world scare is a story beat, in this order, getting stronger. Random s
 ## Unavoidable scares (owner decision, 2026-12-06)
 - Every story scare must happen, whatever the player does, and it must feel natural, never artificial.
 - Each hidden scare first gives a reason to look: a sound where she will be (anklets at the sofa, a wet step in the
-  balcony doorway, a knock inside the beero). If the player doesn't look, the sound comes again, closer; then the
-  character flinches toward it (a gasp, a quick startled head turn). She appears where they are already looking.
+  balcony doorway, a knock inside the beero). If the player doesn't look, the sound comes again, closer, and she waits
+  for them (no forced head turn since 2026-12-07); after a long time-out she is at the edge of their view.
 - After the clock, she may peek from a doorway when players walk into rooms during chores (she is in every room now).
   Changed 2026-12-07 (owner): doorway peeks start only after the Washing beat (beat 7 is the first peek); between the clock and
   Washing the filler scares are other kinds (she crosses a far doorway, a silhouette in a lightning flash, a figure at the torch beam's edge).
 
-## Every scare must land (owner decision, 2026-12-07)
-- When she appears in any scare, the camera is pulled onto her for a moment (a quick turn, a zoom punch, a sting sound), then given back.
-- Before a beat, a moment of silence (music and ambience dip); no chore text on screen around a beat; a quiet aftermath before "she's coming".
-- The early beats escalate too: the anklets end with her bare feet right behind you, the key whisper ends with her right behind you,
-  the kolam footprints walk toward you and she is at the front door.
-- Co-op: players far from a beat get their own echo of it (the sound behind them, a flicker, a flinch), not just a faint sound.
-- Lamp climax: while the family holds the lamp, the camera cuts like a film between them lighting it and her trying to get in through
-  the pooja door; the flame catches in time and she vanishes (then the teammate's lamp film plays).
+## Every scare must land, naturally (owner decisions, 2026-12-07, revised after playing)
+- The first pass felt artificial: camera yanked onto her, the same pattern every time, music/text tells, she popped in and out.
+- So: a scare never moves the player's camera. She is where the player is about to look; a beat waits for them to look on their
+  own (the cue repeats, closer), with a long time-out and a last fallback at the edge of their view. Each beat has its own shape;
+  stings are rare (Clock loud; Washing and Oil soft). No music dip or hidden objective before a scare; new chore text waits a few
+  seconds. She fades in and leaves by moving out of sight or fading as a light dips, never a hard pop.
+- Co-op: players far from a beat get their own echo of it (the sound behind them, a flicker), not just a faint sound.
+- Lamp climax ("don't look back"): while the family holds the lamp they stay in their own view; behind them the pooja door bursts
+  open and she comes closer as the ring fills. When the flame catches, a short film shows her right behind them, burning away.
 
 ## Proposals for the owner
 (none yet)

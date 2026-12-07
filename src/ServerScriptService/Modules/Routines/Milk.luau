@@ -113,14 +113,14 @@ function Milk.Setup(ctx)
 		ctx.Noise.emit(spot.Position, Config.Noise.Stove)
 		ctx.SoundUtil.playOnce(spot, "StoveClick", { Volume = 0.8 })
 		ctx.State.notify(player, "The milk is on. Turn the stove off when it rises, before it boils over.", "info")
-		local beatDelay = Config.Story.Beats.Milk.DelaySeconds
+		local story = Config.Story
+		local beat = story.Beats.Milk
+		local beatDelay = beat.DelaySeconds + story.LeadSeconds[1] + math.random() * (story.LeadSeconds[2] - story.LeadSeconds[1])
 		ctx.delay(beatDelay, function()
 			if token ~= mine or state ~= "heating" or not ctx.triggerBeat(player, spot.Position) then
 				return
 			end
-			local story = Config.Story
-			local beat = story.Beats.Milk
-			ctx.delay(story.QuietLeadSeconds + beat.WalkSeconds, function()
+			ctx.delay(beat.WalkSeconds, function()
 				if token ~= mine or state ~= "heating" then
 					return
 				end
@@ -129,7 +129,7 @@ function Milk.Setup(ctx)
 				show()
 				setPrompt()
 				ctx.SoundUtil.playOnce(spot, beat.PuffCue, { Volume = 0.4 })
-				ctx.delay(beat.Seconds - story.QuietLeadSeconds - beat.WalkSeconds, function()
+				ctx.delay(beat.Seconds - beat.WalkSeconds, function()
 					if state == "snuffed" then
 						state = "off"
 						setPrompt()

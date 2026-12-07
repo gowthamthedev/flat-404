@@ -1,7 +1,7 @@
 -- Effects: the scary bits that only happen on YOUR screen.
 --   * Her kolusu (anklets) is quieter under the rain (GameState Raining) and near her song on
 --     the radio (GameState RadioAt): the washing and radio routines.
---   * Heartbeat + red vignette + glitch bars + shake when she is close; a breathing presence
+--   * Heartbeat + red vignette + glitch bars when she is close; a breathing presence
 --     (StalkBed) as she comes near, music (HuntMusic) while she chases someone near you, and her
 --     bare feet (GhostStep) while you can see her walk. Tunables: Config.Audio.
 --   * Intense strobe/lunge jumpscare when she catches you.
@@ -32,8 +32,6 @@ local Weather = require(script.Parent:WaitForChild("Weather"))
 local Effects = {}
 
 local jumpscareUntil = 0
-local shakeUntil = 0
-local shakePower = 0
 local glitchUntil = 0
 local scareToken = 0
 
@@ -41,10 +39,6 @@ local sofaDismissed: number? = nil
 
 function Effects.isSofaDismissed(token: number): boolean
 	return sofaDismissed == token
-end
-
-function Effects.isJumpscareActive(): boolean
-	return os.clock() < jumpscareUntil
 end
 
 local flashFrame: Frame
@@ -320,8 +314,6 @@ local function playJumpscare(ghost: Model?)
 	local marker = ghost and ghost:FindFirstChild("Head")
 	local head = if marker and marker:IsA("BasePart") then marker else ghost and ghost.PrimaryPart
 	if not head then
-		shakeUntil = os.clock() + 1.2
-		shakePower = 0.25
 		return
 	end
 
@@ -362,100 +354,27 @@ local function playScare(kind: string)
 		SoundUtil.playOnce(SoundService, "Jumpscare", { Volume = 0.55 })
 		spawnPhantomFace(0.46)
 		flashSubliminal(0.46, SCARE_WORDS[math.random(1, #SCARE_WORDS)], Color3.fromRGB(170, 15, 20))
-		shakeUntil = os.clock() + 0.46
-		shakePower = 0.1
-	elseif kind == "tv_end" then
-		Effects.playStinger()
-		SoundUtil.playOnce(SoundService, "TVOn", { Volume = 0.8 })
-		SoundUtil.playOnce(SoundService, "Whisper", { Volume = 0.85 })
-		shakeUntil = os.clock() + 0.55
-		shakePower = 0.09
 	elseif kind == "spotted" then
 		Effects.playStinger()
 		SoundUtil.playOnce(SoundService, "Whisper", { Volume = 0.9 })
 		flashSubliminal(0.36, "SHE SEES YOU", Color3.fromRGB(150, 0, 10))
-		shakeUntil = os.clock() + 0.36
-		shakePower = 0.07
 	elseif kind == "extract" then
 		Effects.playStinger()
 		SoundUtil.playOnce(SoundService, "Whisper", { Volume = 1 })
 		flashSubliminal(0.6, "SHE SAW YOU HIDE", Color3.fromRGB(185, 0, 15))
-		shakeUntil = os.clock() + 0.65
-		shakePower = 0.11
 	elseif kind == "pickup_all" then
 		SoundUtil.playOnce(SoundService, "Whisper", { Volume = 0.85 })
 		flashSubliminal(0.45, "LIGHT THE LAMP", Color3.fromRGB(140, 0, 10))
-		shakeUntil = os.clock() + 0.4
-		shakePower = 0.06
 	elseif kind == "warning_grab" then
 		Effects.playStinger()
 		SoundUtil.playOnce(SoundService, "JumpscareScream", { Volume = 0.9 })
 		SoundUtil.playOnce(SoundService, "Jumpscare", { Volume = 0.4 })
 		spawnPhantomFace(0.85)
 		flashSubliminal(0.85, "NOT YET", Color3.fromRGB(170, 15, 20))
-		shakeUntil = os.clock() + 0.85
-		shakePower = 0.2
 	end
-end
-
-local BEAT_BEDS = {
-	Ambient = true, Heartbeat = true, StalkBed = true, HuntMusic = true,
-	CityNight = true, Wind = true, RainOnWindow = true, FridgeHum = true,
-	HouseCreaks = true, DistantDogs = true, Rain = true,
-}
-
-local function setupBeatMix(hud: any)
-	local group = Instance.new("SoundGroup")
-	group.Name = "StoryAmbience"
-	group.Parent = SoundService
-	local function route(sound: Instance)
-		if not sound:IsA("Sound") or not BEAT_BEDS[sound.Name] then
-			return
-		end
-		local current = sound.SoundGroup
-		if not current then
-			sound.SoundGroup = group
-		elseif current.Name == "StormMuffled" then
-			current.Parent = group -- preserve the roof rain's existing equalizer
-		end
-	end
-	for _, sound in SoundService:GetChildren() do
-		route(sound)
-	end
-	SoundService.ChildAdded:Connect(route)
-	workspace.DescendantAdded:Connect(route)
-
-	local gui = hud.getGui()
-	local objective = gui:FindFirstChild("Objective", true)
-	local subtitle = gui:FindFirstChild("Subtitle")
-	local subtitleScale = Instance.new("UIScale")
-	subtitleScale.Parent = subtitle
-	local textWasHidden = false
-	local objectiveWasVisible = false
-	RunService:BindToRenderStep("Flat404BeatMix", Enum.RenderPriority.Last.Value, function(dt)
-		local now = workspace:GetServerTimeNow()
-		local playing = gameState:GetAttribute("Phase") == "Playing"
-		local story = Config.Story
-		local target = if playing and now < (gameState:GetAttribute("BeatQuietUntil") or 0) then story.QuietVolume else 1
-		group.Volume += (target - group.Volume) * (1 - math.exp(-3 * dt / story.QuietFadeSeconds))
-
-		local hideText = playing and now < (gameState:GetAttribute("BeatTextUntil") or 0)
-		if objective and objective:IsA("GuiObject") then
-			if hideText and not textWasHidden then
-				objectiveWasVisible = objective.Visible
-				objective.Visible = false
-			elseif not hideText and textWasHidden then
-				objective.Visible = objectiveWasVisible
-			end
-		end
-		-- Let HUD finish or replace its own subtitle tween while it is out of view.
-		subtitleScale.Scale = if hideText then 0.001 else 1
-		textWasHidden = hideText
-	end)
 end
 
 function Effects.init(hud: any)
-	setupBeatMix(hud)
 	buildScareUI(hud.getGui())
 
 	-- Background drone (2D, local only)
@@ -522,7 +441,8 @@ function Effects.init(hud: any)
 	end)
 	local sofaParams = RaycastParams.new()
 	sofaParams.RespectCanCollide = true
-	local searchTurnStart: number? = nil -- when your view started turning to her at your hiding spot
+	local sofaOpacity = 0
+	local lastSofaToken: number? = nil
 	RunService.RenderStepped:Connect(function(dt: number)
 		local now = os.clock()
 
@@ -533,10 +453,21 @@ function Effects.init(hud: any)
 		local token = glowGhost and glowGhost:GetAttribute("SofaBeat")
 		local manifested = glowGhost and glowGhost:GetAttribute("Manifest") == true
 		if glowGhost and typeof(token) == "number" then
+			if token ~= lastSofaToken then
+				lastSofaToken = token
+				sofaOpacity = 0
+			end
 			local root = myRoot()
 			local position = glowGhost:GetPivot().Position
-			manifested = manifested and not Effects.isSofaDismissed(token)
-				and root ~= nil and (root.Position - position).Magnitude <= Config.Story.CoopNearStuds
+			local deadline = gameState:GetAttribute("SofaScareDeadline") or 0
+			local fade = Config.Story.FadeSeconds
+			local fadingOut = Effects.isSofaDismissed(token)
+				or workspace:GetServerTimeNow() >= deadline - Config.Story.FallbackSeconds
+			local nearby = root ~= nil and (root.Position - position).Magnitude <= Config.Story.CoopNearStuds
+			local delta = dt / fade
+			sofaOpacity = math.clamp(sofaOpacity + (if manifested and nearby and not fadingOut then delta else -delta), 0, 1)
+		else
+			lastSofaToken = nil
 		end
 		local camera = workspace.CurrentCamera
 		local glowRoot = glowGhost and glowGhost.PrimaryPart
@@ -552,30 +483,16 @@ function Effects.init(hud: any)
 				light.Parent = glowRoot
 				glow = light
 			end
-			local sofaLit = typeof(token) == "number" and manifested
-			glow.Brightness = if sofaLit then Config.Story.Beats.TV.LightBrightness else 1.4
+			local sofaLit = typeof(token) == "number" and sofaOpacity > 0
+			glow.Brightness = if sofaLit then Config.Story.Beats.TV.LightBrightness * sofaOpacity else 1.4
 			glow.Range = if sofaLit then Config.Story.Beats.TV.LightRange else 11
 			glow.Enabled = searchGhost ~= nil or sofaLit
-		end
-		-- When she stops at YOUR spot, your view turns to her once, so you watch her bend over and reach in
-		if searchGhost and searchGhost:GetAttribute("BrainState") == "Search" and player:GetAttribute("Hidden") == true then
-			if searchTurnStart == nil then
-				searchTurnStart = now
-			end
-			local k = (now - (searchTurnStart :: number)) / 0.6
-			local cam = workspace.CurrentCamera
-			if k <= 1 and cam then
-				local focus = searchGhost:GetPivot().Position - Vector3.new(0, 1.5, 0)
-				cam.CFrame = cam.CFrame:Lerp(CFrame.lookAt(cam.CFrame.Position, focus), math.min(1, k * k + 0.08))
-			end
-		elseif not searchGhost then
-			searchTurnStart = nil
 		end
 		if glowGhost then
 			local hidden = not manifested and searchGhost == nil and now >= jumpscareUntil
 			for _, part in CollectionService:GetTagged("ValliBody") do
 				if part:IsA("BasePart") and part:IsDescendantOf(glowGhost) then
-					part.LocalTransparencyModifier = if hidden then 1 else 0
+					part.LocalTransparencyModifier = if typeof(token) == "number" then 1 - sofaOpacity elseif hidden then 1 else 0
 				end
 			end
 		end
@@ -610,7 +527,7 @@ function Effects.init(hud: any)
 		local chasingNear = false
 		if ghost and root and ghost.PrimaryPart then
 			local brain = ghost:GetAttribute("BrainState")
-			if brain ~= "Idle" and brain ~= "Vanished" then
+			if brain ~= "Idle" and brain ~= "Vanished" and ghost:GetAttribute("SofaBeat") == nil then
 				local d = (ghost.PrimaryPart.Position - root.Position).Magnitude
 				fear = math.clamp(1 - (d - 6) / 34, 0, 1)
 				if brain == "Chase" then
@@ -688,17 +605,6 @@ function Effects.init(hud: any)
 			updateGlitchBars(false)
 		end
 
-		-- Camera shake when she is close or during a micro-scare
-		if camera and not reduced() and now > jumpscareUntil
-			and workspace:GetServerTimeNow() >= (gameState:GetAttribute("BeatQuietUntil") or 0) then
-			local s = if fear > 0.6 then (fear - 0.6) * (((Config :: any).Glitch or {}).ProximityShake or 0.03) else 0
-			if now < shakeUntil then
-				s = math.max(s, shakePower)
-			end
-			if s > 0 then
-				camera.CFrame = camera.CFrame * CFrame.Angles((math.random() - 0.5) * s, (math.random() - 0.5) * s, (math.random() - 0.5) * s * 0.5)
-			end
-		end
 	end)
 end
 

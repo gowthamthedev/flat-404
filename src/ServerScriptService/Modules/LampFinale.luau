@@ -19,8 +19,10 @@
 -- and makes no prompts of its own (tools/stuckcheck.py reads door locks from GameManager.luau).
 --
 -- Contract with the clients (AGENTS.md, "Lamp finale + morning report"): GameState attributes
--- LampMode, LampMeter, LampLitAt, LampLitBy and the player attribute LampHand. No RemoteEvents.
+-- LampMode, LampMeter, LampLitAt, LampLitBy, LampGhostAt, LampHolderAt, LampHolderId and
+-- the player attribute LampHand. No RemoteEvents.
 
+local Debris = game:GetService("Debris")
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local HttpService = game:GetService("HttpService")
@@ -102,6 +104,13 @@ local dirtyQueued = false
 local firstHandAt: number? = nil
 local lastHandAt: number? = nil
 local parked = false
+local burst = false
+local leadHand: Player? = nil
+local leadPosition: Vector3? = nil
+local approachPosition: Vector3? = nil
+local approachDistance = 0
+local breath: Sound? = nil
+local anklet: Sound? = nil
 local releaseAt = 0
 local hammerToken = 0
 local darkList: { DarkEntry }? = nil
@@ -198,6 +207,8 @@ end
 local goLegacy: (reason: string) -> ()
 local recompute: () -> ()
 local tick: (n: number) -> ()
+local approach: (number, boolean?) -> (CFrame?, Vector3?, number?)
+local stopApproachSounds: () -> ()
 
 -- Runs fn; any error puts the lamp back on GameManager's own hold for good.
 local function safe(fn: (...any) -> ...any, ...: any)
@@ -483,12 +494,19 @@ local function complete(n: number)
 	local firstAt = firstHandAt or t
 	local needNow = need
 
+	-- Capture the final blocking before GameManager can start the banish. Staging may fail
+	-- independently of the win, in which case the film uses its doorway shot.
+	local staged, ghostAt, handAt, holderId = pcall(approach, 1, true)
+	stopApproachSounds()
 	lit = true
 	cancelComplete()
 	local ok, res = pcall(GM.debugFinish, "lamp")
 	if ok and res == true then
 		litInfo = info
 		State.set("LampLitBy", table.concat(names, ", ")) -- before LampLitAt: the film reads it on LampLitAt
+		State.set("LampGhostAt", if staged then ghostAt else nil)
+		State.set("LampHolderAt", if staged then handAt else nil)
+		State.set("LampHolderId", if staged then holderId else nil)
 		State.set("LampLitAt", t)
 		progress, rate, stampAt = 1, 0, t
 		peak = 1
@@ -760,7 +778,7 @@ end
 -- Her fists on the door while she is parked: WindowBang + a small inward shudder of the closed
 -- door, faster as the ring fills, silent from HammerStopAt; knob rattles while nobody holds.
 local function hammer(tok: number, k: number)
-	if tok ~= hammerToken or not parked or lit or closed or mode ~= "team" or phase() ~= "Playing" then
+	if tok ~= hammerToken or burst or not parked or lit or closed or mode ~= "team" or phase() ~= "Playing" then
 		return
 	end
 	local d = door
@@ -781,7 +799,7 @@ local function hammer(tok: number, k: number)
 		})
 		if k % 3 == 0 then
 			task.delay(0.25, function()
-				if tok == hammerToken and parked and d.Parent then
+				if tok == hammerToken and not burst and parked and d.Parent then
 					SoundUtil.playOnce(d, "KnobTurn", { Volume = 0.6, RollOffMaxDistance = 60 })
 				end
 			end)
@@ -816,7 +834,128 @@ local function holdLost(m: Model?): boolean
 	return m:GetAttribute("BrainState") ~= "SofaStalk"
 end
 
+stopApproachSounds = function()
+	if breath then
+		breath:Destroy()
+		breath = nil
+	end
+	if anklet then
+		anklet:Destroy()
+		anklet = nil
+	end
+end
+
+-- Follow a stable hand until they let go; keep their last position while the ring drains.
+approach = function(p: number, final: boolean?): (CFrame?, Vector3?, number?)
+	if not parked or typeof(Ghost.isHeld) ~= "function" or not Ghost.isHeld() then
+		return nil, nil
+	end
+	local d, f = door, floor
+	local m: Model? = Ghost.getModel()
+	local start, doorway = parkSpot()
+	if not d or not f or not m or not start or not doorway then
+		return nil, nil
+	end
+	local burstAt = cfg("BurstAt", 0.45)
+	if not burst then
+		if p < burstAt or hands == 0 then
+			return nil, nil
+		end
+		burst = true
+		hammerToken += 1
+		Doors.setOpen(DOOR_NAME, true, false, true, cfg("BurstSwingSeconds", 0.25))
+		SoundUtil.playOnce(d, "WindowBang", { Volume = 1.3, RollOffMaxDistance = 90 })
+	elseif not Doors.isOpen(DOOR_NAME) then
+		Doors.setOpen(DOOR_NAME, true, true, true, cfg("BurstSwingSeconds", 0.25))
+	end
+	local wick = flat(lampPos())
+	local holder = leadHand
+	local candidates = if final then gripping else valid
+	local hand = if holder and candidates[holder] and (not final or check(holder)) then rootOf(holder) else nil
+	if not hand then
+		local nearest = math.huge
+		for player in candidates do
+			local candidate = rootOf(player)
+			if candidate and (not final or check(player)) then
+				local distance = (candidate.Position - lampPos()).Magnitude
+				if distance < nearest then
+					nearest, leadHand, hand = distance, player, candidate
+				end
+			end
+		end
+	end
+	if hand then
+		leadPosition = hand.Position
+	end
+	local handAt = leadPosition
+	if not handAt or (final and not hand) then
+		return nil, nil
+	end
+	local handFloor = flat(handAt)
+	local away = handFloor - wick
+	if away.Magnitude < 0.1 then
+		away = start - wick
+		if away.Magnitude < 0.1 then
+			return nil, nil
+		end
+	end
+	local dest = handFloor + away.Unit * cfg("BehindStuds", 1.5)
+	local localDest = f.CFrame:PointToObjectSpace(dest)
+	local destOnFloor = flat(f.CFrame:PointToWorldSpace(Vector3.new(
+		math.clamp(localDest.X, -f.Size.X / 2 + 0.3, f.Size.X / 2 - 0.3),
+		localDest.Y,
+		math.clamp(localDest.Z, -f.Size.Z / 2 + 0.3, f.Size.Z / 2 - 0.3)
+	)))
+	local alpha = math.clamp((p - burstAt) / math.max(0.01, cfg("ApproachEnd", 0.97) - burstAt), 0, 1)
+	local threshold = flat(doorway)
+	local outside = (threshold - start).Magnitude
+	local distance = (outside + (destOnFloor - threshold).Magnitude) * alpha * alpha * (3 - 2 * alpha)
+	local pos = if distance < outside then start:Lerp(threshold, distance / outside)
+		else threshold:Lerp(destOnFloor, math.clamp((distance - outside) / math.max(0.01, (destOnFloor - threshold).Magnitude), 0, 1))
+	if not Ghost.holdAt(pos, if distance < outside then threshold else handFloor) then
+		return nil, nil
+	end
+
+	local anchor = m.PrimaryPart
+	local previous = approachPosition or start
+	approachPosition = pos
+	local quietAt = cfg("QuietAt", 0.94)
+	if not anchor or hands == 0 or p >= quietAt then
+		stopApproachSounds()
+		approachDistance = 0
+	else
+		approachDistance += (pos - previous).Magnitude
+		if approachDistance >= cfg("ApproachStrideStuds", 1.65) then
+			approachDistance = 0
+			if anklet then
+				anklet:Destroy()
+			end
+			anklet = SoundUtil.playOnce(anchor, "Kolusu", { Volume = 0.55, RollOffMaxDistance = 35 })
+			if anklet then
+				Debris:AddItem(anklet, 0.3)
+			end
+		end
+		local breathFrom = cfg("BreathFrom", 0.72)
+		if p >= breathFrom then
+			if not breath then
+				breath = SoundUtil.make(anchor, "StalkBed", { Looped = true, Volume = 0, RollOffMaxDistance = 20 })
+				if breath then
+					breath:Play()
+				end
+			end
+			if breath then
+				local build = math.clamp((p - breathFrom) / math.max(0.01, quietAt - breathFrom), 0, 1)
+				SoundUtil.setVolume(breath, 1.3 * math.min(build * 2, (1 - build) * 5))
+			end
+		end
+	end
+	return m:GetPivot(), handAt, if leadHand then leadHand.UserId else nil
+end
+
 local function unpark(m: Model?, manifestOff: boolean)
+	stopApproachSounds()
+	leadHand, leadPosition, approachPosition = nil, nil, nil
+	approachDistance = 0
 	parked = false
 	releaseAt = 0
 	clearSince = nil
@@ -916,6 +1055,7 @@ local function doorStep(t: number)
 		or closed
 		or phase() ~= "Playing"
 		or not parked
+		or burst
 		or cfg("DoorAutoClose", true) == false
 		or not door
 		or not Doors.isOpen(DOOR_NAME)
@@ -936,7 +1076,7 @@ local function doorStep(t: number)
 	local d = door :: BasePart
 	local tok = hammerToken
 	task.delay(0.25, function()
-		if tok == hammerToken and parked and d.Parent then
+		if tok == hammerToken and not burst and parked and d.Parent then
 			SoundUtil.playOnce(d, "WindowBang", { Volume = 0.8, RollOffMaxDistance = 90 })
 		end
 	end)
@@ -991,10 +1131,17 @@ local function resetForNight()
 	firstHandAt, lastHandAt = nil, nil
 	testSkipStory = false
 	parked, releaseAt, clearSince = false, 0, nil
+	burst = false
+	leadHand, leadPosition, approachPosition = nil, nil, nil
+	approachDistance = 0
+	stopApproachSounds()
 	darkList = nil
 	lastClockAt = os.clock()
 	State.set("LampLitAt", 0)
 	State.set("LampLitBy", "")
+	State.set("LampGhostAt", nil)
+	State.set("LampHolderAt", nil)
+	State.set("LampHolderId", nil)
 	if mode ~= "team" then
 		return
 	end
@@ -1012,6 +1159,7 @@ local function resetForNight()
 end
 
 local function endOfNight()
+	stopApproachSounds()
 	local t = serverNow()
 	if mode == "team" then
 		settle(t)
@@ -1051,6 +1199,7 @@ local function onPhase()
 end
 
 goLegacy = function(reason: string)
+	stopApproachSounds()
 	local wasParked = parked
 	mode = "legacy"
 	warnOnce("legacy", "using GameManager's own lamp hold: " .. tostring(reason))
@@ -1182,7 +1331,8 @@ end
 -- workspace attribute LampFinaleTest = "ready" (Studio only, during Playing): skips the TV,
 -- finishes every routine, gives the lamp items and puts everyone standing in the pooja room.
 local function runStudioTest()
-	if testRunning or workspace:GetAttribute("LampFinaleTest") ~= "ready" then
+	if testRunning or (workspace:GetAttribute("LampFinaleTest") ~= "ready"
+		and workspace:GetAttribute("LampClimaxTest") ~= "ready") then
 		return
 	end
 	testRunning = true
@@ -1244,11 +1394,13 @@ local function runStudioTest()
 					then Vector3.new(lp.X, f.Position.Y + 3, lp.Z) + towards.Unit * 4
 					else f.Position + Vector3.new(0, 3, 3)
 				local face = Vector3.new(lp.X, pos.Y, lp.Z)
-				local cf = if (face - pos).Magnitude > 0.1 then CFrame.lookAt(pos, face) else CFrame.new(pos)
-				for _, p in Players:GetPlayers() do
+				local cf = CFrame.lookAt(pos, face)
+				local players = Players:GetPlayers()
+				for i, p in players do
 					local character = p.Character
 					if character and p:GetAttribute("Downed") ~= true and p:GetAttribute("Hidden") ~= true then
-						character:PivotTo(cf)
+						local place = pos + cf.RightVector * (i - (#players + 1) / 2) * 1.6
+						character:PivotTo(CFrame.lookAt(place, face))
 					end
 				end
 			end
@@ -1258,6 +1410,7 @@ local function runStudioTest()
 			warn("[LampFinale] LampFinaleTest: " .. tostring(err))
 		end
 		workspace:SetAttribute("LampFinaleTest", nil)
+		workspace:SetAttribute("LampClimaxTest", nil)
 		testRunning = false
 	end)
 end
@@ -1338,12 +1491,21 @@ function LampFinale.start()
 	Items.Collected.Event:Connect(markDirty)
 	if RunService:IsStudio() then
 		workspace:GetAttributeChangedSignal("LampFinaleTest"):Connect(runStudioTest)
+		workspace:GetAttributeChangedSignal("LampClimaxTest"):Connect(runStudioTest)
 	end
 
 	-- last: from here on GameManager's prompt never wins by itself
 	pp.HoldDuration = cfg("PromptHoldSeconds", 3600)
 	mode = "team"
 	State.set("LampMode", "team")
+	RunService.Heartbeat:Connect(function()
+		if parked and mode == "team" and not lit and not closed and phase() == "Playing" then
+			local p = math.clamp(progress + rate * (serverNow() - stampAt), 0, 1)
+			if burst or p >= cfg("BurstAt", 0.45) then
+				safe(approach, p)
+			end
+		end
+	end)
 	if phase() == "Playing" then
 		resetForNight() -- publishes the meter
 	else

@@ -656,7 +656,7 @@ local function corridorTube(root: BasePart): BasePart?
 		if part:IsA("BasePart") and string.find(part.Name, "Corridor") then
 			local delta = part.Position - root.Position
 			local rank = math.abs(flat(delta).Magnitude - story.Beats.Arrival.Distance)
-			if workspace:Raycast(root.Position, delta * 0.85, rayParams()) then
+			if workspace:Raycast(root.Position, (delta - Vector3.yAxis * 3.5) * 0.95, rayParams()) then
 				rank += 100
 			end
 			if rank < score then
@@ -667,7 +667,7 @@ local function corridorTube(root: BasePart): BasePart?
 	return best
 end
 
-local function storyPrints(origin: Vector3, target: Player, beat): (Vector3, number)
+local function storyPrints(origin: Vector3, target: Player, beat): number
 	local root = rootOf(target)
 	local leading = root and flat(root.Position - origin) or Vector3.zAxis
 	local direction = if leading.Magnitude > 0.05 then leading.Unit else Vector3.zAxis
@@ -692,8 +692,38 @@ local function storyPrints(origin: Vector3, target: Player, beat): (Vector3, num
 			end
 		end)
 	end
-	local floor = workspace:Raycast(last + Vector3.yAxis * 4, -Vector3.yAxis * 14, rayParams())
-	return Vector3.new(last.X, if floor then floor.Position.Y + 0.06 else 0.06, last.Z), beat.PrintCount * beat.PrintInterval
+	return beat.PrintCount * beat.PrintInterval
+end
+
+local function milkPrints(root: BasePart, beat)
+	local round = running
+	local direction = flat(root.CFrame.LookVector).Unit
+	local at = root.Position - direction * beat.Close
+	local obstacle = workspace:Raycast(root.Position, at - root.Position, rayParams())
+	if obstacle then
+		at = obstacle.Position + direction * 0.45
+	end
+	task.delay(beat.WalkSeconds + beat.SilenceSeconds, function()
+		if round ~= running or State.get("Phase") ~= "Playing" then
+			return
+		end
+		local floor = workspace:Raycast(at + Vector3.yAxis * 2, -Vector3.yAxis * 10, rayParams())
+		if not floor then
+			return
+		end
+		local spot = floor.Position + Vector3.yAxis * 0.035
+		local track = CFrame.lookAt(spot, spot + direction)
+		for _, offset in { Vector3.new(-0.25, 0, 0.32), Vector3.new(0.25, 0, -0.32) } do
+			for _, part in makePrint(track * CFrame.new(offset)) do
+				Debris:AddItem(part, 18)
+			end
+		end
+		local drip = Instance.new("Attachment")
+		drip.Parent = workspace.Terrain
+		drip.WorldPosition = spot + Vector3.yAxis * 5
+		SoundUtil.playOnce(drip, beat.DripCue, { Volume = 0.55, RollOffMaxDistance = story.CoopNearStuds })
+		Debris:AddItem(drip, 5)
+	end)
 end
 
 function Scares.tryFiller(player: Player, allowPeek: boolean, untilTime: number, token: number)
@@ -735,7 +765,6 @@ local function slamStoryDoors(beat, viewers: { Player }?)
 			return
 		end
 		local played = false
-		local slammed = {}
 		for _, part in selected do
 			if Doors.isOpen(part.Name) and not someoneNearDoor(part.Position, cfg.Door.KeepClear) then
 				Doors.setOpen(part.Name, false, true, true, beat.SlamSeconds)
@@ -743,7 +772,6 @@ local function slamStoryDoors(beat, viewers: { Player }?)
 					Volume = beat.Volume,
 					RollOffMaxDistance = story.CoopNearStuds,
 				})
-				table.insert(slammed, part)
 				played = true
 			end
 		end
@@ -754,20 +782,7 @@ local function slamStoryDoors(beat, viewers: { Player }?)
 				SoundUtil.playOnce(screamAt, beat.Scream, { Volume = 0.33, RollOffMinDistance = 8, RollOffMaxDistance = 80 })
 			end
 			for _, viewer in viewers do
-				local root = rootOf(viewer)
-				if root then
-					local nearest, distance = nil, math.huge
-					for _, part in slammed do
-						local d = (part.Position - root.Position).Magnitude
-						if d < distance then
-							nearest, distance = part, d
-						end
-					end
-					local door = nearest or screamAt
-					if door then
-						State.Remotes.WorldScare:FireClient(viewer, "BeatDoor", door.Position)
-					end
-				end
+				State.Remotes.WorldScare:FireClient(viewer, "BeatDoor")
 			end
 		end
 		if not played then
@@ -779,8 +794,7 @@ local function slamStoryDoors(beat, viewers: { Player }?)
 	end)
 end
 
-local function armStoryView(kind: string, payload: any, viewers: { Player }, deadline: number, origin: Vector3, stepId: string)
-	local beat = story.Beats[stepId]
+local function armStoryView(kind: string, payload: any, viewers: { Player }, deadline: number, stepId: string)
 	storyViewHoldUntil = deadline
 	for _, viewer in viewers do
 		storyPending[viewer] = { kind = kind, deadline = deadline }
@@ -789,18 +803,16 @@ local function armStoryView(kind: string, payload: any, viewers: { Player }, dea
 		end
 	end
 	local round = running
-	task.delay(math.max(0, deadline - workspace:GetServerTimeNow() - beat.FallbackSeconds), function()
+	task.delay(math.max(0, deadline - workspace:GetServerTimeNow() - story.FallbackSeconds), function()
 		if running ~= round or State.get("Phase") ~= "Playing" then
 			return
 		end
 		for _, viewer in viewers do
 			local pending = storyPending[viewer]
-			if pending and pending.deadline == deadline then
+			if pending and pending.deadline == deadline and not pending.showing then
 				storyPending[viewer] = nil
-				if viewer.Parent and not pending.showing then
-					State.Remotes.WorldScare:FireClient(viewer, "BeatFallback", {
-						origin = origin, sound = beat.Cue,
-					}, deadline, stepId)
+				if viewer.Parent then
+					State.Remotes.WorldScare:FireClient(viewer, "BeatFallback", nil, deadline, stepId)
 				end
 			end
 		end
@@ -839,24 +851,25 @@ function Scares.playStoryBeat(stepId: string, actor: Player?, pos: Vector3?, loo
 	storyViewHoldUntil = 0
 	table.clear(storyPending)
 	local now = os.clock()
-	local deadline = workspace:GetServerTimeNow() + beat.Seconds
-	storyBeatBusyUntil = math.max(storyBeatBusyUntil, now + beat.Seconds)
+	local lead = if stepId == "Lamp" or stepId == "Milk" then 0
+		else random:NextNumber(story.LeadSeconds[1], story.LeadSeconds[2])
+	local duration = lead + beat.Seconds
+	local deadline = workspace:GetServerTimeNow() + duration
+	storyBeatBusyUntil = math.max(storyBeatBusyUntil, now + duration)
 	lastGlobalWorldScareAt = now
-
-	if stepId ~= "Lamp" then
-		State.set("BeatQuietUntil", deadline)
-		State.set("BeatTextUntil", workspace:GetServerTimeNow() + (beat.HitSeconds or beat.Seconds))
-	end
 
 	local round = running
 	local function dispatch()
 		if running ~= round or State.get("Phase") ~= "Playing" then
 			return
 		end
+		local mirror = if stepId == "Oil" then (map:FindFirstChild(beat.Mirror, true)
+			or map:FindFirstChild(beat.MapFallbackMirror, true)) else nil
+		local nearOrigin = if mirror and mirror:IsA("BasePart") then mirror.Position else origin
 		local nearPlayers = {}
 		for _, player in Players:GetPlayers() do
 			local other = rootOf(player)
-			if player == target or (other and (other.Position - origin).Magnitude <= story.CoopNearStuds) then
+			if player == target or (other and (other.Position - nearOrigin).Magnitude <= story.CoopNearStuds) then
 				table.insert(nearPlayers, player)
 				lastScareAt[player] = now
 			else
@@ -868,26 +881,35 @@ function Scares.playStoryBeat(stepId: string, actor: Player?, pos: Vector3?, loo
 			end
 		end
 
-		if stepId == "Arrival" or stepId == "Key" or stepId == "Milk" then
-			if target and root then
-				if stepId == "Arrival" and not Ghost.getModel() then
-					Ghost.spawn() -- supplies the existing part-based Valli when Mohini isn't installed
-				end
-				local tube = if stepId == "Arrival" then corridorTube(root) else nil
-				local lift = if stepId == "Arrival" then mapPart("Interact", "LiftDoor") else nil
-				local payload = {
-					actor = target,
-					tube = tube,
-					origin = if lift then lift.Position else origin,
-				}
-				if stepId == "Milk" then
-					storyAnklets(target, beat)
-				end
-				for _, viewer in nearPlayers do
-					State.Remotes.WorldScare:FireClient(viewer, "BeatFigure", payload, deadline, stepId)
-				end
+		if stepId == "Arrival" or stepId == "Key" then
+			if stepId == "Arrival" and not Ghost.getModel() then
+				Ghost.spawn()
+			end
+			local currentRoot = target and rootOf(target)
+			local tube = if stepId == "Arrival" and currentRoot then corridorTube(currentRoot) else nil
+			local lift = if stepId == "Arrival" then mapPart("Interact", "LiftDoor") else nil
+			local dressing = map:FindFirstChild("Dressing")
+			local fridge = (dressing and dressing:FindFirstChild("Fridge")) or mapPart("Interact", "Fridge")
+			local kitchenDoor = if stepId == "Key" then mapPart("Doors", "Door_Kitchen") else nil
+			if kitchenDoor and not Doors.isOpen(kitchenDoor.Name) and not Doors.isLocked(kitchenDoor.Name) then
+				Doors.setOpen(kitchenDoor.Name, true, true, true, 1.1)
+			end
+			armStoryView("BeatFigure", {
+				tube = tube,
+				origin = if lift then lift.Position else origin,
+				fridge = if fridge and fridge:IsA("BasePart") then fridge.Position
+					elseif fridge and fridge:IsA("Model") then fridge:GetPivot().Position else origin,
+				door = kitchenDoor,
+			}, nearPlayers, deadline, stepId)
+		elseif stepId == "Milk" then
+			local currentRoot = target and rootOf(target)
+			if target and currentRoot then
+				storyAnklets(target, beat)
+				milkPrints(currentRoot, beat)
 			end
 		elseif stepId == "TV" then
+			State.set("SofaScareDeadline", deadline)
+			armStoryView("SofaView", nil, nearPlayers, deadline, stepId)
 			Ghost.playSofaStalk(origin, lookAt or (root and root.Position) or origin)
 		elseif stepId == "Clock" then
 			slamStoryDoors(beat, nearPlayers)
@@ -911,18 +933,10 @@ function Scares.playStoryBeat(stepId: string, actor: Player?, pos: Vector3?, loo
 			end
 			local closed = door and door:GetAttribute("ClosedCFrame")
 			local at = if typeof(closed) == "CFrame" then closed.Position else origin
-			local point, delay = at, 0
-			if target then
-				point, delay = storyPrints(at, target, beat)
-			end
-			armStoryView("Peek", { door = door and door.Name, printPoint = point, printDelay = delay }, nearPlayers, deadline, at, stepId)
+			local delay = if target then storyPrints(at, target, beat) else 0
+			armStoryView("Peek", { door = door and door.Name, printDelay = delay }, nearPlayers, deadline, stepId)
 		elseif stepId == "Oil" then
-			local mirror = map:FindFirstChild(beat.Mirror, true) or map:FindFirstChild(beat.MapFallbackMirror, true)
-			if mirror and mirror:IsA("BasePart") then
-				Lights.flickerNear(mirror.Position, beat.FlickerRadius)
-				SoundUtil.playOnce(mirror, beat.Cue, { Volume = beat.MirrorCueVolume, RollOffMaxDistance = story.CoopNearStuds })
-			end
-			armStoryView("Mirror", mirror, nearPlayers, deadline, origin, stepId)
+			armStoryView("Mirror", mirror, nearPlayers, deadline, stepId)
 		elseif stepId == "Lamp" then
 			if target then
 				storyAnklets(target, beat)
@@ -932,10 +946,16 @@ function Scares.playStoryBeat(stepId: string, actor: Player?, pos: Vector3?, loo
 			Ghost.onLampHold(origin)
 		end
 	end
-	if stepId == "Lamp" then
+	if lead == 0 then
 		dispatch()
 	else
-		task.delay(story.QuietLeadSeconds, dispatch)
+		task.delay(lead, dispatch)
+	end
+	-- The TV caller waits on a single snapshot. Let a sighting shorten that wait.
+	if stepId == "TV" then
+		while round == running and State.get("Phase") == "Playing" and Scares.storyBeatRemaining() > 0 do
+			task.wait(0.1)
+		end
 	end
 	return true
 end
@@ -1043,8 +1063,7 @@ function Scares.stop()
 	storyBeatBusyUntil = 0
 	nextBeat = 1
 	table.clear(storyPending)
-	State.set("BeatQuietUntil", 0)
-	State.set("BeatTextUntil", 0)
+	State.set("SofaScareDeadline", 0)
 	State.set("BeatBlackoutUntil", 0)
 	table.clear(playerStates)
 	table.clear(lastScareAt)
@@ -1072,17 +1091,22 @@ function Scares.init(theMap: Instance)
 		end
 		local pending = storyPending[player]
 		if pending and kind == pending.kind and deadline == pending.deadline then
-			if status == "done" then
+			if status == "done" and (pending.showing or kind == "SofaView") then
 				storyPending[player] = nil
 				if next(storyPending) == nil and storyViewHoldUntil == deadline then
-					local now = workspace:GetServerTimeNow()
-					local tail = Config.Story.ViewAfterHitSeconds
-					storyBeatBusyUntil = math.min(storyBeatBusyUntil, os.clock() + tail)
-					State.set("BeatTextUntil", now)
-					State.set("BeatQuietUntil", now + tail)
+					if kind == "SofaView" then
+						local ghost = Ghost.getModel()
+						if ghost then
+							ghost:SetAttribute("SofaBeat", nil) -- the stalk loop now returns her to the lair
+						end
+					end
+					storyBeatBusyUntil = os.clock() + story.TextAfterHitSeconds
 				end
 			elseif status == "showing" then
-				pending.showing = true
+				if not pending.showing then
+					pending.showing = true
+					storyBeatBusyUntil = math.max(storyBeatBusyUntil, os.clock() + story.RevealTailSeconds)
+				end
 			end
 			return
 		end

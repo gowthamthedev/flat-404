@@ -2,9 +2,8 @@
 --
 --   0.0 - 1.4  FLAME   a steep close-up of the brass lamp; a warm light swells at the wick
 --                       "Arun and Meena lit the lamp." / "The wick takes the flame."
---   1.4 - 4.2  DOOR    from the dining room, side-on to her at the pooja door, the doorway glowing
---                       behind her: she shrieks, rises and fades (the server's banish)
---                       "She cannot bear the flame."   (no her: the open pooja door)
+--   1.4 - 4.2  BEHIND  from the lamp toward the holder, Valli reaching over their shoulder.
+--                       She shrieks, rises and burns away. Falls back to the old door shot.
 --   4.2 - 6.8  LIGHTS  from the dining room toward the hall: the main switch, then every tube light
 --                       comes back one by one from the lamp outward; the clock strikes
 --                       "Light comes back to 404."
@@ -18,7 +17,7 @@
 -- While it runs: the camera is ours (a render step after every other script), the other screens
 -- (HUD, touch controls, phone buttons) are hidden except Flat404Shaders and the morning report,
 -- controls and prompts are off, the phone camera's grade is off, the characters are hidden in the
--- first two shots, and every tube light is held dark here (beating the server's setFlatPower(true)
+-- flame and doorway shots, and every tube light is held dark here (beating the server's setFlatPower(true)
 -- at Ended and LightFlicker) until the wave hands it back. finish() puts every one of those back;
 -- it runs at the end, on SKIP, on any error, and when LampFinale ends it at the next night.
 -- Writes no Lighting or Atmosphere (Weather.luau owns those). Reduce flashes: the warm light swells
@@ -68,7 +67,8 @@ local CAPTIONS = {
 
 -- Sounds on this screen: { second, Config.Sounds key, volume }.
 local CUES = {
-	{ 2.6, "KolusuSettle", 0.5 },
+	{ 1.75, "JumpscareScream", 0.5, "Behind" },
+	{ 2.6, "KolusuSettle", 0.5, "Door" },
 	{ 4.2, "FuseFit", 0.5 }, -- the main switch thrown
 	{ 4.6, "ClockChime", 0.4 },
 }
@@ -84,6 +84,7 @@ type Held = { part: BasePart, light: PointLight, release: number, done: boolean 
 
 local gui: ScreenGui? = nil
 local black: Frame
+local flare: Frame
 local barTop: Frame
 local barBottom: Frame
 local caption: TextLabel
@@ -107,6 +108,13 @@ local warmPart: BasePart? = nil
 local warmLight: PointLight? = nil
 local held: { Held } = {}
 local charactersHidden = false
+local filmGhost: Model? = nil
+local filmGhostAt: CFrame? = nil
+local filmHolder: number? = nil
+local revealScream: Sound? = nil
+local liveBody: { [BasePart]: number } = {}
+local burnParts: { [BasePart]: { alpha: number, color: Color3 } } = {}
+local BURN_COLOR = Color3.fromRGB(255, 179, 91)
 
 local function smooth(x: number): number
 	x = math.clamp(x, 0, 1)
@@ -134,6 +142,10 @@ local function ensureGui(): ScreenGui
 		Enabled = false,
 	}, player:WaitForChild("PlayerGui"))
 	black = make("Frame", { Name = "Black", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(0, 0, 0), BorderSizePixel = 0, ZIndex = 1 }, screen)
+	flare = make("Frame", {
+		Name = "FlameWash", Size = UDim2.fromScale(1, 1), BackgroundColor3 = BURN_COLOR,
+		BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = 1,
+	}, screen)
 	barTop = make("Frame", { Name = "BarTop", Size = UDim2.fromScale(1, BAR), BackgroundColor3 = Color3.new(0, 0, 0), BorderSizePixel = 0, ZIndex = 2 }, screen)
 	barBottom = make("Frame", {
 		Name = "BarBottom",
@@ -245,6 +257,67 @@ local function ghostModel(): Model?
 	return nil
 end
 
+-- Stage a local copy so the reveal has the exact catch position even after the server
+-- starts banishing Valli. Stripping tags keeps the normal ghost effects on the live model.
+local function stageGhost(source: Model, at: CFrame, handAt: Vector3): boolean
+	local copy = source:Clone()
+	if not copy or not copy.PrimaryPart then
+		if copy then
+			copy:Destroy()
+		end
+		return false
+	end
+	filmGhost, filmGhostAt = copy, at
+	copy:PivotTo(at)
+	for _, tag in copy:GetTags() do
+		copy:RemoveTag(tag)
+	end
+	for _, d in copy:GetDescendants() do
+		for _, tag in d:GetTags() do
+			d:RemoveTag(tag)
+		end
+		if d:IsA("BasePart") then
+			burnParts[d] = { alpha = d.Transparency, color = d.Color }
+			d.LocalTransparencyModifier = 0
+		elseif d:IsA("Bone") then
+			d.Transform = CFrame.identity
+		elseif d:IsA("Sound") or d:IsA("Light") or d:IsA("ParticleEmitter") then
+			d:Destroy()
+		end
+	end
+	for _, d in source:GetDescendants() do
+		if d:IsA("BasePart") then
+			liveBody[d] = d.LocalTransparencyModifier
+		end
+	end
+
+	-- Each rig has a shoulder pivot. Aim the reaching arm in that pivot's local space.
+	local upper = copy:FindFirstChild("UpperArm_R", true)
+	local elbow = copy:FindFirstChild("Forearm_R", true)
+	local shoulder = handAt + Vector3.yAxis * 1.1 + at.RightVector * 0.55
+	if upper and upper:IsA("Bone") and elbow and elbow:IsA("Bone") then
+		local base = upper.WorldCFrame
+		local rest = base:PointToObjectSpace(elbow.WorldPosition)
+		local reach = base:PointToObjectSpace(shoulder)
+		if rest.Magnitude > 0.01 and reach.Magnitude > 0.01 then
+			upper.Transform = CFrame.fromRotationBetweenVectors(rest.Unit, reach.Unit)
+		end
+	else
+		local arm = copy:FindFirstChild("RightArm")
+		if arm and arm:IsA("BasePart") then
+			local pivot = (arm.CFrame * CFrame.new(0, arm.Size.Y / 2, 0)).Position
+			local toward = shoulder - pivot
+			if toward.Magnitude > 0.01 then
+				local length = math.min(arm.Size.Y, toward.Magnitude)
+				arm.Size = Vector3.new(arm.Size.X, length, arm.Size.Z)
+				arm.CFrame = CFrame.lookAt(pivot, shoulder) * CFrame.Angles(math.pi / 2, 0, 0)
+					* CFrame.new(0, -length / 2, 0)
+			end
+		end
+	end
+	return true
+end
+
 local function buildShots(litBy: string)
 	local include = mapFolders()
 	local lamp = FinaleUI.lampPart()
@@ -256,10 +329,24 @@ local function buildShots(litBy: string)
 
 	-- B: her at the door, side-on, or the open pooja door
 	local bA, bB
+	local behind = false
 	local spot, out = FinaleUI.parkSpot()
 	local ghost = ghostModel()
 	local pivot = ghost and ghost:GetPivot().Position
-	if pivot and spot and Vector3.new(pivot.X - spot.X, 0, pivot.Z - spot.Z).Magnitude <= 14 then
+	local state = FinaleUI.gameState()
+	local ghostAt, handAt = state:GetAttribute("LampGhostAt"), state:GetAttribute("LampHolderAt")
+	if ghost and typeof(ghostAt) == "CFrame" and typeof(handAt) == "Vector3" and stageGhost(ghost, ghostAt, handAt) then
+		behind = true
+		local holderId = state:GetAttribute("LampHolderId")
+		filmHolder = if typeof(holderId) == "number" then holderId else nil
+		local front = ghostAt.LookVector
+		local side = ghostAt.RightVector
+		local look = handAt:Lerp(ghostAt.Position, 0.5) + Vector3.yAxis * 1.45
+		-- The lamp-side angle is offset enough to reveal her face over the holder's shoulder.
+		local pos = handAt + front * 3.65 + side * 3.55 + Vector3.yAxis * 1.55
+		bA = key(pos, look, 64)
+		bB = key(pos + side * 0.45 - front * 0.25, look + Vector3.yAxis * 0.35, 61)
+	elseif pivot and spot and Vector3.new(pivot.X - spot.X, 0, pivot.Z - spot.Z).Magnitude <= 14 then
 		local away = out or Vector3.new(0, 0, -1)
 		local side = away:Cross(Vector3.yAxis)
 		local look = pivot + Vector3.new(0, 2.5, 0)
@@ -280,7 +367,7 @@ local function buildShots(litBy: string)
 	end
 	shots = {
 		{ name = "Flame", t0 = 0, t1 = FLAME_END, a = aA, b = aB, focus = true, hide = true },
-		{ name = "Door", t0 = FLAME_END, t1 = DOOR_END, a = bA, b = bB, focus = true, hide = true },
+		{ name = if behind then "Behind" else "Door", t0 = FLAME_END, t1 = DOOR_END, a = bA, b = bB, focus = true, hide = not behind },
 		{ name = "Lights", t0 = DOOR_END, t1 = LENGTH, a = cA, b = cB, focus = false, hide = false },
 	}
 	firstCaption = if litBy ~= "" then litBy .. " lit the lamp." else "The wick takes the flame."
@@ -412,9 +499,9 @@ local function holdLights(t: number)
 	end
 end
 
-local function hideCharacters(hide: boolean)
-	local amount = if hide then 1 else 0
+local function hideCharacters(hide: boolean, showHolder: number?)
 	for _, other in Players:GetPlayers() do
+		local amount = if hide and other.UserId ~= showHolder then 1 else 0
 		local character = other.Character
 		if character then
 			for _, d in character:GetDescendants() do
@@ -448,6 +535,35 @@ local function phoneUp(): boolean?
 end
 
 -- THE FILM AT ONE MOMENT ------------------------------------------------------------------------------
+
+local function burnAway(t: number, behind: boolean): number
+	local ghost, at = filmGhost, filmGhostAt
+	if not ghost or not at then
+		return 0
+	end
+	-- Hide the live banish through the cut to the hall, where it could still be in frame.
+	for part, alpha in liveBody do
+		if part.Parent then
+			part.LocalTransparencyModifier = if t >= FLAME_END then 1 else alpha
+		end
+	end
+	if not behind then
+		ghost.Parent = nil
+		return 0
+	end
+	local elapsed = t - FLAME_END
+	local reduced = FinaleUI.reduced()
+	local flareIn = smooth((elapsed - 0.14) / (if reduced then 0.68 else 0.35))
+	local heat = flareIn * (1 - smooth((elapsed - 0.7) / 1.5))
+	local fade = smooth((elapsed - 0.55) / 1.95)
+	ghost:PivotTo(at + Vector3.yAxis * (2.4 * fade))
+	for part, base in burnParts do
+		part.Transparency = base.alpha + (1 - base.alpha) * fade
+		part.Color = base.color:Lerp(BURN_COLOR, heat * 0.8)
+	end
+	ghost.Parent = workspace
+	return heat
+end
 
 local function apply(t: number)
 	local camera = workspace.CurrentCamera
@@ -487,7 +603,12 @@ local function apply(t: number)
 	end
 	if shot.hide then
 		hideCharacters(true)
+	elseif shot.name == "Behind" then
+		-- Keep the chosen holder visible even when their usual view is first-person.
+		hideCharacters(filmHolder ~= nil, filmHolder)
 	end
+	local heat = burnAway(t, shot.name == "Behind")
+	flare.BackgroundTransparency = 1 - heat * (if FinaleUI.reduced() then 0.13 else 0.28)
 	local grade = phoneGrade()
 	if grade and grade.Enabled then
 		grade.Enabled = false
@@ -518,7 +639,7 @@ local function apply(t: number)
 	if light then
 		local ramp = if FinaleUI.reduced() then 1.8 else 1.0
 		local k = smooth(t / ramp)
-		light.Brightness = 2.4 * k
+		light.Brightness = 2.4 * k + 5 * heat
 		light.Range = 8 + 14 * k
 	end
 
@@ -617,8 +738,24 @@ finish = function()
 	end
 	savedDepth, savedGrade = nil, nil
 	lastShot = nil
+	filmHolder = nil
 	hideCharacters(false) -- (the camera scripts hide your own body again in first person)
 	-- 6. the film's own things
+	if revealScream then
+		revealScream:Destroy()
+		revealScream = nil
+	end
+	for part, alpha in liveBody do
+		if part.Parent then
+			part.LocalTransparencyModifier = alpha
+		end
+	end
+	table.clear(liveBody)
+	table.clear(burnParts)
+	if filmGhost then
+		filmGhost:Destroy()
+		filmGhost, filmGhostAt = nil, nil
+	end
 	if warmPart then
 		warmPart:Destroy()
 		warmPart = nil
@@ -697,7 +834,12 @@ local function start(at: number, litBy: string, done: (() -> ())?, holdAt: numbe
 			while CUES[nextCue] and t >= CUES[nextCue][1] do
 				local cue = CUES[nextCue]
 				nextCue += 1
-				SoundUtil.playOnce(SoundService, cue[2], { Volume = cue[3] })
+				if not cue[4] or shots[2].name == cue[4] then
+					local sound = SoundUtil.playOnce(SoundService, cue[2], { Volume = cue[3] })
+					if cue[4] == "Behind" then
+						revealScream = sound
+					end
+				end
 			end
 			if t >= LENGTH then
 				finish()

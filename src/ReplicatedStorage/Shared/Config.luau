@@ -259,7 +259,6 @@ Config.HideMove = {
 -- THE SCREEN GLITCH (ClientModules/Effects.luau): thin bars that tear across the screen in a scare.
 Config.Glitch = {
 	Proximity = false, -- true = the bars also flicker whenever she is within about 15 studs (the old way)
-	ProximityShake = 0.03, -- camera shake as she comes very near (0.06 before)
 	Bars = 5, -- how many at once (12 before)
 	MinWidth = 0.15, MaxWidth = 0.5, -- of the screen's width (0.35 - 1 before)
 	MinHeight = 0.003, MaxHeight = 0.012, -- of its height (0.01 - 0.05 before)
@@ -903,38 +902,14 @@ Config.WorldScares = {
 		LeanDegrees = 40, -- ...this far, to bring her head and a shoulder past the frame
 		HeadTiltDegrees = 14, -- her head tilts further, the way a curious face peeks
 		LeanInSeconds = 1.6, -- she leans out slowly...
-		PullBackSeconds = 0.18, -- ...and snaps back fast
+		PullBackSeconds = 0.8, -- pull back behind the frame
 		LookDot = 0.97, -- look straight at her...
-		LookSeconds = 0.5, -- ...for this long and she pulls back
+		LookSeconds = 1, -- time spent looking before she draws back
 		VanishDistance = 4.5, -- or come this close to the doorway
 		HoldSeconds = 3.5, -- or she pulls back after watching you this long
 		Hover = 0.8, -- like the real ghost: her model floats this high (Config.Ghost.HoverHeight)
 		LightBrightness = 0.9, -- a faint cold light on her face, so she is just visible in the dark
 		LightRange = 7,
-	},
-	-- Every hidden story scare first gives you a REASON to look: a sound where she will be (the sofa's anklets,
-	-- a wet step in the doorway, a knock inside the beero). Look and she shows. Don't, and the sound comes again,
-	-- closer. Still not: you flinch toward it (a gasp, a quick startled turn of the head). No story scare is missed.
-	Attention = {
-		FocusTurnSeconds = 0.22,
-		FocusHoldSeconds = 0.8,
-		FocusFovPunch = 12,
-		FocusFovInSeconds = 0.12,
-		FocusFovOutSeconds = 0.5,
-		FocusShake = 0.7, -- degrees
-		SoftTurnSeconds = 0.5,
-		SoftStingScale = 0.4,
-		ReducedFovScale = 0.35,
-		CloserCueStuds = 4,
-		FirstWait = 2.6, -- seconds after the first sound to look on your own
-		SecondWait = 2.0, -- after the second, closer sound
-		LookDot = 0.82, -- this straight = you are looking at it
-		TurnSeconds = 0.32, -- the startled head turn
-		GaspVolume = 0.55,
-		SofaLead = 0.6, -- after the TV cuts to static, a breath of silence before the sofa sound
-		SofaCue = "KolusuSettle", SofaVolumes = { 0.4, 0.7 },
-		PeekCues = { "StepWet1", "KolusuSettle" }, PeekVolumes = { 0.7, 0.65 }, -- she came back soaked
-		MirrorCues = { "DoorCreak", "WindowBang" }, MirrorVolumes = { 0.6, 0.45 }, -- something inside the beero
 	},
 	-- mirror glass parts in the map (see-through ones are skipped)
 	MirrorNames = { "Mirror", "SilveredGlass", "ExposedGlass", "SteelBeero_Mirror", "DressingTable_Mirror", "SoapShelf_Mirror", "WashBasin_Mirror" },
@@ -963,29 +938,31 @@ Config.Story = {
 	SofaFallbackDistance = 11.5,
 	BeatOrder = { "Arrival", "TV", "Key", "Milk", "Clock", "Washing", "Oil", "Lamp" },
 	Beats = {
-		Arrival = { Seconds = 4, Radius = 24, Cue = "KolusuSettle", Volume = 0.55, Distance = 20, RevealSeconds = 0.6 },
-		TV = { Seconds = 8, Cue = "TVStatic", FlickerRadius = 28, LightBrightness = 0.8, LightRange = 12 },
-		Key = { Seconds = 4.7, HitSeconds = 3.9, Close = 2.5, FrostSeconds = 1.5, Cue = "Whisper", Word = "Mine.", Voice = "2", VoiceVolume = 0.40, VoicePitch = -2, VoiceSpeed = 0.86, BreathLead = 0.25 },
+		Arrival = { Seconds = 42, Radius = 24, Cue = "KolusuSettle", Volume = 0.55, Distance = 20 },
+		TV = { Seconds = 42, Cue = "TVStatic", LookCue = "KolusuSettle", FlickerRadius = 28, LightBrightness = 0.45, LightRange = 9 },
+		Key = { Seconds = 42, Cue = "Whisper", Word = "Mine.", Voice = "2", VoiceVolume = 0.40, VoicePitch = -2, VoiceSpeed = 0.86, BreathLead = 0.25 },
 		Milk = { Seconds = 7.4, SilenceSeconds = 1, PuffCue = "StoryStoveOut", DripCue = "StoryMilkDrip", DelaySeconds = 12, Cue = "KolusuSettle", WalkSeconds = 3.4, Far = 11, Close = 2.2, Speed = 0.85, Volume = 0.7 },
-		Clock = { Seconds = 4.2, HitSeconds = 3.6, BlackoutSeconds = 1.5, Scream = "JumpscareScream", Cue = "WindowBang", Doors = { "Door_Bedroom", "Door_Front", "Door_Kitchen" },
+		Clock = { Seconds = 4.2, BlackoutSeconds = 1.5, Scream = "JumpscareScream", Cue = "WindowBang", Doors = { "Door_Bedroom", "Door_Front", "Door_Kitchen" },
 			LeadSeconds = 0.75, SlamSeconds = 0.18, Volume = 0.9 },
-		Washing = { Seconds = 14, PrintCount = 5, PrintInterval = 0.32, Cue = "StepWet1", Doors = { "Door_Balcony", "Door_StoreBalcony" }, OpenSeconds = 0.6, AjarDegrees = 60, FlickerRadius = 19,
-			MinDistance = 3, MaxDistance = 28, FallbackVolume = 0.66, FallbackSeconds = 1.2 },
-		Oil = { Seconds = 16, Cue = "Whisper", Mirror = "SteelBeero_Mirror", MapFallbackMirror = "Mirror",
-			SeeDistance = 24, MirrorCueVolume = 0.28, FlickerRadius = 20, FallbackDistance = 3.5, FallbackVolume = 0.72, FallbackSeconds = 1.4 },
+		Washing = { Seconds = 42, PrintCount = 5, PrintInterval = 0.32, Cue = "StepWet1", Doors = { "Door_Balcony", "Door_StoreBalcony" }, OpenSeconds = 0.6, AjarDegrees = 60, FlickerRadius = 19,
+			MinDistance = 3, MaxDistance = 28 },
+		Oil = { Seconds = 42, Cue = "WindowBang", Mirror = "SteelBeero_Mirror", MapFallbackMirror = "Mirror",
+			SeeDistance = 24, MirrorCueVolume = 0.28, ReflectionSeconds = 3 },
 		Lamp = { Seconds = 5, Cue = "Kolusu", WalkSeconds = 3.0, Far = 13, Close = 2, Speed = 1.5, Volume = 0.95,
 			Doors = { "Door_Paati", "Door_Study", "Door_Utility" }, LeadSeconds = 0.85, SlamSeconds = 0.22, FlickerRadius = 32 },
 	},
 	CoopCueVolume = 0.32,
 	CoopNearStuds = 28,
-	QuietLeadSeconds = 1,
-	QuietVolume = 0.3,
-	QuietFadeSeconds = 0.3,
-	ViewAfterHitSeconds = 0.7,
+	LeadSeconds = { 2, 6 },
+	FadeSeconds = 0.65,
+	FallbackSeconds = 2.4,
+	CloserCueStuds = 2,
+	SoftStingScale = 0.32,
+	TextAfterHitSeconds = 2.5,
+	RevealTailSeconds = 6.5,
+	QuietLeadSeconds = 1, -- Ghost uses this to end its sofa pose after the local fade
 	EchoDistance = 4,
-	EchoTurnShare = 0.42,
-	SofaLookDot = 0.94, -- how straight you must look at her behind the sofa to make her vanish
-	SofaLookHoldSeconds = 0.3,
+	SofaLookDot = 0.94,
 	SofaLookRange = 26,
 	SofaLookHeight = 3.3,
 	ClockTargetMinutes = 8 * 60 + 30, -- 8:30: her time (Guided Night 1)
@@ -1033,7 +1010,7 @@ Config.HuntRhythm = {
 	AftermathSeconds = { 6, 10 },
 	FillerRange = 30,
 	FillerWindowSeconds = 9,
-	CrossSeconds = 1.5,
+	CrossSeconds = 2,
 	FillerLookDot = 0.75,
 	-- After the clock, each chore can schedule one sighting per player. Washing unlocks peeks.
 	RoomPeekChance = 0.7, -- per chore, per player
@@ -1141,6 +1118,10 @@ Config.LampFinale = {
 	DoorAutoClose = true, -- while she is parked, an open pooja door swings shut once the doorway is clear
 	DoorClearStuds = 4, -- no character root this close (flat) to the doorway
 	DoorBurstSeconds = 1.0, -- after the flame catches, the pooja door swings open
+	BurstAt = 0.45, ApproachEnd = 0.97, BehindStuds = 1.5,
+	BurstSwingSeconds = 0.25,
+	ApproachStrideStuds = 1.65,
+	BreathFrom = 0.72, QuietAt = 0.94,
 	HammerSlowSeconds = 1.6, -- bang interval at 0%
 	HammerFastSeconds = 0.8, -- bang interval near HammerStopAt
 	HammerStopAt = 0.9, -- she goes silent from this progress
