@@ -537,6 +537,9 @@ local function step(rec: Record, root: BasePart, humanoid: Humanoid, feet: Attac
 	local volume = if speed >= sprintAt
 		then cfg.SprintVolume
 		else cfg.Volume * math.max(cfg.SlowVolumeScale, math.min(speed / cfg.WalkSpeed, 1))
+	if rec.player and rec.player:GetAttribute("Crouching") == true then
+		volume *= cfg.CrouchVolumeScale or 0.4 -- creeping
+	end
 	SoundUtil.setVolume(sound, volume * (1 + rng:NextNumber(-1, 1) * cfg.VolumeJitter))
 	SoundUtil.setSpeed(sound, 1 + rng:NextNumber(-1, 1) * cfg.PitchJitter)
 	sound.TimePosition = 0

@@ -50,6 +50,8 @@ local panel: Frame
 local pages: { [string]: Frame } = {}
 local playButton: TextButton
 local toast: TextLabel -- messages while the panel is shut (above PLAY)
+local partyBox: Frame -- public rooms open in this lobby, bottom right, one tap to join (panel shut)
+local partyList: Frame
 local panelToast: TextLabel -- messages while the panel is open (over its header)
 local cover: Frame -- the "going up" screen while teleporting
 local titleFrame: Frame
@@ -59,6 +61,7 @@ local page = "home"
 local busy = false
 local createPrivate = true
 local createMax = cfg.MaxRoomSize
+local calledLift: number? = nil -- the lift whose button opened the panel: a room made now takes that lift
 local toastToken = 0
 local refresh: () -> () -- set in build()
 
@@ -220,6 +223,8 @@ local function closePanel()
 	playButton.Visible = true
 	titleFrame.Visible = true
 	panelToast.Visible = false
+	calledLift = nil
+	refresh() -- the open parties corner comes back
 end
 
 -- BUILD -----------------------------------------------------------------------------
@@ -369,7 +374,7 @@ local function build()
 		TextColor3 = DIM,
 		TextStrokeTransparency = 0.6,
 		TextXAlignment = Enum.TextXAlignment.Left,
-		Text = "Thendral Apartments - ground floor",
+		Text = "Harrington Apartment - ground floor",
 	}, title)
 	scaleWith(title, function(vp)
 		return math.clamp(math.min(vp.X / 1300, vp.Y / 720), 0.6, 1.1)
@@ -405,6 +410,49 @@ local function build()
 		ZIndex = 20,
 	}, gui)
 	corner(toast, 3)
+
+	-- open parties (bottom right): asked for by playtesters, who did not find the list inside the
+	-- panel. Shown while the panel is shut and you are in no room; on a phone it sits above the
+	-- jump button.
+	partyBox = make("Frame", {
+		Name = "OpenParties",
+		AnchorPoint = Vector2.new(1, 1),
+		Position = UDim2.new(1, -16, 1, if game:GetService("UserInputService").TouchEnabled then -150 else -24),
+		Size = UDim2.fromOffset(340, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		BackgroundColor3 = INK,
+		BackgroundTransparency = 0.3,
+		BorderSizePixel = 0,
+		Visible = false,
+	}, gui)
+	corner(partyBox, 3)
+	stroke(partyBox, CREAM, 1, 0.82)
+	make("UIPadding", {
+		PaddingTop = UDim.new(0, 8),
+		PaddingBottom = UDim.new(0, 8),
+		PaddingLeft = UDim.new(0, 12),
+		PaddingRight = UDim.new(0, 10),
+	}, partyBox)
+	make("UIListLayout", { Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder }, partyBox)
+	label({
+		Size = UDim2.new(1, 0, 0, 24),
+		Font = TYPE_FONT,
+		TextSize = 20,
+		TextColor3 = CREAM,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		Text = "OPEN PARTIES",
+		LayoutOrder = 0,
+	}, partyBox)
+	partyList = make("Frame", {
+		Size = UDim2.new(1, 0, 0, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		BackgroundTransparency = 1,
+		LayoutOrder = 1,
+	}, partyBox)
+	make("UIListLayout", { Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder }, partyList)
+	scaleWith(partyBox, function(vp)
+		return math.clamp(math.min(vp.X / 1300, vp.Y / 640), 0.75, 1.1)
+	end)
 	scaleWith(toast, function(vp)
 		return math.clamp(math.min(vp.X / 700, vp.Y / 640), 0.65, 1.2)
 	end)
@@ -431,7 +479,7 @@ local function build()
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextWrapped = false,
 		TextScaled = true,
-		Text = "TAKE THE LIFT TO FLOOR 4",
+		Text = "TAKE THE LIFT TO FLOOR 13",
 	}, panel)
 	adapt(header, {
 		Size = UDim2.new(1, -100, 0, 52),
@@ -660,7 +708,7 @@ local function build()
 		refresh()
 	end)
 	makeBtn.Activated:Connect(function()
-		if ask("create", { private = createPrivate, max = createMax }) then
+		if ask("create", { private = createPrivate, max = createMax, lift = calledLift }) then
 			setPage("room")
 		end
 		refresh()
@@ -879,7 +927,7 @@ local function build()
 		Size = UDim2.fromOffset(600, 80),
 		Font = Enum.Font.SpecialElite,
 		TextSize = 34,
-		Text = "Going up to floor 4...",
+		Text = "Going up to floor 13...",
 		ZIndex = 51,
 	}, cover)
 
@@ -895,8 +943,9 @@ local function build()
 		elseif not r and page == "room" then
 			setPage("home")
 		end
-		header.Text = if page == "room" then "YOUR ROOM" elseif page == "create" then "NEW ROOM"
-			elseif page == "join" then "JOIN A ROOM" else "TAKE THE LIFT TO FLOOR 4"
+		local yourRoom = if r and typeof(r.lift) == "number" then string.format("YOUR ROOM  -  LIFT %d", r.lift) else "YOUR ROOM"
+		header.Text = if page == "room" then yourRoom elseif page == "create" then "NEW ROOM"
+			elseif page == "join" then "JOIN A ROOM" else "TAKE THE LIFT TO FLOOR 13"
 
 		-- home: public rooms
 		for _, row in rows do
@@ -927,7 +976,9 @@ local function build()
 				TextWrapped = false,
 				Font = Enum.Font.GothamMedium,
 				TextSize = if compact then 21 else 24,
-				Text = string.format("%s's room   %d/%d", info.host, info.count, info.max),
+				Text = if typeof(info.lift) == "number"
+					then string.format("Lift %d   %s's room   %d/%d", info.lift, info.host, info.count, info.max)
+					else string.format("%s's room   %d/%d", info.host, info.count, info.max),
 			}, row)
 			local b = if compact
 				then button("JOIN", RED, UDim2.fromOffset(100, 44), row, 21)
@@ -941,6 +992,45 @@ local function build()
 				refresh()
 			end)
 			table.insert(rows, row)
+		end
+
+		-- the same rooms, bottom right, while the panel is shut (at most three: it is a corner)
+		for _, child in partyList:GetChildren() do
+			if child:IsA("Frame") then
+				child:Destroy()
+			end
+		end
+		partyBox.Visible = r == nil and not panel.Visible and #view.rooms > 0
+		for i, info in view.rooms do
+			if i > 3 then
+				break
+			end
+			local row = make("Frame", {
+				Size = UDim2.new(1, 0, 0, 48),
+				BackgroundTransparency = 1,
+				LayoutOrder = i,
+			}, partyList)
+			label({
+				Size = UDim2.new(1, -104, 1, 0),
+				TextXAlignment = Enum.TextXAlignment.Left,
+				TextTruncate = Enum.TextTruncate.AtEnd,
+				TextWrapped = false,
+				Font = Enum.Font.GothamMedium,
+				TextSize = 20,
+				Text = if typeof(info.lift) == "number"
+					then string.format("Lift %d  %s   %d/%d", info.lift, info.host, info.count, info.max)
+					else string.format("%s   %d/%d", info.host, info.count, info.max),
+			}, row)
+			local b = button("JOIN", RED, UDim2.fromOffset(96, 44), row, 20)
+			b.AnchorPoint = Vector2.new(1, 0.5)
+			b.Position = UDim2.new(1, 0, 0.5, 0)
+			b.Activated:Connect(function()
+				if ask("joinRoom", info.id) then
+					openPanel()
+					setPage("room")
+				end
+				refresh()
+			end)
 		end
 
 		-- create
@@ -1055,7 +1145,7 @@ local function build()
 				waitText.Text = string.format("The lift is coming... %d", left)
 			elseif r.state == "teleporting" then
 				startBtn.Text = "GOING UP..."
-				waitText.Text = "Going up to floor 4..."
+				waitText.Text = "Going up to floor 13..."
 			else
 				startBtn.Text = if #r.members == 1 then "START SOLO" else "START"
 				waitText.Text = "Waiting for the host to press START..."
@@ -1121,11 +1211,21 @@ function LobbyUI.init()
 			showToast(text, style)
 		end
 	end)
-	-- the lift's call button
+	-- a lift's call button: the panel opens. If the lift already has a public room with a place free
+	-- (the server keeps its id on the button) and you are in no room, you join that one; otherwise a
+	-- room you make now takes this lift.
 	ProximityPromptService.PromptTriggered:Connect(function(prompt)
-		if prompt.Name == "LiftPrompt" then
-			openPanel()
+		if prompt.Name ~= "LiftPrompt" then
+			return
 		end
+		local button = prompt.Parent
+		local number = button and button:GetAttribute("Lift")
+		local roomId = button and button:GetAttribute("RoomId")
+		if typeof(roomId) == "string" and not view.room then
+			ask("joinRoom", roomId) -- (the answer's toast says why not, if not)
+		end
+		openPanel()
+		calledLift = if typeof(number) == "number" then number else nil
 	end)
 	-- the countdown ticks on this screen between server updates
 	task.spawn(function()
@@ -1146,7 +1246,7 @@ function LobbyUI.init()
 			Size = UDim2.fromOffset(600, 80),
 			Font = Enum.Font.SpecialElite,
 			TextSize = 34,
-			Text = "Floor 4...",
+			Text = "Floor 13...",
 		}, f)
 		TeleportService:SetTeleportGui(teleportGui)
 	end)

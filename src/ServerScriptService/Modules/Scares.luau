@@ -789,13 +789,6 @@ function Scares.playStoryBeat(stepId: string, actor: Player?, pos: Vector3?, loo
 		storyAnklets(target, beat)
 	elseif stepId == "Clock" then
 		slamStoryDoors(beat)
-	elseif stepId == "Kolam" then
-		local parts = makePrint(CFrame.new(origin + Vector3.yAxis * beat.FloorOffset))
-		SoundUtil.playOnce(parts[1], beat.Cue, { Volume = beat.Volume, RollOffMaxDistance = story.CoopNearStuds })
-		for _, part in parts do
-			Debris:AddItem(part, beat.HoldSeconds)
-		end
-		Lights.flickerNear(origin, beat.FlickerRadius)
 	elseif stepId == "Washing" then
 		local door: BasePart? = nil
 		local nearest = math.huge

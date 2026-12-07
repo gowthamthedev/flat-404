@@ -152,7 +152,16 @@ function Lights.init(map: Instance)
 				end
 			end
 			if #corridor > 0 then
-				flicker(corridor[math.random(1, #corridor)], 0.3 + math.random() * 0.9)
+				-- (2026-12-06: playtesters did not notice the old 0.3-1.2 s blinks: longer stutters now,
+				-- and sometimes a second tube joins in a moment later)
+				local lights = Config.Lights or {}
+				local shortest = lights.CorridorFlickerMinSeconds or 0.5
+				local longest = lights.CorridorFlickerMaxSeconds or 2.4
+				flicker(corridor[math.random(1, #corridor)], shortest + math.random() * (longest - shortest))
+				if #corridor > 1 and math.random() < (lights.CorridorDoubleChance or 0.35) then
+					task.wait(0.2 + math.random() * 0.5)
+					flicker(corridor[math.random(1, #corridor)], shortest + math.random() * (longest - shortest))
+				end
 			end
 		end
 	end)

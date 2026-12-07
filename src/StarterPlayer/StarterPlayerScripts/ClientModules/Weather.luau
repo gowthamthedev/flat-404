@@ -432,7 +432,8 @@ local function drawBolt(rng: Random, azimuth: number, distance: number): Model
 	local b = cfg.Bolt
 	local model = Instance.new("Model")
 	model.Name = "LightningBolt"
-	local foot = Vector3.new(math.cos(azimuth) * distance, -80, math.sin(azimuth) * distance)
+	local street = (Config.Storm and Config.Storm.StreetY) or -80
+	local foot = Vector3.new(math.cos(azimuth) * distance, street, math.sin(azimuth) * distance)
 	local head = foot + Vector3.new(rng:NextNumber(-70, 70), b.Height, rng:NextNumber(-70, 70))
 	local thick = b.Thickness * distance / 200 -- further bolts are drawn thicker, to look the same size
 

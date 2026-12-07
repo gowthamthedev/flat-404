@@ -113,21 +113,31 @@ local function buildScareUI(gui: ScreenGui)
 	scareWord.Parent = layer
 end
 
+-- The tearing bars of a scare. The playtesters found them "so annoying" (2026-12-07): they were up
+-- to a whole screen wide, a twentieth of it high, nearly solid, and also flickered the whole time
+-- she was near. Now: a few thin, faint slivers, only for the moment of a scare
+-- (Config.Glitch; Proximity = true brings the near-her flicker back).
 local function updateGlitchBars(visible: boolean, redBias: boolean?)
-	for _, bar in glitchBars do
-		if not visible or math.random() < 0.25 then
+	local g = (Config :: any).Glitch or {}
+	local count = g.Bars or 5
+	local minWidth, maxWidth = g.MinWidth or 0.15, g.MaxWidth or 0.5
+	local minHeight, maxHeight = g.MinHeight or 0.003, g.MaxHeight or 0.012
+	local minClear, maxClear = g.MinTransparency or 0.55, g.MaxTransparency or 0.85
+	for i, bar in glitchBars do
+		if not visible or i > count or math.random() < 0.25 then
 			bar.Visible = false
 		else
 			bar.Visible = true
-			bar.Size = UDim2.fromScale(math.random(35, 100) / 100, math.random(1, 5) / 100)
-			bar.Position = UDim2.fromScale((math.random(-15, 15)) / 100, math.random(0, 96) / 100)
+			local width = minWidth + math.random() * (maxWidth - minWidth)
+			bar.Size = UDim2.fromScale(width, minHeight + math.random() * (maxHeight - minHeight))
+			bar.Position = UDim2.fromScale(math.random() * (1 - width), math.random(0, 96) / 100)
 			if redBias and math.random() < 0.55 then
 				bar.BackgroundColor3 = Color3.fromRGB(math.random(140, 240), 15, 20)
 			else
 				local v = math.random(15, 220)
 				bar.BackgroundColor3 = Color3.fromRGB(v, v, v)
 			end
-			bar.BackgroundTransparency = math.random(15, 65) / 100
+			bar.BackgroundTransparency = minClear + math.random() * (maxClear - minClear)
 		end
 	end
 end
@@ -161,6 +171,7 @@ local function flashSubliminal(duration: number, word: string?, flashColor: Colo
 	end
 	glitchUntil = math.max(glitchUntil, os.clock() + duration)
 	local stopAt = os.clock() + duration
+	local g = (Config :: any).Glitch or {}
 	task.spawn(function()
 		local step = 0
 		while os.clock() < stopAt and token == scareToken do
@@ -169,10 +180,10 @@ local function flashSubliminal(duration: number, word: string?, flashColor: Colo
 			flashFrame.BackgroundColor3 = if on
 				then (flashColor or (if step % 4 == 1 then Color3.fromRGB(220, 220, 230) else Color3.fromRGB(145, 0, 10)))
 				else Color3.new(0, 0, 0)
-			flashFrame.BackgroundTransparency = if on then 0.55 else 0.82
+			flashFrame.BackgroundTransparency = if on then (g.FlashOn or 0.7) else (g.FlashOff or 0.9)
 			scareWord.Visible = word ~= nil and (step % 3 ~= 0)
 			scareWord.Position = UDim2.fromScale(0.05 + (math.random() - 0.5) * 0.04, 0.36 + (math.random() - 0.5) * 0.05)
-			task.wait(0.045)
+			task.wait(g.FlashStepSeconds or 0.07)
 		end
 		if token == scareToken then
 			flashFrame.BackgroundTransparency = 1
@@ -635,7 +646,7 @@ function Effects.init(hud: any)
 			updateGlitchBars(false)
 		elseif now < glitchUntil then
 			updateGlitchBars(true, true)
-		elseif fear > 0.72 and math.random() < 0.35 then
+		elseif ((Config :: any).Glitch or {}).Proximity == true and fear > 0.72 and math.random() < 0.35 then
 			updateGlitchBars(true, false)
 		else
 			updateGlitchBars(false)
@@ -644,7 +655,7 @@ function Effects.init(hud: any)
 		-- Camera shake when she is close or during a micro-scare
 		if now > jumpscareUntil then
 			local camera = workspace.CurrentCamera
-			local s = if fear > 0.6 then (fear - 0.6) * 0.06 else 0
+			local s = if fear > 0.6 then (fear - 0.6) * (((Config :: any).Glitch or {}).ProximityShake or 0.03) else 0
 			if now < shakeUntil then
 				s = math.max(s, shakePower)
 			end

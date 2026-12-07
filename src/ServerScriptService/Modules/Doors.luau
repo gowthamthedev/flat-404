@@ -11,6 +11,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local SoundUtil = require(Shared:WaitForChild("SoundUtil"))
+local Reach = require(Shared:WaitForChild("Reach"))
 local State = require(script.Parent:WaitForChild("State"))
 local Noise = require(script.Parent:WaitForChild("Noise"))
 
@@ -217,6 +218,9 @@ function Doors.init(map: Instance)
 		prompt.Triggered:Connect(function(player)
 			if player:GetAttribute("Downed") or player:GetAttribute("Hidden") then
 				return
+			end
+			if not Reach.allowed(player, prompt) then
+				return -- a door is opened from its doorway, not through the wall beside it
 			end
 			if door.locked then
 				local ok, reason = false, nil

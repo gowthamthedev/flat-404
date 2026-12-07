@@ -1,5 +1,7 @@
 -- Scares (client): the two world scares only YOU get (the server picks them, see ServerScriptService/Modules/Scares).
---   Mirror  : the server names a mirror near you. When you look into it, her face is in the glass for a moment.
+--   Mirror  : the server names a mirror near you. When you look into it she is standing behind you, in
+--             the glass only: turn round and nobody is there (a working mirror, Mirrors.luau). A glass
+--             that is not a working mirror shows her face in it for a moment, as before.
 --   Whisper : a whisper right behind your head.
 --   Peek    : walking toward an open doorway, she slowly leans out from behind the wall beside it, head
 --             tilted, and looks at you. Look back, or come close, and she snaps back out of sight.
@@ -28,6 +30,7 @@ local cancelAmbientPeek = false
 local flinchActive = false
 local Effects = require(script.Parent:WaitForChild("Effects"))
 local TVDisplay = require(script.Parent:WaitForChild("TVDisplay"))
+local Mirrors = require(script.Parent:WaitForChild("Mirrors"))
 local remote: RemoteEvent? = nil
 
 local BUSY_GHOST_STATES = { Chase = true, Extract = true, Approach = true, Search = true, Struggle = true }
@@ -294,6 +297,86 @@ local function showFace(mirror: BasePart, storyBeat: string?): boolean
 	return displayed
 end
 
+-- A working mirror (Mirrors.luau draws a real reflection in it): she stands behind you, a little
+-- to one side so your own reflection does not cover her, and only the glass shows her. The
+-- playtesters asked for this ("when we see in the mirror the ghost should stand near us",
+-- 2026-12-07); the face in the glass (showFace) was made before the mirrors reflected anything.
+-- She is a copy of her body that this client alone puts in the room, hidden from the room's own
+-- picture (LocalTransparencyModifier) and tagged for the mirrors. She goes the moment you look
+-- away from the glass, or after Config.WorldScares.Mirror.BehindSeconds.
+local function showBehind(mirror: BasePart, storyBeat: string?): boolean
+	local plane = Mirrors.planeOf(mirror)
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	local assets = ReplicatedStorage:FindFirstChild("Assets")
+	local props = assets and assets:FindFirstChild("Props")
+	local prefab = props and props:FindFirstChild("Mohini")
+	if not plane or not root or not root:IsA("BasePart") or not prefab or not prefab:IsA("Model") then
+		return false
+	end
+	local c = cfg.Mirror
+	local out = Vector3.new(plane.LookVector.X, 0, plane.LookVector.Z)
+	if out.Magnitude < 0.05 then
+		return false -- (a mirror lying flat: there is no "behind you" in it)
+	end
+	out = out.Unit
+	local side = out:Cross(Vector3.yAxis)
+
+	-- the floor you stand on, and the shoulder with free room behind it
+	local walls = RaycastParams.new()
+	walls.FilterType = Enum.RaycastFilterType.Include
+	walls.FilterDescendantsInstances = { workspace:WaitForChild("Map"):WaitForChild("Structure") }
+	local floor = workspace:Raycast(root.Position, Vector3.new(0, -8, 0), walls)
+	local floorY = if floor then floor.Position.Y else root.Position.Y - 3
+	local behind, shoulder = c.BehindStuds or 2.2, c.ShoulderStuds or 1.5
+	local spot: Vector3? = nil
+	for _, sign in (if math.random() < 0.5 then { 1, -1 } else { -1, 1 }) do
+		local at = root.Position + out * behind + side * (shoulder * sign)
+		if not workspace:Raycast(root.Position, at - root.Position, walls) then
+			spot = at
+			break
+		end
+	end
+	if not spot then
+		return false -- your back is to a wall: the face in the glass instead
+	end
+
+	local figure = prefab:Clone()
+	figure.Name = "MirrorApparition"
+	for _, d in figure:GetDescendants() do
+		if d:IsA("BasePart") then
+			d.Anchored = true
+			d.CanCollide = false
+			d.CanQuery = false
+			d.CanTouch = false
+			d.CastShadow = false
+			d.LocalTransparencyModifier = 1 -- not in the room: only in the glass
+		elseif d:IsA("Decal") then
+			d.LocalTransparencyModifier = 1
+		end
+	end
+	local feet = Vector3.new(spot.X, floorY, spot.Z)
+	figure:PivotTo(CFrame.lookAt(feet, feet - out)) -- facing the glass, so the glass shows her face
+	figure:AddTag(Mirrors.OnlyTag)
+	figure.Parent = workspace
+
+	SoundUtil.playOnce(mirror, "Whisper", { Volume = c.Volume, RollOffMinDistance = 4 })
+	local displayed = false
+	local untilTime = os.clock() + (c.BehindSeconds or 1.6)
+	while os.clock() < untilTime and mirror.Parent and canShowScare(storyBeat) do
+		if Mirrors.planeOf(mirror) then
+			displayed = true
+		end
+		-- you turned to look for her: she is not there, and not in the glass any more
+		if displayed and not lookingAt(mirror, storyBeat, false) then
+			break
+		end
+		task.wait()
+	end
+	figure:Destroy()
+	return displayed
+end
+
 local function mirrorScare(mirror: Instance, deadline: number?, storyBeat: string?)
 	if mirrorBusy then
 		if remote then
@@ -330,7 +413,9 @@ local function mirrorScare(mirror: Instance, deadline: number?, storyBeat: strin
 		if os.clock() < untilTime and canShowScare(storyBeat) and lookingAt(mirror, storyBeat) then
 			task.wait(cfg.Mirror.Delay) -- let you look for a moment first
 			if mirror.Parent and canShowScare(storyBeat) and lookingAt(mirror, storyBeat) then
-				local ok, err = pcall(showFace, mirror, storyBeat)
+				local ok, err = pcall(function(): boolean
+					return showBehind(mirror, storyBeat) or showFace(mirror, storyBeat)
+				end)
 				shown = ok and err == true
 				if shown and remote then
 					remote:FireServer("Mirror", "showing", deadline)

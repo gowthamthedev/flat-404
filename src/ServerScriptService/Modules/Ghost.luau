@@ -738,6 +738,7 @@ local function handleGrab(player: Player)
 	-- From 10:00 PM: each player's first grab of the night is a mash struggle.
 	if not struggledThisNight[player] then
 		struggledThisNight[player] = true
+		player:SetAttribute("StruggleUsed", true) -- the HUD's health bar drops to half: the next grab downs
 		struggleToken += 1
 		local myStruggle = struggleToken
 		local myGeneration = generation
@@ -935,6 +936,9 @@ local function think()
 				local r = getRoot(player) :: BasePart
 				local d = (r.Position - eye).Magnitude
 				local range = if player:GetAttribute("TorchOn") then torchSight else baseSight
+				if player:GetAttribute("Crouching") == true then
+					range *= cfg.CrouchSightFactor or 0.65 -- keeping low: she has to be nearer to see you
+				end
 				-- Chasing someone? Prefer to keep chasing them.
 				if player == target then
 					d -= 6
@@ -1314,6 +1318,9 @@ function Ghost.spawn()
 	twitchNext = 0
 	table.clear(searchedThisNight)
 	table.clear(struggledThisNight)
+	for _, p in Players:GetPlayers() do
+		p:SetAttribute("StruggleUsed", nil)
+	end
 	momentActive = false
 	table.clear(momentSearched)
 	guaranteedTarget = nil
@@ -1752,6 +1759,9 @@ function Ghost.despawn()
 	table.clear(lastSpottedScare)
 	table.clear(searchedThisNight)
 	table.clear(struggledThisNight)
+	for _, p in Players:GetPlayers() do
+		p:SetAttribute("StruggleUsed", nil)
+	end
 	momentActive = false
 	table.clear(momentSearched)
 	guaranteedTarget = nil

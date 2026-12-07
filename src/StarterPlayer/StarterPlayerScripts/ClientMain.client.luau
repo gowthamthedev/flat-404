@@ -60,9 +60,27 @@ else
 	task.spawn(GhostPose.init)
 	task.spawn(SoundUtil.preloadAll)
 	task.spawn(require(Modules:WaitForChild("Ambience")).init) -- the night around the flat: city, wind, creaks
+	task.spawn(function() -- a phone's RUN, CROUCH and TORCH buttons, clear of the jump button (optional)
+		local touch = Modules:WaitForChild("TouchControls", 5)
+		if touch then
+			require(touch).init(Movement, Phone)
+		end
+	end)
+	task.spawn(function() -- prompts behind a wall are not offered (the server refuses them anyway)
+		local reach = Modules:WaitForChild("PromptReach", 5)
+		if reach then
+			require(reach).init()
+		end
+	end)
 	require(Modules:WaitForChild("Breath")).init() -- hold your breath when her hand reaches into your hiding spot
 	require(Modules:WaitForChild("AdminPanel")).init() -- developer testing panel (only builds for admins)
 	require(Modules:WaitForChild("Scares")).init() -- her face in a mirror, a whisper behind you
+	task.spawn(function() -- working mirrors: the dressing table and the bathroom glass (optional)
+		local mirrors = Modules:WaitForChild("Mirrors", 5)
+		if mirrors then
+			require(mirrors).init()
+		end
+	end)
 	task.spawn(function() -- the shared lamp ring, the lamp-lit film and the morning report (optional)
 		local m = Modules:WaitForChild("LampFinale", 5)
 		if m then

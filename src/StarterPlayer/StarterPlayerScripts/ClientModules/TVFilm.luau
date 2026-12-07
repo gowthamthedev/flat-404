@@ -3,7 +3,7 @@
 --   * a title card;
 --   * one shot of the real place of every chore of tonight (the server's FilmSteps), numbered, in
 --     which the thing does it by itself: the fridge opens on the key, the milk rises, the clock's
---     hands race to 1:30 and stop, wet footprints cross the kolam, the washing flaps, a garland
+--     hands race to 1:30 and stop, the washing flaps, a garland
 --     drops over the photo, the fuse slides home. Nobody is in these shots;
 --   * the pooja lamp: the oil, the matches, the flame;
 --   * a live picture of the hall seen from above the TV: the players in front of it, and then,
@@ -745,68 +745,6 @@ function TVFilm.build(view: ViewportFrame, map: Instance, stepList: string)
 					return nil
 				end
 			end
-		end
-
-		-- KOLAM: the line draws itself from dot to dot; then wet footprints come in from the door
-		-- and walk across it
-		local kolam = child("Markers", "Routine_Kolam")
-		if kolam and kolam:IsA("BasePart") then
-			local centre = floorAt(kolam.Position)
-			local hall = awayFromWall(kolam.Position) -- into the hall, away from the front door
-			local side = hall:Cross(UP)
-			local props = Instance.new("Model")
-			props.Name = "Props_Kolam"
-			local spacing = (Config.Routines and Config.Routines.Kolam and Config.Routines.Kolam.Spacing) or 2
-			local function dotAt(column: number, row: number): Vector3
-				return V3(centre.X + (column - 2) * spacing, centre.Y + 0.03, centre.Z + (row - 2) * spacing)
-			end
-			for column = 1, 3 do
-				for row = 1, 3 do
-					disc(props, 0.46, 0.04, grey(1), true).CFrame = lying(dotAt(column, row))
-				end
-			end
-			local path = { { 1, 1 }, { 2, 1 }, { 3, 1 }, { 3, 2 }, { 3, 3 } }
-			local lines: { { part: Part, at: Vector3, smudgedBy: number? } } = {}
-			for i = 1, #path - 1 do
-				local a, b = dotAt(path[i][1], path[i][2]), dotAt(path[i + 1][1], path[i + 1][2])
-				local part = make(props, V3(0.2, 0.03, (b - a).Magnitude), grey(1), nil, true)
-				part.CFrame = CFrame.lookAt((a + b) / 2, b)
-				lines[i] = { part = part, at = (a + b) / 2 }
-			end
-			local prints: { Part } = {}
-			local count = 8
-			for i = 1, count do
-				local at = centre - hall * 5.2 + hall * (i * 1.2) + side * (if i % 2 == 0 then 0.42 else -0.42) + UP * 0.05
-				local part = disc(props, 1, 0.05, rgb(18, 22, 30))
-				part.Size = V3(0.05, 0.5, 1.02)
-				part.CFrame = CFrame.lookAt(at, at + hall) * CFrame.Angles(0, 0, math.pi / 2)
-				prints[i] = part
-				for _, line in lines do
-					if not line.smudgedBy and (V3(at.X, line.at.Y, at.Z) - line.at).Magnitude <= spacing * 0.75 then
-						line.smudgedBy = i
-					end
-				end
-			end
-			specs.Kolam = {
-				set = "Kolam",
-				cam = centre + hall * 8.6 + side * 3.2 + UP * 6.4,
-				look = centre + hall * 0.3 + UP * 0.2,
-				fov = 46,
-				props = props,
-				act = function(u: number)
-					local stepped = math.floor((u - 0.5) / 0.055) + 1 -- how many prints have landed
-					for i, line in lines do
-						local drawn = u >= 0.05 + i * 0.09
-						local smudged = line.smudgedBy ~= nil and stepped >= (line.smudgedBy :: number)
-						line.part.Transparency = if not drawn then 1 elseif smudged then 0.7 else 0
-						line.part.Size = V3(if smudged then 0.55 else 0.2, 0.03, line.part.Size.Z)
-					end
-					for i, wet in prints do
-						wet.Transparency = if stepped >= i then 0.25 else 1
-					end
-					return nil
-				end,
-			}
 		end
 
 		-- TV: its picture tears and rolls

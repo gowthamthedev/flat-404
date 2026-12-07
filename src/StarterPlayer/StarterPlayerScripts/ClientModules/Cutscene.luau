@@ -55,8 +55,12 @@ local function key(px, py, pz, lx, ly, lz, fov): Key
 	return { pos = Vector3.new(px, py, pz), look = Vector3.new(lx, ly, lz), fov = fov }
 end
 
+-- The street is 177 studs under the flat since the building became thirteen floors (it was at
+-- y = -80): the first shot's heights are measured up from it. The shot ends looking up the tower
+-- (about four storeys of it and the lit windows above), so the building reads as tall.
+local STREET = (Config.Storm and Config.Storm.StreetY) or -177.3
 local SHOTS: { Shot } = {
-	{ name = "Street", t0 = 2.0, t1 = 5.4, a = key(27, -77.4, 82, 6, -72.5, 41, 46), b = key(31, -76.2, 89, 3, -61, 41, 42), haze = 0.3 },
+	{ name = "Street", t0 = 2.0, t1 = 5.4, a = key(27, STREET + 2.6, 82, 6, STREET + 7.5, 41, 46), b = key(32, STREET + 3.4, 91, 3, STREET + 38, 41, 48), haze = 0.3 },
 	{ name = "Across", t0 = 5.4, t1 = 9.7, a = key(-112, 9, -23, -60.5, 7.2, -34, 30), b = key(-98, 7.4, -29, -60.5, 7.0, -34, 23), focus = 44, haze = 0.22 },
 	{ name = "Corridor", t0 = 10.0, t1 = 16.6, a = key(-57, 1.4, -35.4, -20, 3.2, -33.6, 62), b = key(-11, 4.7, -33.4, 2, 5.4, -28, 52) },
 	{ name = "Door", t0 = 16.6, t1 = 19.7, a = key(-2.4, 5.2, -35.4, 0, 7.8, -27.6, 44), b = key(-0.9, 6.6, -31.8, 0, 8.9, -27.6, 34), focus = 5 },
@@ -80,8 +84,8 @@ local FADES = {
 
 -- The lines at the bottom: { from, to, text }. They type themselves in.
 local CAPTIONS = {
-	{ 0.4, 1.9, "Chennai. 8:45 PM. Amavasai. Three days of rain." },
-	{ 2.8, 5.2, "Thendral Apartments." },
+	{ 0.4, 1.9, "Chennai. 13 April, 8:45 PM. Amavasai. Three days of rain." },
+	{ 2.8, 5.2, "Harrington Apartment." },
 	{ 5.9, 9.3, "Flat 404 stood empty—nobody stayed past the first week." },
 	{ 10.6, 15.8, "Flat 404. Furnished. Six thousand rent." },
 	{ 20.5, 24.1, "The broker's note at the door: 'Light Paati's lamp before midnight.'" },
@@ -104,8 +108,13 @@ local LAMPS = {
 	{ 0, 5.6, "Lobby", "CabinBulb", { class = "PointLight", Color = Color3.fromRGB(255, 200, 130), Brightness = 1.2, Range = 14, Shadows = false } },
 }
 -- ...and lamps of its own: one just inside the corridor's west grille, behind her (the tube lights
--- are too weak to show her from across the lane), and a soft one in the dark hall.
+-- are too weak to show her from across the lane), and a soft one in the dark hall. The first two
+-- stand in front of the tower's face, above the street lamp's reach: without them the storeys over
+-- the third are black and the street shot's tilt shows no tower.
+local TOWER_GLOW = Color3.fromRGB(150, 170, 215)
 local FILLS = {
+	{ from = 0, to = 5.6, at = Vector3.new(8, STREET + 52, 62), Color = TOWER_GLOW, Brightness = 1.0, Range = 60, Shadows = false },
+	{ from = 0, to = 5.6, at = Vector3.new(8, STREET + 100, 62), Color = TOWER_GLOW, Brightness = 0.8, Range = 60, Shadows = false },
 	{ from = 5.2, to = 9.9, at = Vector3.new(-53, 10.5, -34), Color = Color3.fromRGB(255, 232, 196), Brightness = 2.4, Range = 26, Shadows = true },
 	{ from = 19.8, to = 24.6, at = Vector3.new(-2, 9.5, -13), Color = Color3.fromRGB(120, 140, 190), Brightness = 0.4, Range = 40, Shadows = false },
 }
@@ -520,7 +529,8 @@ CUES = {
 local function hideOtherScreens()
 	local playerGui = player:WaitForChild("PlayerGui")
 	local function hide(child: Instance)
-		if child:IsA("ScreenGui") and child ~= gui and child.Name ~= "Flat404Shaders" and child.Enabled then
+		-- (the loading screen, ReplicatedFirst/Loading.client.luau, takes itself away)
+		if child:IsA("ScreenGui") and child ~= gui and child.Name ~= "Flat404Shaders" and child.Name ~= "Flat404Loading" and child.Enabled then
 			hiddenGuis[child] = true
 			child.Enabled = false
 		end
@@ -649,7 +659,20 @@ function Cutscene.init(mode: string)
 			seen = true
 			-- only at a night's very start: not for someone who joins a night that is under way
 			if cfg.Enabled and gameState:GetAttribute("LockedIn") ~= true then
-				play(nil)
+				if player:GetAttribute("Flat404Loading") == true then
+					-- the loading screen is still up: the film waits for it, then plays if this is
+					-- still the night's start
+					task.spawn(function()
+						while player:GetAttribute("Flat404Loading") == true do
+							task.wait(0.1)
+						end
+						if gameState:GetAttribute("Phase") == "Playing" and not playing and gameState:GetAttribute("LockedIn") ~= true then
+							play(nil)
+						end
+					end)
+				else
+					play(nil)
+				end
 			end
 		elseif phase ~= "Playing" and playing and not heldAt then
 			finish() -- the night ended under the film (everybody left, a test restart)

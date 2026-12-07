@@ -181,7 +181,7 @@ function Washing.Setup(ctx)
 		emitter.FlipbookFramerate = NumberRange.new(0) -- each particle keeps one random frame
 		emitter.FlipbookStartRandom = true
 		emitter.EmissionDirection = Enum.NormalId.Bottom
-		emitter.Rate = 650
+		emitter.Rate = (ctx.Config.Routines.Washing and ctx.Config.Routines.Washing.DownpourRate) or 380
 		emitter.Lifetime = NumberRange.new(life, life * 1.08)
 		emitter.Speed = NumberRange.new(speed, speed * 1.06)
 		emitter.Size = NumberSequence.new(storm.Near.Size * 1.2)

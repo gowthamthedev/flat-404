@@ -18,9 +18,9 @@ remoteFolder.Parent = ReplicatedStorage
 State.Folder = folder
 State.Remotes = {} :: { [string]: RemoteEvent }
 
--- Client -> Server: TorchToggle(on), SetSetting(name, value), BackToLobby(), Breath(holding), ReviveRequest(), LeaveHide(), AdminCommand(name, arg), StruggleTap()
+-- Client -> Server: TorchToggle(on), SetSetting(name, value), BackToLobby(), Breath(holding), ReviveRequest(), LeaveHide(), AdminCommand(name, arg), StruggleTap(), Crouch(on)
 -- Server -> Client: Notify(text, style), Caught(ghostModel), Revived(), Scare(kind, payload), WorldScare(kind, payload)
-for _, name in { "TorchToggle", "Notify", "Caught", "Revived", "Scare", "SetSetting", "BackToLobby", "Breath", "ReviveRequest", "LeaveHide", "AdminCommand", "WorldScare", "StruggleTap" } do
+for _, name in { "TorchToggle", "Notify", "Caught", "Revived", "Scare", "SetSetting", "BackToLobby", "Breath", "ReviveRequest", "LeaveHide", "AdminCommand", "WorldScare", "StruggleTap", "Crouch" } do
 	local remote = Instance.new("RemoteEvent")
 	remote.Name = name
 	remote.Parent = remoteFolder

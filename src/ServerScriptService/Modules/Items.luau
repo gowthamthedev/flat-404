@@ -14,6 +14,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local SoundUtil = require(Shared:WaitForChild("SoundUtil"))
+local Reach = require(Shared:WaitForChild("Reach"))
 local State = require(script.Parent:WaitForChild("State"))
 local Noise = require(script.Parent:WaitForChild("Noise"))
 
@@ -280,6 +281,9 @@ local function spawnItem(name: string, def: SpotDef, parent: Instance)
 		end
 		if inventory[name] then
 			return
+		end
+		if not Reach.allowed(player, prompt) then
+			return -- not through a wall
 		end
 		Noise.emit(part.Position, Config.Noise.Pickup)
 		SoundUtil.playOnce(marker, "Pickup", { Volume = 0.7 }) -- not `part`: it's destroyed below

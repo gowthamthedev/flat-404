@@ -18,8 +18,10 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
+local SoundUtil = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("SoundUtil"))
 local State = require(script.Parent:WaitForChild("State"))
 local Hide = require(script.Parent:WaitForChild("Hide"))
+local BodyMove = require(script.Parent:WaitForChild("BodyMove"))
 
 local PlayerService = {}
 PlayerService.DownedChanged = Instance.new("BindableEvent") -- fires (player, isDowned)
@@ -111,6 +113,8 @@ function PlayerService.revive(player: Player, by: Player?)
 	if not PlayerService.isDowned(player) then
 		return
 	end
+	BodyMove.cancel(player) -- (revived while still falling)
+	player:SetAttribute("CaughtUntil", nil)
 	player:SetAttribute("Downed", false)
 	player:SetAttribute("GraceUntil", workspace:GetServerTimeNow() + Config.Player.ReviveGraceSeconds)
 	local character = player.Character
@@ -155,8 +159,33 @@ function PlayerService.down(player: Player, ghostModel: Model?)
 		params.FilterDescendantsInstances = { player.Character :: Model }
 		local hit = workspace:Raycast(root.Position, Vector3.new(0, -12, 0), params)
 		local floorY = if hit then hit.Position.Y else root.Position.Y - 3
+		root.AssemblyLinearVelocity = Vector3.zero
 		root.Anchored = true
-		root.CFrame = CFrame.new(root.Position.X, floorY + 1, root.Position.Z) * CFrame.Angles(math.rad(-90), 0, 0)
+		local lyingCF = CFrame.new(root.Position.X, floorY + 1, root.Position.Z) * CFrame.Angles(math.rad(-90), 0, 0)
+		-- Seen by everybody (it was a body suddenly lying there): she lifts them off the floor facing
+		-- her, they hang and kick (Movement.luau, while CaughtUntil lasts), she lets them fall.
+		local c = Config.Catch or {}
+		local liftSeconds, hangSeconds = c.LiftSeconds or 0.3, c.HangSeconds or 0.6
+		if (c.LiftStuds or 1.6) > 0 and liftSeconds > 0 then
+			local at = root.Position
+			local faced = root.CFrame
+			local ghostAt = ghostModel and ghostModel:GetPivot().Position
+			if ghostAt then
+				local toward = Vector3.new(ghostAt.X - at.X, 0, ghostAt.Z - at.Z)
+				if toward.Magnitude > 0.05 then
+					faced = CFrame.lookAt(at, at + toward)
+				end
+			end
+			local lifted = (faced + Vector3.new(0, c.LiftStuds or 1.6, 0)) * CFrame.Angles(math.rad(c.LiftTiltDegrees or 14), 0, 0)
+			player:SetAttribute("CaughtUntil", workspace:GetServerTimeNow() + liftSeconds + hangSeconds)
+			BodyMove.run(player, root, {
+				{ cf = lifted, seconds = liftSeconds, style = Enum.EasingStyle.Back, direction = Enum.EasingDirection.Out, hold = hangSeconds },
+				{ cf = lyingCF, seconds = c.DropSeconds or 0.32, style = Enum.EasingStyle.Quad, direction = Enum.EasingDirection.In },
+			})
+			SoundUtil.playOnce(root, "Gasp", { Volume = c.GaspVolume or 0.9, RollOffMinDistance = 8, RollOffMaxDistance = 60 })
+		else
+			root.CFrame = lyingCF
+		end
 	end
 
 	State.Remotes.Caught:FireClient(player, ghostModel)
@@ -168,6 +197,7 @@ end
 
 local function resetAttributes(player: Player)
 	player:SetAttribute("TorchOn", false)
+	player:SetAttribute("CaughtUntil", nil)
 	player:SetAttribute("Downed", false)
 	player:SetAttribute("GraceUntil", 0)
 	player:SetAttribute("StunUntil", nil)
@@ -260,6 +290,50 @@ function PlayerService.init(map: Instance)
 		lastReviveRequest[player] = nil
 		reviveCredits[player] = nil
 		PlayerService.DownedChanged:Fire(player, false)
+	end)
+
+	-- Crouching (player attribute Crouching): slower and lower, quieter steps (Footsteps.luau) and
+	-- harder for her to see (Ghost.luau, Config.Ghost.CrouchSightFactor). The client moves the body;
+	-- the server only keeps the attribute, and never while down or hiding.
+	local lastCrouch: { [Player]: number } = {}
+	local function setCrouch(player: Player, on: boolean)
+		if on and (player:GetAttribute("Downed") == true or player:GetAttribute("Hidden") == true) then
+			on = false
+		end
+		player:SetAttribute("Crouching", if on then true else nil)
+	end
+	local crouchRemote = State.Remotes.Crouch
+	if crouchRemote then -- (nil if State.luau's push has not landed yet)
+		crouchRemote.OnServerEvent:Connect(function(player, on)
+			if typeof(on) ~= "boolean" then
+				return
+			end
+			local now = os.clock()
+			if now - (lastCrouch[player] or 0) < 0.15 then
+				return
+			end
+			lastCrouch[player] = now
+			setCrouch(player, on)
+		end)
+	end
+	local function watchCrouch(player: Player)
+		for _, attribute in { "Downed", "Hidden" } do
+			player:GetAttributeChangedSignal(attribute):Connect(function()
+				if player:GetAttribute(attribute) == true then
+					setCrouch(player, false)
+				end
+			end)
+		end
+		player.CharacterAdded:Connect(function()
+			setCrouch(player, false)
+		end)
+	end
+	for _, player in Players:GetPlayers() do
+		watchCrouch(player)
+	end
+	Players.PlayerAdded:Connect(watchCrouch)
+	Players.PlayerRemoving:Connect(function(player)
+		lastCrouch[player] = nil
 	end)
 
 	State.Remotes.TorchToggle.OnServerEvent:Connect(function(player, on)

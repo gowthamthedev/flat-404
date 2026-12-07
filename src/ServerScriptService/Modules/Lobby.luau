@@ -10,6 +10,9 @@
 --   * a code also works from another lobby server: each code is registered in a MemoryStore hash
 --     map (code -> this server's JobId); the joiner is teleported here first, carrying the code, and
 --     joins the room on arrival
+--   * the ground floor has several lifts (tools/lobbymap.py LIFT_XS). A room takes a free lift while
+--     it lasts: the board over that lift's doors says whose room it is, and its call button joins a
+--     public room (see LIFTS below). More rooms than lifts is fine: those are only in the panel
 --
 -- Clients talk through ReplicatedStorage.LobbyRemotes:
 --   Request (RemoteFunction) action, arg -> ok, message   (every request is checked here)
@@ -43,11 +46,19 @@ type Room = {
 	startsAt: number?, -- server time the countdown ends
 	serverId: string?, -- the reserved server, once the room has been sent there
 	token: number, -- bumped on every start/cancel, so a stale countdown does nothing
+	seq: number, -- the order rooms were made in: the oldest room without a lift gets the next free one
+	lift: number?, -- the lift this room has (index into lifts), if any
+	wantLift: number?, -- the lift whose button the host pressed to make the room
 }
+
+-- A lift of the ground floor: Map.Lobby.Interact.LiftCallButton<n> and LiftBoard<n>.
+type Lift = { button: BasePart, prompt: ProximityPrompt, label: TextLabel?, room: Room? }
 
 local rooms: { [string]: Room } = {} -- by id
 local byCode: { [string]: Room } = {}
 local roomOf: { [Player]: Room } = {}
+local lifts: { Lift } = {}
+local roomSeq = 0
 local lastRequest: { [Player]: number } = {}
 local teleportTries: { [Player]: number } = {}
 
@@ -155,6 +166,7 @@ local function roomView(room: Room)
 		state = room.state,
 		startsAt = room.startsAt,
 		members = members,
+		lift = room.lift,
 	}
 end
 
@@ -162,7 +174,13 @@ local function publicRooms()
 	local list = {}
 	for _, room in rooms do
 		if not room.private and room.state == "open" and #room.members < room.max then
-			table.insert(list, { id = room.id, host = room.host.DisplayName, count = #room.members, max = room.max })
+			table.insert(list, {
+				id = room.id,
+				host = room.host.DisplayName,
+				count = #room.members,
+				max = room.max,
+				lift = room.lift,
+			})
 		end
 	end
 	table.sort(list, function(a, b)
@@ -171,7 +189,82 @@ local function publicRooms()
 	return list
 end
 
+-- LIFTS -----------------------------------------------------------------------------
+-- Which room has which lift, and what each lift shows. Called before every view goes out, so the
+-- boards, the prompts and the panels always say the same thing.
+--   * a room that is gone gives its lift back; rooms without one take the free lifts, oldest first
+--     (a room made at a lift's own button gets that lift if it is free)
+--   * the call button's attribute RoomId is set only while the lift's room is public, open and not
+--     full: LobbyUI then asks to join it (ACTIONS.joinRoom checks it like any other join). A
+--     private room's id is never put there.
+local function updateLifts()
+	if #lifts == 0 then
+		return
+	end
+	for _, lift in lifts do
+		local room = lift.room
+		if room and rooms[room.id] ~= room then
+			room.lift = nil
+			lift.room = nil
+		end
+	end
+	local waiting: { Room } = {}
+	for _, room in rooms do
+		if not room.lift then
+			table.insert(waiting, room)
+		end
+	end
+	table.sort(waiting, function(a, b)
+		return a.seq < b.seq
+	end)
+	for _, room in waiting do
+		local index: number? = nil
+		local wanted = room.wantLift
+		if wanted and lifts[wanted] and not lifts[wanted].room then
+			index = wanted
+		else
+			for i, lift in lifts do
+				if not lift.room then
+					index = i
+					break
+				end
+			end
+		end
+		if not index then
+			break -- every lift is taken
+		end
+		lifts[index].room = room
+		room.lift = index
+	end
+	for i, lift in lifts do
+		local room = lift.room
+		local joinable = room ~= nil and not room.private and room.state == "open" and #room.members < room.max
+		lift.button:SetAttribute("RoomId", if joinable and room then room.id else nil)
+		local text: string
+		if not room then
+			text = string.format("LIFT %d\nFREE", i)
+			lift.prompt.ActionText = "Call the lift"
+			lift.prompt.ObjectText = string.format("Lift %d to floor 13", i)
+		elseif room.state ~= "open" then
+			text = string.format("LIFT %d\nGOING UP", i)
+			lift.prompt.ActionText = "Call the lift"
+			lift.prompt.ObjectText = string.format("Lift %d is going up", i)
+		else
+			local who = if room.private then "PRIVATE ROOM" else room.host.DisplayName
+			text = string.format("LIFT %d    %d/%d\n%s", i, #room.members, room.max, who)
+			lift.prompt.ActionText = if joinable then "Join this room" else "Call the lift"
+			lift.prompt.ObjectText = if room.private
+				then string.format("Lift %d: a private room", i)
+				else string.format("Lift %d: %s's room  %d/%d", i, room.host.DisplayName, #room.members, room.max)
+		end
+		if lift.label and lift.label.Text ~= text then
+			lift.label.Text = text
+		end
+	end
+end
+
 local function pushAll()
+	updateLifts()
 	local list = publicRooms()
 	local now = workspace:GetServerTimeNow()
 	for _, p in Players:GetPlayers() do
@@ -238,8 +331,9 @@ local function joinRoom(player: Player, room: Room): (boolean, string?)
 	return true
 end
 
-local function createRoom(player: Player, private: boolean, max: number): Room
+local function createRoom(player: Player, private: boolean, max: number, wantLift: number?): Room
 	leaveRoom(player)
+	roomSeq += 1
 	local room: Room = {
 		id = HttpService:GenerateGUID(false),
 		code = newCode(),
@@ -251,6 +345,9 @@ local function createRoom(player: Player, private: boolean, max: number): Room
 		startsAt = nil,
 		serverId = nil,
 		token = 0,
+		seq = roomSeq,
+		lift = nil,
+		wantLift = wantLift,
 	}
 	rooms[room.id] = room
 	byCode[room.code] = room
@@ -366,15 +463,20 @@ end
 
 local ACTIONS: { [string]: (Player, any) -> (boolean, string?) } = {}
 
--- arg: {private = boolean, max = number}
+-- arg: {private = boolean, max = number, lift = number?}  (lift: the one whose button was pressed)
 ACTIONS.create = function(player, arg)
 	local private = typeof(arg) == "table" and arg.private == true
 	local max = roomSize(typeof(arg) == "table" and arg.max) or cfg.MaxRoomSize
+	local wantLift: number? = nil
+	local asked = typeof(arg) == "table" and arg.lift
+	if typeof(asked) == "number" and asked == math.floor(asked) and lifts[asked] then
+		wantLift = asked
+	end
 	local current = roomOf[player]
 	if current and current.state ~= "open" then
 		return false, "Your room is already leaving."
 	end
-	createRoom(player, private, max)
+	createRoom(player, private, max, wantLift)
 	return true
 end
 
@@ -583,16 +685,46 @@ local function setupWorld(lobby: Instance)
 			label.Parent = gui
 		end
 	end
-	-- the lift's call button opens the room panel (LobbyUI listens for this prompt)
-	local button = lobby:FindFirstChild("LiftCallButton", true)
-	if button and button:IsA("BasePart") then
+	-- the lifts: each call button gets the prompt LobbyUI listens for (it opens the room panel, and
+	-- joins the lift's room when the button says there is one to join), each board its writing
+	local interact = lobby:FindFirstChild("Interact")
+	local n = 1
+	while interact do
+		local button = interact:FindFirstChild("LiftCallButton" .. n)
+		if not (button and button:IsA("BasePart")) then
+			break
+		end
+		button:SetAttribute("Lift", n)
 		local prompt = Instance.new("ProximityPrompt")
 		prompt.Name = "LiftPrompt"
 		prompt.ActionText = "Call the lift"
-		prompt.ObjectText = "Lift to floor 4"
-		prompt.MaxActivationDistance = 9
+		prompt.ObjectText = string.format("Lift %d to floor 13", n)
+		prompt.MaxActivationDistance = cfg.LiftPromptDistance or 9
 		prompt.RequiresLineOfSight = false
 		prompt.Parent = button
+		local label: TextLabel? = nil
+		local board = interact:FindFirstChild("LiftBoard" .. n)
+		if board and board:IsA("BasePart") then
+			local gui = Instance.new("SurfaceGui")
+			gui.Name = "LiftBoardGui"
+			gui.Face = Enum.NormalId.Front
+			gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+			gui.PixelsPerStud = 60
+			gui.LightInfluence = 0 -- a lit display: readable in the dark parking
+			gui.Parent = board
+			local text = Instance.new("TextLabel")
+			text.Size = UDim2.new(1, -16, 1, -8)
+			text.Position = UDim2.fromOffset(8, 4)
+			text.BackgroundTransparency = 1
+			text.Font = Enum.Font.RobotoMono
+			text.TextScaled = true
+			text.TextColor3 = Color3.fromRGB(255, 184, 72) -- amber display
+			text.Text = string.format("LIFT %d\nFREE", n)
+			text.Parent = gui
+			label = text
+		end
+		table.insert(lifts, { button = button, prompt = prompt, label = label, room = nil })
+		n += 1
 	end
 end
 

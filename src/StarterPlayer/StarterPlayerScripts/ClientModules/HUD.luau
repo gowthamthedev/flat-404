@@ -38,6 +38,9 @@ local speakerLabel: TextLabel
 local messageShade: Frame
 local messageBox: CanvasGroup
 local phoneBars: Frame
+local healthBars: Frame
+local healthText: TextLabel
+local healthFill: Frame
 local leaveKey: Frame
 local controlsHint: TextLabel
 local titleLabel: TextLabel
@@ -130,6 +133,25 @@ function HUD.setBattery(fraction: number, active: boolean)
 	batteryText.TextTransparency = if fraction <= 0.2 then 0 else 0.2
 	-- a clean screen: only while the torch is on, or when the battery needs you to know
 	phoneBars.Visible = active or fraction <= 0.5
+end
+
+-- Health (bottom left, over the phone battery). The game has no hit points: she either lets you go,
+-- makes you struggle, or downs you. The bar shows where you stand in that: full until your one
+-- struggle of the night is used, half after you broke free (her next grab downs you), empty when down.
+function HUD.setHealth(fraction: number)
+	healthFill.Size = UDim2.fromScale(math.clamp(fraction, 0, 1), 1)
+	if fraction <= 0.01 then
+		healthText.Text = "HEALTH  DOWN"
+		healthText.TextColor3 = Color3.fromRGB(220, 70, 70)
+	elseif fraction <= 0.5 then
+		healthFill.BackgroundColor3 = Color3.fromRGB(235, 185, 70)
+		healthText.Text = "HEALTH  WEAK" -- words too, not only the colour
+		healthText.TextColor3 = Color3.fromRGB(235, 185, 70)
+	else
+		healthFill.BackgroundColor3 = Color3.fromRGB(225, 225, 230)
+		healthText.Text = "HEALTH"
+		healthText.TextColor3 = WHITE
+	end
 end
 
 -- Stamina: a thin white line at the bottom middle, only while you are not fully rested.
@@ -557,7 +579,7 @@ local function build()
 		TextXAlignment = Enum.TextXAlignment.Right,
 		TextColor3 = Color3.fromRGB(205, 95, 95),
 		TextStrokeTransparency = 0.7,
-		Text = "NIGHT 1  ·  AMAVASAI",
+		Text = (Config.Story and Config.Story.DateLine) or "13 APRIL  ·  AMAVASAI",
 	}, clockBox)
 	-- (what the team carries is in the objective list and the lamp ring: no "carrying:" line here)
 
@@ -674,6 +696,57 @@ local function build()
 		BackgroundColor3 = Color3.fromRGB(225, 225, 230),
 		BorderSizePixel = 0,
 	}, batteryBack)
+
+	-- Health (bottom left, above the battery): see HUD.setHealth
+	healthBars = make("Frame", {
+		Name = "Health",
+		AnchorPoint = Vector2.new(0, 1),
+		Position = UDim2.new(0, 0, 1, -(BARS_HEIGHT + 10)),
+		Size = UDim2.fromOffset(BARS_WIDTH, BARS_HEIGHT),
+		BackgroundTransparency = 1,
+		Visible = false,
+	}, panelArea)
+	healthText = make("TextLabel", {
+		Size = UDim2.new(1, 0, 0, 14),
+		BackgroundTransparency = 1,
+		Font = Enum.Font.GothamBold,
+		TextSize = 12,
+		TextColor3 = WHITE,
+		TextStrokeTransparency = 0.6,
+		TextTransparency = 0.2,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		Text = "HEALTH",
+	}, healthBars)
+	local healthBack = make("Frame", {
+		Size = UDim2.new(0, 120, 0, 4),
+		Position = UDim2.fromOffset(0, 18),
+		BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+		BackgroundTransparency = 0.8,
+		BorderSizePixel = 0,
+	}, healthBars)
+	healthFill = make("Frame", {
+		Size = UDim2.fromScale(1, 1),
+		BackgroundColor3 = Color3.fromRGB(225, 225, 230),
+		BorderSizePixel = 0,
+	}, healthBack)
+	make("Frame", { -- the notch between the two halves
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.fromScale(0.5, 0),
+		Size = UDim2.new(0, 2, 1, 0),
+		BackgroundColor3 = Color3.fromRGB(0, 0, 0),
+		BackgroundTransparency = 0.35,
+		BorderSizePixel = 0,
+		ZIndex = 2,
+	}, healthBack)
+
+	-- On a phone the bottom left belongs to the thumbstick (the bars sat on top of it): the two
+	-- bars go to the top left instead, under Roblox's own buttons.
+	if UserInputService.TouchEnabled then
+		healthBars.AnchorPoint = Vector2.new(0, 0)
+		healthBars.Position = UDim2.fromOffset(0, 44)
+		phoneBars.AnchorPoint = Vector2.new(0, 0)
+		phoneBars.Position = UDim2.fromOffset(0, 44 + BARS_HEIGHT + 6)
+	end
 
 	-- Stamina (bottom middle): a thin white line, only while you are out of breath from running
 	staminaBack = make("Frame", {
@@ -1177,6 +1250,10 @@ local function refreshAll()
 	titleLabel.Text = title
 	subtitleLabel.Text = gameState:GetAttribute("Subtitle") or ""
 	downedOverlay.Visible = player:GetAttribute("Downed") == true and phase == "Playing"
+	healthBars.Visible = phase == "Playing"
+	HUD.setHealth(
+		if player:GetAttribute("Downed") == true then 0 elseif player:GetAttribute("StruggleUsed") == true then 0.5 else 1
+	)
 	refreshReviveCountdown()
 	local struggling = player:GetAttribute("Struggling") == true and phase == "Playing" and player:GetAttribute("Downed") ~= true
 	struggleOverlay.Visible = struggling

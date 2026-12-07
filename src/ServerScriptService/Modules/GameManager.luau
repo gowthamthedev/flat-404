@@ -20,6 +20,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local SoundUtil = require(Shared:WaitForChild("SoundUtil"))
+local Reach = require(Shared:WaitForChild("Reach"))
 
 local Modules = script.Parent
 local State = require(Modules:WaitForChild("State"))
@@ -141,7 +142,7 @@ local function setupFlavour()
 		prompt.Parent = part
 		local cooldown = 0
 		prompt.Triggered:Connect(function(player)
-			if os.clock() < cooldown then
+			if os.clock() < cooldown or not Reach.allowed(player, prompt) then
 				return
 			end
 			cooldown = os.clock() + 2
@@ -172,7 +173,7 @@ local function setupFlavour()
 	}, Config.Noise.Knock)
 	local liftTapped = false
 	addPrompt("LiftDoor", "Call lift", "Lift", {
-		"The lift chimes on Floor 4. Nobody steps out into the empty landing.",
+		"The lift chimes on Floor 13. Nobody steps out into the empty landing.",
 		"A single silver kolusu taps once inside the dark shaft, then goes still.",
 		"The steel gate hums, dead on the backup line.",
 	}, nil, function()
@@ -227,6 +228,7 @@ local function setupLamp()
 	prompt.HoldDuration = Config.Lamp.HoldSeconds
 	prompt.MaxActivationDistance = 7
 	prompt.RequiresLineOfSight = false
+	prompt:SetAttribute("ReachRoom", "Pooja") -- only from inside the pooja room (Shared/Reach.luau): not through the study's jaali
 	prompt.Parent = lamp
 
 	-- The server times each hold itself, so a modified client can't skip it.
@@ -281,6 +283,9 @@ local function setupLamp()
 		holdStart[player] = nil
 		if State.get("Phase") ~= "Playing" or roundOver or lampLit or player:GetAttribute("Downed") then
 			return
+		end
+		if not Reach.allowed(player, prompt) then
+			return -- (the balcony is 3 studs from the lamp, through the pooja room's wall)
 		end
 		if State.get("TVDone") ~= true then
 			State.notify(player, "An old brass kuthu vilakku. Dried jasmine petals ring its base. Paati said never leave it unlit on Amavasai.", "info")

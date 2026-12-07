@@ -64,6 +64,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local SoundUtil = require(Shared:WaitForChild("SoundUtil"))
+local Reach = require(Shared:WaitForChild("Reach"))
 local MaterialVariants = require(Shared:WaitForChild("MaterialVariants"))
 local Modules = script.Parent
 local State = require(Modules:WaitForChild("State"))
@@ -918,6 +919,9 @@ local function makeContext(run: Run)
 			local at = positionOf(parent)
 			if not root or not at or (root.Position - at).Magnitude > p.MaxActivationDistance + 4 then
 				return
+			end
+			if not Reach.allowed(player, p) then
+				return -- no chore is done through a wall
 			end
 			-- the server times each hold itself, so a modified client can't skip it
 			if handle.hold > 0 then

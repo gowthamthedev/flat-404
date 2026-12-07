@@ -6,8 +6,9 @@ if mode == "Lobby" then
 	require(Modules:WaitForChild("Lobby")).start()
 else
 	require(Modules:WaitForChild("GameManager")).start()
-	-- Lamp finale + morning report (optional: if a module is missing or fails, the night runs exactly as before)
-	for _, name in { "NightReport", "LampFinale" } do
+	-- Lamp finale + morning report, the hauntings (doors that slam, vessels that fall) and the
+	-- corridor's set dressing (optional: if a module is missing or fails, the night runs exactly as before)
+	for _, name in { "NightReport", "LampFinale", "Hauntings", "SetDressing" } do
 		local module = Modules:FindFirstChild(name)
 		if module then
 			local ok, err = pcall(function()

@@ -85,6 +85,7 @@ Config.Sounds = {
 	ClockChime = { id = 1842214068, gain = 3.24 }, -- the pendulum clock striking (stand-in: a tubular bell)
 	TapWater = { id = 9119949755, gain = 2.88 }, -- water running from the wash area tap into the brass pot
 	Splash = { id = 9113370153, gain = 5.69 }, -- a brass pot of water spilling on the floor
+	VesselFall = { id = 9117197803, gain = 0.89 }, -- steel vessels falling off the kitchen rack by themselves (Hauntings.luau)
 	StoveClick = { id = 9120193260, to = 1.6, gain = 1.53 }, -- the gas stove's knob clicks and the flame catches (routines: milk, cooker)
 	MilkBoilOver = { id = 9120500145, gain = 14.29 }, -- milk foaming over onto the hot stove, a loud hiss
 	CookerWhistle = { id = 9119627875, speed = 1.45, gain = 9.02 }, -- a pressure cooker whistle (stand-in: a steam whistle, sped up)
@@ -194,6 +195,10 @@ Config.Lights = {
 	OnColor = Color3.fromRGB(235, 245, 255),
 	OffColor = Color3.fromRGB(90, 90, 95),
 	ReducedPulseSeconds = 1.2, -- Reduce flashes: one slow dim-and-back per this many seconds
+	-- the corridor's tubes stutter by themselves (Lights.luau; how often is per phase, Config.Phases)
+	CorridorFlickerMinSeconds = 0.5,
+	CorridorFlickerMaxSeconds = 2.4,
+	CorridorDoubleChance = 0.35, -- a second tube joins in a moment later
 }
 
 -- DOORS (server Doors.luau). A door turns about the corner of its hinge edge on the side it swings
@@ -221,6 +226,7 @@ Config.Lobby = {
 	RoomCodeTTLSeconds = 3 * 60 * 60, -- how long another lobby server can find a room's code
 	ArrivalTimeoutSeconds = 30, -- game server: wait this long for the whole room before the countdown
 	WalkSpeed = 16,
+	LiftPromptDistance = 9, -- how close to a lift's call button its prompt shows
 	-- the lobby is third person (the game's StarterPlayer camera is locked first person)
 	CameraMinZoom = 4,
 	CameraMaxZoom = 18,
@@ -234,6 +240,41 @@ Config.Lobby = {
 	TubeRange = 24,
 	StreetLampBrightness = 2.5,
 	StreetLampRange = 44,
+}
+
+-- GETTING IN AND OUT OF A HIDING SPOT (server Hide.luau + BodyMove.luau; the legs: Movement.luau)
+-- The body walks to the spot's exit, ducks, and slides to its pose; the same backwards coming out.
+Config.HideMove = {
+	ApproachSpeed = 16, -- studs a second to the spot's exit
+	ApproachMaxSeconds = 0.4,
+	DuckHeight = 1.9, -- how high the root is over the floor when ducked (3 standing)
+	DuckLeanDegrees = 35,
+	SlideSeconds = 0.55, -- from ducked at the exit to lying in the spot
+	StepInSeconds = 0.35, -- the same for a spot you stand in (beero, curtain, behind the chest)
+	StandSeconds = 0.25, -- from ducked back up to standing, coming out
+}
+
+-- THE SCREEN GLITCH (ClientModules/Effects.luau): thin bars that tear across the screen in a scare.
+Config.Glitch = {
+	Proximity = false, -- true = the bars also flicker whenever she is within about 15 studs (the old way)
+	ProximityShake = 0.03, -- camera shake as she comes very near (0.06 before)
+	Bars = 5, -- how many at once (12 before)
+	MinWidth = 0.15, MaxWidth = 0.5, -- of the screen's width (0.35 - 1 before)
+	MinHeight = 0.003, MaxHeight = 0.012, -- of its height (0.01 - 0.05 before)
+	MinTransparency = 0.55, MaxTransparency = 0.85, -- (0.15 - 0.65 before)
+	-- the flash of a scare: how see-through its lit and dark frames are, and how long each lasts
+	FlashOn = 0.7, FlashOff = 0.9, -- (0.55 and 0.82 before)
+	FlashStepSeconds = 0.07, -- (0.045 before: 22 flashes a second)
+}
+
+-- REACH (Shared/Reach.luau; the server's prompt handlers and ClientModules/PromptReach.luau) ------
+-- A prompt works only with no wall of the flat between the player's head and the thing.
+Config.Reach = {
+	WallSlackStuds = 0.6, -- a wall hit this close to the thing itself is the thing standing against it
+	ServerExtraStuds = 4, -- the server allows this much past a prompt's distance, for lag
+	HeadHeight = 1.5, -- studs above the root, for a character with no Head part
+	ClientCheckSeconds = 0.15, -- how often this player's nearby prompts are tested
+	ClientMarginStuds = 3, -- prompts this far past their distance are tested already, so none pops up late
 }
 
 -- SHADERS (client post-processing, ClientModules/Shaders.luau) ------------
@@ -273,6 +314,7 @@ Config.Storm = {
 	DropletImage = "rbxasset://textures/particles/sparkles_main.dds",
 
 	GroundLevelY = -40, -- weather boxes below this belong to the lobby, the ones above to the flat
+	StreetY = -177.3, -- the street's height: tools/lobbymap.py GROUND (the building is 13 floors; it was -80)
 	NearViewDistance = 95, -- studs from the camera to a box: further away it is switched off
 	FarViewDistance = 170,
 	CheckSeconds = 0.5, -- how often the boxes are switched on and off
@@ -283,10 +325,12 @@ Config.Storm = {
 	StreakRotation = 90, -- the images' streaks run up; this turns them along the fall
 	-- Density = particles alive per 1000 cubic studs of a box; Size in studs (one particle of the
 	-- Near image carries 3-4 streaks, one of the Far image about 17).
-	Near = { Speed = 85, Size = 2.6, Density = 14, MaxRate = 700, Transparency = 0.42 },
-	Far = { Speed = 78, Size = 10, Density = 1.4, MaxRate = 420, Transparency = 0.46 },
-	Drip = { PerStud = 3, MaxRate = 280, Gravity = 80, Size = 1.3, Transparency = 0.38 }, -- drops off an edge
-	Splash = { PerArea = 0.3, MaxRate = 170, RingSize = 1.0, RingTransparency = 0.4, DropletSize = 0.1 },
+	-- (2026-12-06: all four cut by about 45% after playtesters found the rain too heavy:
+	-- Near 14/700, Far 1.4/420, Drip 3/280, Splash 0.3/170 before)
+	Near = { Speed = 85, Size = 2.6, Density = 8, MaxRate = 400, Transparency = 0.42 },
+	Far = { Speed = 78, Size = 10, Density = 0.8, MaxRate = 240, Transparency = 0.46 },
+	Drip = { PerStud = 1.7, MaxRate = 160, Gravity = 80, Size = 1.3, Transparency = 0.38 }, -- drops off an edge
+	Splash = { PerArea = 0.17, MaxRate = 95, RingSize = 1.0, RingTransparency = 0.4, DropletSize = 0.1 },
 	Mist = { PerVolume = 0.004, MinRate = 3, MaxRate = 16, Size = 8, Transparency = 0.93, Color = Color3.fromRGB(150, 160, 182) },
 	WetReflectance = 0.22, -- the rain-wet floor at the corridor's ends (Structure.WetFloor)
 	PuddleReflectance = 0.5,
@@ -363,6 +407,23 @@ Config.Player = {
 	WalkSpeed = 10,
 	SprintSpeed = 17,
 	CarryWalkSpeed = 6, -- speed while carrying something in both hands (the brass pot); no running
+	-- Crouch (C or Left Ctrl, right stick click, the CROUCH button on a phone; press again to stand)
+	CrouchSpeed = 5,
+	CrouchDropFraction = 0.375, -- the body sinks by this share of its hip height...
+	CrouchLegDegrees = 45, -- ...and the legs fold this far, which keeps the feet on the floor (change both together)
+	CrouchLeanDegrees = 14,
+	CrouchCameraDrop = 0.7, -- the view drops this much more than the body
+	CrouchSeconds = 0.18, -- time to get down or up
+	-- Somebody hiding is not a statue (Movement.luau, on every client): slow breathing, a nervous
+	-- shifting of the legs and arms, a faster shiver while her hand is searching the spot.
+	HideBreathDegrees = 2.4, -- how far the chest rises
+	HideBreathHz = 0.38, -- breaths a second
+	HideShiftDegrees = 5, -- the slow shifting of arms and legs
+	HideShiftHz = 0.3,
+	HideShiverDegrees = 1.3, -- the fast tremble
+	HideShiverHz = 9,
+	HideSearchShiverScale = 2.2, -- the tremble while she searches the spot (BreathSearch)
+	HideMotionSeconds = 0.5, -- fade in after hiding, out after leaving
 	StaminaSeconds = 5, -- how long you can sprint from full
 	StaminaRegenPerSecond = 0.6, -- fraction of seconds regained per second
 	ReviveWindowSeconds = 15, -- everyone dead: seconds left to press Revive before the night is lost
@@ -410,6 +471,17 @@ Config.Catch = {
 	StruggleTaps = 8, -- taps needed within StruggleSeconds to break free
 	GraceSeconds = 5, -- grab grace after spawn, revive, warning grab, or breaking free
 	LampStartGraceSeconds = 3, -- grab grace during the first seconds of holding the pooja lamp
+	-- Caught, as everybody sees it (PlayerService.down, Movement.luau): she lifts the player off
+	-- the floor, they hang and kick, she lets them fall. LiftStuds = 0 puts the body down at once.
+	LiftStuds = 1.6,
+	LiftSeconds = 0.3,
+	LiftTiltDegrees = 14, -- the body leans back in her grip
+	HangSeconds = 0.6,
+	DropSeconds = 0.32,
+	GaspVolume = 0.9, -- the gasp everyone near hears
+	KickDegrees = 26, -- the legs
+	KickHz = 5,
+	ArmsUpDegrees = 130, -- both hands go to the throat
 }
 
 -- PHONE TORCH (rechargeable battery) ------------------------------
@@ -505,6 +577,7 @@ Config.Ghost = {
 		},
 	},
 	SightRange = 38,
+	CrouchSightFactor = 0.65, -- a crouching player is seen from this share of the range
 	TorchSightRange = 55, -- players with the torch ON are seen from further away
 	CatchDistance = 4.2,
 	ExtractDistance = 14, -- hiding closer than this while chased = she saw you hide
@@ -555,7 +628,7 @@ Config.StoreShift = {
 -- with Always = true (find the key, the lamp oil) are in every night; the rest are drawn at random.
 Config.Routines = {
 	-- how many routines a night has, by number of players (1, 2, 3, 4+); never more than exist
-	PerRun = { 6, 7, 8, 9 },
+	PerRun = { 5, 6, 7, 8 }, -- (6, 7, 8, 9 until the kolam chore went, 2026-12-06)
 	HoldToleranceSeconds = 0.35, -- server allows this much network slack on every routine hold
 	GlowColor = Color3.fromRGB(255, 196, 64), -- the gold glow on her routines
 	DoneDelaySeconds = 3, -- after the last routine, wait this long before "the pooja room opens"
@@ -601,13 +674,6 @@ Config.Routines = {
 		LeaveHoldSeconds = 1,
 		MaskStuds = 36, -- her song covers the anklets for players this close to the radio
 	},
-	-- Draw the kolam (Hall, inside the front door): join the dots in the order shown.
-	Kolam = {
-		Dots = 5, -- how many dots the line joins
-		Spacing = 2, -- studs between the 3x3 dots
-		HoldSeconds = 0.8, -- kneel and draw to the next dot
-		PromptDistance = 4.5, -- from the standing character's middle (3 studs up) to the dot on the floor
-	},
 	-- Bring in the washing (Balcony): five clothes on the line under the sunshade; the wind will
 	-- turn and blow the storm's rain in on them.
 	Washing = {
@@ -618,6 +684,7 @@ Config.Routines = {
 		ThunderAfterMax = 60,
 		RainAfterThunder = 50, -- the thunder warns this long before the downpour
 		RainLastsSeconds = 150, -- the downpour covers her anklets while it lasts
+		DownpourRate = 380, -- particles a second of the downpour blown in under the sunshade (650 before)
 		SoakedHoldSeconds = 2.5, -- a soaked cloth must be wrung out first
 	},
 	-- Garland the photo (Balcony -> Paati's room): pick jasmine, string it to a steady beat, hang it.
@@ -808,6 +875,10 @@ Config.WorldScares = {
 		WaitSeconds = 25, -- you never looked: nothing happens
 		Delay = 0.35, -- you look a moment before she is there
 		ShowSeconds = 0.9,
+		-- a working mirror (Config.Mirrors.Entries): she stands behind you in the glass
+		BehindSeconds = 1.6, -- unless you turn away from the glass sooner
+		BehindStuds = 2.2, -- how far behind you
+		ShoulderStuds = 1.5, -- and to one side, so your own reflection does not cover her
 		StartDistance = 3.2, -- she leans in toward the glass while she shows
 		EndDistance = 2.4,
 		FaceScale = 1.15, -- bigger = her face fills more of the glass
@@ -854,7 +925,7 @@ Config.WorldScares = {
 		MirrorCues = { "DoorCreak", "WindowBang" }, MirrorVolumes = { 0.6, 0.45 }, -- something inside the beero
 	},
 	-- mirror glass parts in the map (see-through ones are skipped)
-	MirrorNames = { "Mirror", "SilveredGlass", "ExposedGlass", "SteelBeero_Mirror", "DressingTable_Mirror" },
+	MirrorNames = { "Mirror", "SilveredGlass", "ExposedGlass", "SteelBeero_Mirror", "DressingTable_Mirror", "SoapShelf_Mirror", "WashBasin_Mirror" },
 }
 
 -- GUIDED NIGHT 1 STORY (RoutineManager, Scares, Ghost, GameManager, TV, TVDisplay)
@@ -863,11 +934,13 @@ Config.WorldScares = {
 -- Early steps (until HuntAfterStep completes): she only stalks and appears, never hunting.
 Config.Story = {
 	Guided = true,
+	DateLine = "13 APRIL  ·  AMAVASAI", -- under the HUD clock: the night the story starts
 	ChannelName = "Nizhal TV",
 	ChannelTag = "NIZHAL",
 	SerialName = "Pudhu Veedu",
-	StepOrder = { "Key", "Milk", "Clock", "Kolam", "TVPicture", "Washing", "Garland", "Fuse", "Oil" },
-	CoreSteps = { "Key", "Milk", "Clock", "Kolam", "Washing", "Oil" }, -- 6 chores for solo
+	-- (The kolam chore was here, after the clock: the owner took it out on 2026-12-06.)
+	StepOrder = { "Key", "Milk", "Clock", "TVPicture", "Washing", "Garland", "Fuse", "Oil" },
+	CoreSteps = { "Key", "Milk", "Clock", "Washing", "Oil" }, -- 5 chores for solo
 	ExtraSteps = { "Garland", "TVPicture", "Fuse" }, -- added in StepOrder for 2, 3, 4+ players
 	HuntAfterStep = "Clock", -- she starts hunting after the clock door slams
 	StepAdvanceDelaySeconds = 1.6,
@@ -876,7 +949,7 @@ Config.Story = {
 	TVPlayerSpacing = 2.2,
 	SofaOffset = 3.4,
 	SofaFallbackDistance = 11.5,
-	BeatOrder = { "Arrival", "TV", "Key", "Milk", "Clock", "Kolam", "Washing", "Oil", "Lamp" },
+	BeatOrder = { "Arrival", "TV", "Key", "Milk", "Clock", "Washing", "Oil", "Lamp" },
 	Beats = {
 		Arrival = { Seconds = 1.5, Radius = 24, Cue = "KolusuSettle", Volume = 0.45 },
 		TV = { Seconds = 8, Cue = "TVStatic", FlickerRadius = 28, LightBrightness = 0.8, LightRange = 12 },
@@ -884,7 +957,6 @@ Config.Story = {
 		Milk = { Seconds = 4, DelaySeconds = 12, Cue = "KolusuSettle", WalkSeconds = 3.4, Far = 11, Close = 2.2, Speed = 0.85, Volume = 0.7 },
 		Clock = { Seconds = 1.5, Cue = "WindowBang", Doors = { "Door_Bedroom", "Door_Front", "Door_Kitchen" },
 			LeadSeconds = 0.75, SlamSeconds = 0.18, Volume = 0.9 },
-		Kolam = { Seconds = 2, Cue = "StepWet1", HoldSeconds = 16, Volume = 0.65, FloorOffset = 0.04, FlickerRadius = 16 },
 		Washing = { Seconds = 22, Cue = "StepWet1", Doors = { "Door_Balcony", "Door_StoreBalcony" }, OpenSeconds = 0.6, AjarDegrees = 60, FlickerRadius = 19,
 			MinDistance = 4.8, MaxDistance = 28, FallbackVolume = 0.66, FallbackSeconds = 1.2 },
 		Oil = { Seconds = 25, Cue = "Whisper", Mirror = "SteelBeero_Mirror", MapFallbackMirror = "Mirror",
@@ -907,7 +979,6 @@ Config.Story = {
 		Key = "Search the kitchen fridge.",
 		Milk = "Light the kitchen stove.",
 		Clock = "Set the hall clock. Check the wall beside it.",
-		Kolam = "Draw the kolam by the front door. Follow the gold numbers.",
 		TVPicture = "Return to the hall. Watch for the CRT picture to tear.",
 		Washing = "Bring in the balcony washing.",
 		Garland = "Pick jasmine on the balcony and garland Paati's photo in her bedroom.",
@@ -923,10 +994,13 @@ Config.Story = {
 -- Explorer: ReplicatedStorage -> Shared -> Config -> HuntRhythm.
 Config.HuntRhythm = {
 	Enabled = true,
-	WarnSeconds = 6, -- anklets running, lights flicker, a door creaks: time to get under the cot
-	HuntMinSeconds = 25, -- she stays at least this long (unless she is still busy, then she finishes first)
-	HuntMaxSeconds = 40, -- then she leaves as soon as she is not chasing, searching or grabbing
-	BusyExtraSeconds = 20, -- the longest she may stay past HuntMaxSeconds to finish a search or struggle
+	-- (2026-12-07: the playtesters found the hunts "annoying at points". They were 25-40 seconds of
+	-- waiting under the cot after every chore, plus up to 20 more: now about half that, with a second
+	-- more of warning.)
+	WarnSeconds = 7, -- anklets running, lights flicker, a door creaks: time to get under the cot
+	HuntMinSeconds = 14, -- she stays at least this long (unless she is still busy, then she finishes first)
+	HuntMaxSeconds = 24, -- then she leaves as soon as she is not chasing, searching or grabbing
+	BusyExtraSeconds = 12, -- the longest she may stay past HuntMaxSeconds to finish a search or struggle
 	FreeHuntFromPhase = 2, -- from Config.Phases[2] (10:00 PM) she also hunts during chores (never during a scare)
 	FirstHideText = "She's coming. Hide! Under the cot in the bedroom.",
 	HideText = "She's coming. Hide!",
@@ -991,12 +1065,12 @@ Config.TVFilm = {
 	TitleLine = "9:00 PM  ·  FLAT 404",
 	-- How long each shot lasts, as shares of Seconds. Title = the serial's name card.
 	ShotWeights = {
-		Title = 3, Key = 3, Milk = 5, Clock = 4, Kolam = 3, TVPicture = 2,
+		Title = 3, Key = 3, Milk = 5, Clock = 4, TVPicture = 2,
 		Washing = 5, Garland = 2, Fuse = 2, Oil = 2, Matchbox = 2, PoojaLamp = 4, Sofa = 7,
 	},
 	-- The words under each shot (a chore's number is put in front).
 	Captions = {
-		Key = "THE KEY", Milk = "THE MILK", Clock = "THE CLOCK", Kolam = "THE KOLAM", TVPicture = "THE TV",
+		Key = "THE KEY", Milk = "THE MILK", Clock = "THE CLOCK", TVPicture = "THE TV",
 		Washing = "THE WASHING", Garland = "THE GARLAND", Fuse = "THE FUSE", Oil = "THE OIL",
 		Matchbox = "THE MATCHES", PoojaLamp = "THE LAMP", Sofa = "",
 	},
@@ -1015,6 +1089,11 @@ Config.UI = {
 	PromptOutline = true, -- thin white outline on the thing whose prompt is showing
 	OutlineTransparency = 0.3,
 	OutlineMaxStuds = 24, -- bigger things (walls, whole rooms) get no outline
+	OutlinePropStuds = 1.2, -- an unseen prompt part outlines the Map.Dressing prop this close to its middle
+	-- a phone's RUN / CROUCH / TORCH buttons (TouchControls.luau), placed round the jump button
+	TouchButtonMin = 48, -- pixels: never smaller than a thumb needs
+	TouchButtonJumpShare = 0.72, -- their size as a share of the jump button's
+	TouchButtonGap = 10, -- pixels between them and the jump button
 }
 
 -- LAMP FINALE + MORNING REPORT (Modules/LampFinale, NightReport, LampBest; ClientModules/LampFinale, LampRing, LampFilm, MorningReport, FinaleUI)
@@ -1060,6 +1139,91 @@ Config.LampFinale = {
 	UIMinScale = 0.85, UIMaxScale = 1.3,
 	UIMinScaleShort = 0.72, ShortScreenHeight = 430, -- landscape phones: smaller card text, more rows on screen
 	BestStoreName = "Flat404LampBest", -- key "u_"..UserId, value {v=1, c=minutes, t=os.time()}; "_Studio" is appended in Studio
+}
+
+-- Things that happen by themselves at random times, for everyone in the flat (Modules/Hauntings.luau).
+-- They start once the TV serial is over and never call the ghost.
+Config.Haunt = {
+	Enabled = true,
+	FirstAfterSeconds = 40, -- after the serial ends
+	MinGap = 50, -- seconds between two hauntings
+	MaxGap = 120,
+	PhaseGapScale = { 1, 0.8, 0.6 }, -- the gap gets shorter at 10 PM and 11 PM
+	Weights = { DoorSlam = 3, Vessels = 2 },
+	Door = {
+		KeepClear = 5, -- never a door somebody stands at
+		HearDistance = 45, -- but one somebody is near enough to hear
+		OpenSeconds = 0.9, -- a shut door creaks open first...
+		HoldMin = 0.4,
+		HoldMax = 1.3,
+		SlamSeconds = 0.16, -- ...then slams
+		Volume = 0.9,
+		FlickerRadius = 14, -- tube lights this near the door stutter
+	},
+	Vessels = {
+		MaxPerNight = 3,
+		CountMin = 2,
+		CountMax = 3,
+		Prop = "SteelVesselRack", -- the Map.Dressing prop they fall from (the kitchen's east wall)
+		FallbackAt = Vector3.new(39.9, 0, -23.6), -- its place, if the prop is not in the place
+		Out = 1.5, -- studs out from the wall: clear of the rack's shelves
+		ShoveMin = 8, -- studs a second off the shelf: enough to clear the cooking platform below
+		ShoveMax = 13,
+		KeepClear = 3, -- not on somebody's head
+		HearDistance = 90,
+		Volume = 1,
+		SoundDelay = 0.28, -- seconds from the shove to the clatter
+		SettleSeconds = 7, -- then they are only clutter: anchored, walked through
+	},
+}
+
+-- The corridor's chappals (Modules/SetDressing.luau): every night each neighbour's pair lies on a
+-- random side of its door.
+Config.SetDressing = {
+	ChappalSideMin = 1.0, -- studs from the middle of the door
+	ChappalSideMax = 1.9,
+	ChappalDepthJitter = 0.3,
+	ChappalTurnDegrees = 28,
+}
+
+-- Working mirrors (ClientModules/Mirrors.luau): a ViewportFrame on the glass shows the room, the
+-- players and her, mirrored. An approximation that looks best from in front.
+Config.Mirrors = {
+	Enabled = true,
+	Entries = {
+		{ Model = "DressingTable", Glass = "DressingTable_Mirror", CornerRadius = 0.24 }, -- bedroom
+		{ Model = "SoapShelf", Glass = "SoapShelf_Mirror", CornerRadius = 0 }, -- bathroom
+		{ Model = "SteelBeero", Glass = "SteelBeero_Mirror", CornerRadius = 0 }, -- Paati's room: the story's mirror
+		{ Model = "WashBasin", Glass = "WashBasin_Mirror", CornerRadius = 0 }, -- dining room
+	},
+	Range = 26, -- studs of room copied into the mirror
+	ActiveDistance = 16, -- the camera must be this near, in front, with the glass on screen
+	ReleaseSeconds = 20,
+	UpdatesPerSecond = 30,
+	MaxParts = 180,
+	TouchMaxParts = 110, -- phones
+	PartsPerUpdate = 8,
+	GlassOffset = 0.02,
+	PixelsPerStud = 84,
+	TouchPixelsPerStud = 56,
+	Ambient = Color3.fromRGB(118, 123, 135),
+	LightColor = Color3.fromRGB(94, 101, 116),
+	Tint = Color3.new(0, 0, 0),
+	TintTransparency = 0.6, -- how see-through the black wash over the picture is (old glass)
+	VignetteTransparency = 0.84,
+	DiscoverySeconds = 1,
+	SourceWaitSeconds = 5,
+}
+
+-- The loading screen (ReplicatedFirst/Loading.client.luau). It has these as its own defaults, since
+-- it starts before this module arrives; what is here overrides them.
+Config.Loading = {
+	MinSeconds = 6, -- never gone sooner: the film is not a flash
+	MaxSeconds = 40, -- give up preloading and carry on
+	SkipAfterSeconds = 8,
+	SlideSeconds = 5.5,
+	FadeSeconds = 0.65,
+	CaptionCharsPerSecond = 34,
 }
 
 return Config

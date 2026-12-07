@@ -87,6 +87,45 @@ local function anchorOf(prompt: ProximityPrompt): Instance?
 	return nil
 end
 
+-- The furniture is Blender props in Map.Dressing; the block a prompt sits on is still there but
+-- unseen (tools/studio/dress-props.luau), so outlining the block shows nothing: the wall clock and
+-- the fridge had no outline. This finds the prop that stands where an unseen part is: the model
+-- whose box is nearest to the part's middle (within OutlinePropStuds), the smaller one on a tie.
+local propAt: { [BasePart]: Model | boolean } = setmetatable({}, { __mode = "k" }) :: any
+
+local function dressingProp(part: BasePart, maxSize: number): Model?
+	local known = propAt[part]
+	if known ~= nil then
+		return if typeof(known) == "Instance" and known.Parent then known else nil
+	end
+	local map = workspace:FindFirstChild("Map")
+	local dressing = map and map:FindFirstChild("Dressing")
+	local best: Model? = nil
+	local bestGap, bestVolume = uiCfg("OutlinePropStuds", 1.2), math.huge
+	for _, model in if dressing then dressing:GetChildren() else {} do
+		if model:IsA("Model") then
+			local frame, size = model:GetBoundingBox()
+			if size.Magnitude <= maxSize then
+				-- how far the part's middle is outside the model's box (0 = inside it)
+				local p = frame:PointToObjectSpace(part.Position)
+				local gap = Vector3.new(
+					math.max(math.abs(p.X) - size.X / 2, 0),
+					math.max(math.abs(p.Y) - size.Y / 2, 0),
+					math.max(math.abs(p.Z) - size.Z / 2, 0)
+				).Magnitude
+				local volume = size.X * size.Y * size.Z
+				if gap < bestGap - 0.01 or (math.abs(gap - bestGap) <= 0.01 and volume < bestVolume) then
+					best, bestGap, bestVolume = model, gap, volume
+				end
+			end
+		end
+	end
+	if dressing then
+		propAt[part] = best or false -- props do not move: look once (not before the map is there)
+	end
+	return best
+end
+
 -- What gets the white outline: a small model the part belongs to, else the part itself.
 -- Huge things (a whole wall, a room) and fully see-through trigger parts get none.
 local function outlineTarget(prompt: ProximityPrompt): Instance?
@@ -109,9 +148,10 @@ local function outlineTarget(prompt: ProximityPrompt): Instance?
 			return nil
 		end
 		if parent.Transparency >= 0.95 then
-			-- an unseen part dressed by a prop welded inside it (a door and its DoorSkin): outline the prop
+			-- an unseen part dressed by a prop welded inside it (a door and its DoorSkin), or by a
+			-- prop standing in its place in Map.Dressing (the clock, the fridge, the cot): outline that
 			local skin = parent:FindFirstChildWhichIsA("Model")
-			return skin
+			return skin or dressingProp(parent, maxSize)
 		end
 		return parent
 	elseif parent and parent:IsA("Model") then

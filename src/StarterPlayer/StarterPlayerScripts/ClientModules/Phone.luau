@@ -46,10 +46,17 @@ local function bindInputs()
 			setTorch(not torchOn())
 		end
 		return Enum.ContextActionResult.Sink
-	end, true, Enum.KeyCode.F, Enum.KeyCode.ButtonY)
-	ContextActionService:SetTitle("PhoneTorch", "Torch")
-	ContextActionService:SetPosition("PhoneTorch", UDim2.new(1, -110, 1, -190))
+	end, false, Enum.KeyCode.F, Enum.KeyCode.ButtonY) -- (the phone's TORCH button is TouchControls.luau's)
 
+end
+
+-- For the phone's own buttons (TouchControls.luau).
+function Phone.toggleTorch()
+	setTorch(not torchOn())
+end
+
+function Phone.isTorchOn(): boolean
+	return torchOn()
 end
 
 function Phone.init(hudModule: any)

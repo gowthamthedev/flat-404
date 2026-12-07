@@ -7738,6 +7738,7 @@ Config.Sounds = {
 	ClockChime = { id = 1842214068, gain = 3.24 }, -- the pendulum clock striking (stand-in: a tubular bell)
 	TapWater = { id = 9119949755, gain = 2.88 }, -- water running from the wash area tap into the brass pot
 	Splash = { id = 9113370153, gain = 5.69 }, -- a brass pot of water spilling on the floor
+	VesselFall = { id = 9117197803, gain = 0.89 }, -- steel vessels falling off the kitchen rack by themselves (Hauntings.luau)
 	StoveClick = { id = 9120193260, to = 1.6, gain = 1.53 }, -- the gas stove's knob clicks and the flame catches (routines: milk, cooker)
 	MilkBoilOver = { id = 9120500145, gain = 14.29 }, -- milk foaming over onto the hot stove, a loud hiss
 	CookerWhistle = { id = 9119627875, speed = 1.45, gain = 9.02 }, -- a pressure cooker whistle (stand-in: a steam whistle, sped up)
@@ -7847,6 +7848,10 @@ Config.Lights = {
 	OnColor = Color3.fromRGB(235, 245, 255),
 	OffColor = Color3.fromRGB(90, 90, 95),
 	ReducedPulseSeconds = 1.2, -- Reduce flashes: one slow dim-and-back per this many seconds
+	-- the corridor's tubes stutter by themselves (Lights.luau; how often is per phase, Config.Phases)
+	CorridorFlickerMinSeconds = 0.5,
+	CorridorFlickerMaxSeconds = 2.4,
+	CorridorDoubleChance = 0.35, -- a second tube joins in a moment later
 }
 
 -- DOORS (server Doors.luau). A door turns about the corner of its hinge edge on the side it swings
@@ -7874,6 +7879,7 @@ Config.Lobby = {
 	RoomCodeTTLSeconds = 3 * 60 * 60, -- how long another lobby server can find a room's code
 	ArrivalTimeoutSeconds = 30, -- game server: wait this long for the whole room before the countdown
 	WalkSpeed = 16,
+	LiftPromptDistance = 9, -- how close to a lift's call button its prompt shows
 	-- the lobby is third person (the game's StarterPlayer camera is locked first person)
 	CameraMinZoom = 4,
 	CameraMaxZoom = 18,
@@ -7887,6 +7893,41 @@ Config.Lobby = {
 	TubeRange = 24,
 	StreetLampBrightness = 2.5,
 	StreetLampRange = 44,
+}
+
+-- GETTING IN AND OUT OF A HIDING SPOT (server Hide.luau + BodyMove.luau; the legs: Movement.luau)
+-- The body walks to the spot's exit, ducks, and slides to its pose; the same backwards coming out.
+Config.HideMove = {
+	ApproachSpeed = 16, -- studs a second to the spot's exit
+	ApproachMaxSeconds = 0.4,
+	DuckHeight = 1.9, -- how high the root is over the floor when ducked (3 standing)
+	DuckLeanDegrees = 35,
+	SlideSeconds = 0.55, -- from ducked at the exit to lying in the spot
+	StepInSeconds = 0.35, -- the same for a spot you stand in (beero, curtain, behind the chest)
+	StandSeconds = 0.25, -- from ducked back up to standing, coming out
+}
+
+-- THE SCREEN GLITCH (ClientModules/Effects.luau): thin bars that tear across the screen in a scare.
+Config.Glitch = {
+	Proximity = false, -- true = the bars also flicker whenever she is within about 15 studs (the old way)
+	ProximityShake = 0.03, -- camera shake as she comes very near (0.06 before)
+	Bars = 5, -- how many at once (12 before)
+	MinWidth = 0.15, MaxWidth = 0.5, -- of the screen's width (0.35 - 1 before)
+	MinHeight = 0.003, MaxHeight = 0.012, -- of its height (0.01 - 0.05 before)
+	MinTransparency = 0.55, MaxTransparency = 0.85, -- (0.15 - 0.65 before)
+	-- the flash of a scare: how see-through its lit and dark frames are, and how long each lasts
+	FlashOn = 0.7, FlashOff = 0.9, -- (0.55 and 0.82 before)
+	FlashStepSeconds = 0.07, -- (0.045 before: 22 flashes a second)
+}
+
+-- REACH (Shared/Reach.luau; the server's prompt handlers and ClientModules/PromptReach.luau) ------
+-- A prompt works only with no wall of the flat between the player's head and the thing.
+Config.Reach = {
+	WallSlackStuds = 0.6, -- a wall hit this close to the thing itself is the thing standing against it
+	ServerExtraStuds = 4, -- the server allows this much past a prompt's distance, for lag
+	HeadHeight = 1.5, -- studs above the root, for a character with no Head part
+	ClientCheckSeconds = 0.15, -- how often this player's nearby prompts are tested
+	ClientMarginStuds = 3, -- prompts this far past their distance are tested already, so none pops up late
 }
 
 -- SHADERS (client post-processing, ClientModules/Shaders.luau) ------------
@@ -7926,6 +7967,7 @@ Config.Storm = {
 	DropletImage = "rbxasset://textures/particles/sparkles_main.dds",
 
 	GroundLevelY = -40, -- weather boxes below this belong to the lobby, the ones above to the flat
+	StreetY = -177.3, -- the street's height: tools/lobbymap.py GROUND (the building is 13 floors; it was -80)
 	NearViewDistance = 95, -- studs from the camera to a box: further away it is switched off
 	FarViewDistance = 170,
 	CheckSeconds = 0.5, -- how often the boxes are switched on and off
@@ -7936,10 +7978,12 @@ Config.Storm = {
 	StreakRotation = 90, -- the images' streaks run up; this turns them along the fall
 	-- Density = particles alive per 1000 cubic studs of a box; Size in studs (one particle of the
 	-- Near image carries 3-4 streaks, one of the Far image about 17).
-	Near = { Speed = 85, Size = 2.6, Density = 14, MaxRate = 700, Transparency = 0.42 },
-	Far = { Speed = 78, Size = 10, Density = 1.4, MaxRate = 420, Transparency = 0.46 },
-	Drip = { PerStud = 3, MaxRate = 280, Gravity = 80, Size = 1.3, Transparency = 0.38 }, -- drops off an edge
-	Splash = { PerArea = 0.3, MaxRate = 170, RingSize = 1.0, RingTransparency = 0.4, DropletSize = 0.1 },
+	-- (2026-12-06: all four cut by about 45% after playtesters found the rain too heavy:
+	-- Near 14/700, Far 1.4/420, Drip 3/280, Splash 0.3/170 before)
+	Near = { Speed = 85, Size = 2.6, Density = 8, MaxRate = 400, Transparency = 0.42 },
+	Far = { Speed = 78, Size = 10, Density = 0.8, MaxRate = 240, Transparency = 0.46 },
+	Drip = { PerStud = 1.7, MaxRate = 160, Gravity = 80, Size = 1.3, Transparency = 0.38 }, -- drops off an edge
+	Splash = { PerArea = 0.17, MaxRate = 95, RingSize = 1.0, RingTransparency = 0.4, DropletSize = 0.1 },
 	Mist = { PerVolume = 0.004, MinRate = 3, MaxRate = 16, Size = 8, Transparency = 0.93, Color = Color3.fromRGB(150, 160, 182) },
 	WetReflectance = 0.22, -- the rain-wet floor at the corridor's ends (Structure.WetFloor)
 	PuddleReflectance = 0.5,
@@ -8016,6 +8060,23 @@ Config.Player = {
 	WalkSpeed = 10,
 	SprintSpeed = 17,
 	CarryWalkSpeed = 6, -- speed while carrying something in both hands (the brass pot); no running
+	-- Crouch (C or Left Ctrl, right stick click, the CROUCH button on a phone; press again to stand)
+	CrouchSpeed = 5,
+	CrouchDropFraction = 0.375, -- the body sinks by this share of its hip height...
+	CrouchLegDegrees = 45, -- ...and the legs fold this far, which keeps the feet on the floor (change both together)
+	CrouchLeanDegrees = 14,
+	CrouchCameraDrop = 0.7, -- the view drops this much more than the body
+	CrouchSeconds = 0.18, -- time to get down or up
+	-- Somebody hiding is not a statue (Movement.luau, on every client): slow breathing, a nervous
+	-- shifting of the legs and arms, a faster shiver while her hand is searching the spot.
+	HideBreathDegrees = 2.4, -- how far the chest rises
+	HideBreathHz = 0.38, -- breaths a second
+	HideShiftDegrees = 5, -- the slow shifting of arms and legs
+	HideShiftHz = 0.3,
+	HideShiverDegrees = 1.3, -- the fast tremble
+	HideShiverHz = 9,
+	HideSearchShiverScale = 2.2, -- the tremble while she searches the spot (BreathSearch)
+	HideMotionSeconds = 0.5, -- fade in after hiding, out after leaving
 	StaminaSeconds = 5, -- how long you can sprint from full
 	StaminaRegenPerSecond = 0.6, -- fraction of seconds regained per second
 	ReviveWindowSeconds = 15, -- everyone dead: seconds left to press Revive before the night is lost
@@ -8063,6 +8124,17 @@ Config.Catch = {
 	StruggleTaps = 8, -- taps needed within StruggleSeconds to break free
 	GraceSeconds = 5, -- grab grace after spawn, revive, warning grab, or breaking free
 	LampStartGraceSeconds = 3, -- grab grace during the first seconds of holding the pooja lamp
+	-- Caught, as everybody sees it (PlayerService.down, Movement.luau): she lifts the player off
+	-- the floor, they hang and kick, she lets them fall. LiftStuds = 0 puts the body down at once.
+	LiftStuds = 1.6,
+	LiftSeconds = 0.3,
+	LiftTiltDegrees = 14, -- the body leans back in her grip
+	HangSeconds = 0.6,
+	DropSeconds = 0.32,
+	GaspVolume = 0.9, -- the gasp everyone near hears
+	KickDegrees = 26, -- the legs
+	KickHz = 5,
+	ArmsUpDegrees = 130, -- both hands go to the throat
 }
 
 -- PHONE TORCH (rechargeable battery) ------------------------------
@@ -8158,6 +8230,7 @@ Config.Ghost = {
 		},
 	},
 	SightRange = 38,
+	CrouchSightFactor = 0.65, -- a crouching player is seen from this share of the range
 	TorchSightRange = 55, -- players with the torch ON are seen from further away
 	CatchDistance = 4.2,
 	ExtractDistance = 14, -- hiding closer than this while chased = she saw you hide
@@ -8208,7 +8281,7 @@ Config.StoreShift = {
 -- with Always = true (find the key, the lamp oil) are in every night; the rest are drawn at random.
 Config.Routines = {
 	-- how many routines a night has, by number of players (1, 2, 3, 4+); never more than exist
-	PerRun = { 6, 7, 8, 9 },
+	PerRun = { 5, 6, 7, 8 }, -- (6, 7, 8, 9 until the kolam chore went, 2026-12-06)
 	HoldToleranceSeconds = 0.35, -- server allows this much network slack on every routine hold
 	GlowColor = Color3.fromRGB(255, 196, 64), -- the gold glow on her routines
 	DoneDelaySeconds = 3, -- after the last routine, wait this long before "the pooja room opens"
@@ -8254,13 +8327,6 @@ Config.Routines = {
 		LeaveHoldSeconds = 1,
 		MaskStuds = 36, -- her song covers the anklets for players this close to the radio
 	},
-	-- Draw the kolam (Hall, inside the front door): join the dots in the order shown.
-	Kolam = {
-		Dots = 5, -- how many dots the line joins
-		Spacing = 2, -- studs between the 3x3 dots
-		HoldSeconds = 0.8, -- kneel and draw to the next dot
-		PromptDistance = 4.5, -- from the standing character's middle (3 studs up) to the dot on the floor
-	},
 	-- Bring in the washing (Balcony): five clothes on the line under the sunshade; the wind will
 	-- turn and blow the storm's rain in on them.
 	Washing = {
@@ -8271,6 +8337,7 @@ Config.Routines = {
 		ThunderAfterMax = 60,
 		RainAfterThunder = 50, -- the thunder warns this long before the downpour
 		RainLastsSeconds = 150, -- the downpour covers her anklets while it lasts
+		DownpourRate = 380, -- particles a second of the downpour blown in under the sunshade (650 before)
 		SoakedHoldSeconds = 2.5, -- a soaked cloth must be wrung out first
 	},
 	-- Garland the photo (Balcony -> Paati's room): pick jasmine, string it to a steady beat, hang it.
@@ -8461,6 +8528,10 @@ Config.WorldScares = {
 		WaitSeconds = 25, -- you never looked: nothing happens
 		Delay = 0.35, -- you look a moment before she is there
 		ShowSeconds = 0.9,
+		-- a working mirror (Config.Mirrors.Entries): she stands behind you in the glass
+		BehindSeconds = 1.6, -- unless you turn away from the glass sooner
+		BehindStuds = 2.2, -- how far behind you
+		ShoulderStuds = 1.5, -- and to one side, so your own reflection does not cover her
 		StartDistance = 3.2, -- she leans in toward the glass while she shows
 		EndDistance = 2.4,
 		FaceScale = 1.15, -- bigger = her face fills more of the glass
@@ -8507,7 +8578,7 @@ Config.WorldScares = {
 		MirrorCues = { "DoorCreak", "WindowBang" }, MirrorVolumes = { 0.6, 0.45 }, -- something inside the beero
 	},
 	-- mirror glass parts in the map (see-through ones are skipped)
-	MirrorNames = { "Mirror", "SilveredGlass", "ExposedGlass", "SteelBeero_Mirror", "DressingTable_Mirror" },
+	MirrorNames = { "Mirror", "SilveredGlass", "ExposedGlass", "SteelBeero_Mirror", "DressingTable_Mirror", "SoapShelf_Mirror", "WashBasin_Mirror" },
 }
 
 -- GUIDED NIGHT 1 STORY (RoutineManager, Scares, Ghost, GameManager, TV, TVDisplay)
@@ -8516,11 +8587,13 @@ Config.WorldScares = {
 -- Early steps (until HuntAfterStep completes): she only stalks and appears, never hunting.
 Config.Story = {
 	Guided = true,
+	DateLine = "13 APRIL  ·  AMAVASAI", -- under the HUD clock: the night the story starts
 	ChannelName = "Nizhal TV",
 	ChannelTag = "NIZHAL",
 	SerialName = "Pudhu Veedu",
-	StepOrder = { "Key", "Milk", "Clock", "Kolam", "TVPicture", "Washing", "Garland", "Fuse", "Oil" },
-	CoreSteps = { "Key", "Milk", "Clock", "Kolam", "Washing", "Oil" }, -- 6 chores for solo
+	-- (The kolam chore was here, after the clock: the owner took it out on 2026-12-06.)
+	StepOrder = { "Key", "Milk", "Clock", "TVPicture", "Washing", "Garland", "Fuse", "Oil" },
+	CoreSteps = { "Key", "Milk", "Clock", "Washing", "Oil" }, -- 5 chores for solo
 	ExtraSteps = { "Garland", "TVPicture", "Fuse" }, -- added in StepOrder for 2, 3, 4+ players
 	HuntAfterStep = "Clock", -- she starts hunting after the clock door slams
 	StepAdvanceDelaySeconds = 1.6,
@@ -8529,7 +8602,7 @@ Config.Story = {
 	TVPlayerSpacing = 2.2,
 	SofaOffset = 3.4,
 	SofaFallbackDistance = 11.5,
-	BeatOrder = { "Arrival", "TV", "Key", "Milk", "Clock", "Kolam", "Washing", "Oil", "Lamp" },
+	BeatOrder = { "Arrival", "TV", "Key", "Milk", "Clock", "Washing", "Oil", "Lamp" },
 	Beats = {
 		Arrival = { Seconds = 1.5, Radius = 24, Cue = "KolusuSettle", Volume = 0.45 },
 		TV = { Seconds = 8, Cue = "TVStatic", FlickerRadius = 28, LightBrightness = 0.8, LightRange = 12 },
@@ -8537,7 +8610,6 @@ Config.Story = {
 		Milk = { Seconds = 4, DelaySeconds = 12, Cue = "KolusuSettle", WalkSeconds = 3.4, Far = 11, Close = 2.2, Speed = 0.85, Volume = 0.7 },
 		Clock = { Seconds = 1.5, Cue = "WindowBang", Doors = { "Door_Bedroom", "Door_Front", "Door_Kitchen" },
 			LeadSeconds = 0.75, SlamSeconds = 0.18, Volume = 0.9 },
-		Kolam = { Seconds = 2, Cue = "StepWet1", HoldSeconds = 16, Volume = 0.65, FloorOffset = 0.04, FlickerRadius = 16 },
 		Washing = { Seconds = 22, Cue = "StepWet1", Doors = { "Door_Balcony", "Door_StoreBalcony" }, OpenSeconds = 0.6, AjarDegrees = 60, FlickerRadius = 19,
 			MinDistance = 4.8, MaxDistance = 28, FallbackVolume = 0.66, FallbackSeconds = 1.2 },
 		Oil = { Seconds = 25, Cue = "Whisper", Mirror = "SteelBeero_Mirror", MapFallbackMirror = "Mirror",
@@ -8560,7 +8632,6 @@ Config.Story = {
 		Key = "Search the kitchen fridge.",
 		Milk = "Light the kitchen stove.",
 		Clock = "Set the hall clock. Check the wall beside it.",
-		Kolam = "Draw the kolam by the front door. Follow the gold numbers.",
 		TVPicture = "Return to the hall. Watch for the CRT picture to tear.",
 		Washing = "Bring in the balcony washing.",
 		Garland = "Pick jasmine on the balcony and garland Paati's photo in her bedroom.",
@@ -8576,10 +8647,13 @@ Config.Story = {
 -- Explorer: ReplicatedStorage -> Shared -> Config -> HuntRhythm.
 Config.HuntRhythm = {
 	Enabled = true,
-	WarnSeconds = 6, -- anklets running, lights flicker, a door creaks: time to get under the cot
-	HuntMinSeconds = 25, -- she stays at least this long (unless she is still busy, then she finishes first)
-	HuntMaxSeconds = 40, -- then she leaves as soon as she is not chasing, searching or grabbing
-	BusyExtraSeconds = 20, -- the longest she may stay past HuntMaxSeconds to finish a search or struggle
+	-- (2026-12-07: the playtesters found the hunts "annoying at points". They were 25-40 seconds of
+	-- waiting under the cot after every chore, plus up to 20 more: now about half that, with a second
+	-- more of warning.)
+	WarnSeconds = 7, -- anklets running, lights flicker, a door creaks: time to get under the cot
+	HuntMinSeconds = 14, -- she stays at least this long (unless she is still busy, then she finishes first)
+	HuntMaxSeconds = 24, -- then she leaves as soon as she is not chasing, searching or grabbing
+	BusyExtraSeconds = 12, -- the longest she may stay past HuntMaxSeconds to finish a search or struggle
 	FreeHuntFromPhase = 2, -- from Config.Phases[2] (10:00 PM) she also hunts during chores (never during a scare)
 	FirstHideText = "She's coming. Hide! Under the cot in the bedroom.",
 	HideText = "She's coming. Hide!",
@@ -8644,12 +8718,12 @@ Config.TVFilm = {
 	TitleLine = "9:00 PM  ·  FLAT 404",
 	-- How long each shot lasts, as shares of Seconds. Title = the serial's name card.
 	ShotWeights = {
-		Title = 3, Key = 3, Milk = 5, Clock = 4, Kolam = 3, TVPicture = 2,
+		Title = 3, Key = 3, Milk = 5, Clock = 4, TVPicture = 2,
 		Washing = 5, Garland = 2, Fuse = 2, Oil = 2, Matchbox = 2, PoojaLamp = 4, Sofa = 7,
 	},
 	-- The words under each shot (a chore's number is put in front).
 	Captions = {
-		Key = "THE KEY", Milk = "THE MILK", Clock = "THE CLOCK", Kolam = "THE KOLAM", TVPicture = "THE TV",
+		Key = "THE KEY", Milk = "THE MILK", Clock = "THE CLOCK", TVPicture = "THE TV",
 		Washing = "THE WASHING", Garland = "THE GARLAND", Fuse = "THE FUSE", Oil = "THE OIL",
 		Matchbox = "THE MATCHES", PoojaLamp = "THE LAMP", Sofa = "",
 	},
@@ -8668,6 +8742,11 @@ Config.UI = {
 	PromptOutline = true, -- thin white outline on the thing whose prompt is showing
 	OutlineTransparency = 0.3,
 	OutlineMaxStuds = 24, -- bigger things (walls, whole rooms) get no outline
+	OutlinePropStuds = 1.2, -- an unseen prompt part outlines the Map.Dressing prop this close to its middle
+	-- a phone's RUN / CROUCH / TORCH buttons (TouchControls.luau), placed round the jump button
+	TouchButtonMin = 48, -- pixels: never smaller than a thumb needs
+	TouchButtonJumpShare = 0.72, -- their size as a share of the jump button's
+	TouchButtonGap = 10, -- pixels between them and the jump button
 }
 
 -- LAMP FINALE + MORNING REPORT (Modules/LampFinale, NightReport, LampBest; ClientModules/LampFinale, LampRing, LampFilm, MorningReport, FinaleUI)
@@ -8715,6 +8794,91 @@ Config.LampFinale = {
 	BestStoreName = "Flat404LampBest", -- key "u_"..UserId, value {v=1, c=minutes, t=os.time()}; "_Studio" is appended in Studio
 }
 
+-- Things that happen by themselves at random times, for everyone in the flat (Modules/Hauntings.luau).
+-- They start once the TV serial is over and never call the ghost.
+Config.Haunt = {
+	Enabled = true,
+	FirstAfterSeconds = 40, -- after the serial ends
+	MinGap = 50, -- seconds between two hauntings
+	MaxGap = 120,
+	PhaseGapScale = { 1, 0.8, 0.6 }, -- the gap gets shorter at 10 PM and 11 PM
+	Weights = { DoorSlam = 3, Vessels = 2 },
+	Door = {
+		KeepClear = 5, -- never a door somebody stands at
+		HearDistance = 45, -- but one somebody is near enough to hear
+		OpenSeconds = 0.9, -- a shut door creaks open first...
+		HoldMin = 0.4,
+		HoldMax = 1.3,
+		SlamSeconds = 0.16, -- ...then slams
+		Volume = 0.9,
+		FlickerRadius = 14, -- tube lights this near the door stutter
+	},
+	Vessels = {
+		MaxPerNight = 3,
+		CountMin = 2,
+		CountMax = 3,
+		Prop = "SteelVesselRack", -- the Map.Dressing prop they fall from (the kitchen's east wall)
+		FallbackAt = Vector3.new(39.9, 0, -23.6), -- its place, if the prop is not in the place
+		Out = 1.5, -- studs out from the wall: clear of the rack's shelves
+		ShoveMin = 8, -- studs a second off the shelf: enough to clear the cooking platform below
+		ShoveMax = 13,
+		KeepClear = 3, -- not on somebody's head
+		HearDistance = 90,
+		Volume = 1,
+		SoundDelay = 0.28, -- seconds from the shove to the clatter
+		SettleSeconds = 7, -- then they are only clutter: anchored, walked through
+	},
+}
+
+-- The corridor's chappals (Modules/SetDressing.luau): every night each neighbour's pair lies on a
+-- random side of its door.
+Config.SetDressing = {
+	ChappalSideMin = 1.0, -- studs from the middle of the door
+	ChappalSideMax = 1.9,
+	ChappalDepthJitter = 0.3,
+	ChappalTurnDegrees = 28,
+}
+
+-- Working mirrors (ClientModules/Mirrors.luau): a ViewportFrame on the glass shows the room, the
+-- players and her, mirrored. An approximation that looks best from in front.
+Config.Mirrors = {
+	Enabled = true,
+	Entries = {
+		{ Model = "DressingTable", Glass = "DressingTable_Mirror", CornerRadius = 0.24 }, -- bedroom
+		{ Model = "SoapShelf", Glass = "SoapShelf_Mirror", CornerRadius = 0 }, -- bathroom
+		{ Model = "SteelBeero", Glass = "SteelBeero_Mirror", CornerRadius = 0 }, -- Paati's room: the story's mirror
+		{ Model = "WashBasin", Glass = "WashBasin_Mirror", CornerRadius = 0 }, -- dining room
+	},
+	Range = 26, -- studs of room copied into the mirror
+	ActiveDistance = 16, -- the camera must be this near, in front, with the glass on screen
+	ReleaseSeconds = 20,
+	UpdatesPerSecond = 30,
+	MaxParts = 180,
+	TouchMaxParts = 110, -- phones
+	PartsPerUpdate = 8,
+	GlassOffset = 0.02,
+	PixelsPerStud = 84,
+	TouchPixelsPerStud = 56,
+	Ambient = Color3.fromRGB(118, 123, 135),
+	LightColor = Color3.fromRGB(94, 101, 116),
+	Tint = Color3.new(0, 0, 0),
+	TintTransparency = 0.6, -- how see-through the black wash over the picture is (old glass)
+	VignetteTransparency = 0.84,
+	DiscoverySeconds = 1,
+	SourceWaitSeconds = 5,
+}
+
+-- The loading screen (ReplicatedFirst/Loading.client.luau). It has these as its own defaults, since
+-- it starts before this module arrives; what is here overrides them.
+Config.Loading = {
+	MinSeconds = 6, -- never gone sooner: the film is not a flash
+	MaxSeconds = 40, -- give up preloading and carry on
+	SkipAfterSeconds = 8,
+	SlideSeconds = 5.5,
+	FadeSeconds = 0.65,
+	CaptionCharsPerSecond = 34,
+}
+
 return Config
 ]]></ProtectedString>
         </Properties>
@@ -8742,6 +8906,186 @@ return {
         </Properties>
       </Item>
       <Item class="ModuleScript" referent="RBX000001B5">
+        <Properties>
+          <string name="Name">Reach</string>
+          <ProtectedString name="Source"><![CDATA[-- Reach: can this character use that thing from where it stands?
+--
+-- ProximityPrompts only measure distance, so a prompt 7 studs off works straight through a wall:
+-- the owner's friends hid under the bedroom cot from the corridor (and so got into the flat without
+-- the front door), and got "Light the lamp" from the balcony through the pooja room's wall
+-- (playtest, 2026-12-06). RequiresLineOfSight is no answer here: it casts at everything, and most
+-- prompt parts sit inside or behind furniture blocks.
+--
+-- The rule: near enough, and no part of Map.Structure (walls, floors, ceilings, window glass,
+-- grilles, the unseen barriers) or of Map.Doors (a shut door: the hall curtain was reachable from
+-- the corridor through the closed front door) between the character's head and the nearest point of
+-- the thing. Furniture never blocks. An open doorway or arch is not a wall: reaching through works.
+-- A lattice does not stop a thin line, so a prompt can also name the one room it is used from
+-- (attribute ReachRoom = "Pooja" on the lamp's prompt: the study's jaali looks straight at it).
+--
+-- Used on both sides with the same maths:
+--   * the server calls Reach.allowed(player, prompt) at the top of every prompt's Triggered
+--     handler (Hide, Items, Doors, GameManager, RoutineManager): this is the check that counts
+--   * the client (ClientModules/PromptReach.luau) switches off, for this player only, the prompts
+--     it cannot reach, so they are not shown and do not take the E key from a prompt that is
+--     really in the room
+-- Tunables: Config.Reach.
+
+local Config = require(script.Parent:WaitForChild("Config"))
+
+local Reach = {}
+
+local function tune(key: string, default: number): number
+	local t = (Config :: any).Reach
+	if typeof(t) == "table" and typeof(t[key]) == "number" then
+		return t[key]
+	end
+	return default
+end
+
+local params: RaycastParams? = nil
+local paramsFor: Instance? = nil
+
+-- Only the flat's own structure and doors stop a reach (the lobby's is Map.Lobby.Structure: not this).
+local function wallParams(): RaycastParams?
+	local map = workspace:FindFirstChild("Map")
+	local structure = map and map:FindFirstChild("Structure")
+	if not structure then
+		return nil
+	end
+	if not params or paramsFor ~= structure then
+		local p = RaycastParams.new()
+		p.FilterType = Enum.RaycastFilterType.Include
+		p.FilterDescendantsInstances = { structure, map:FindFirstChild("Doors") :: Instance }
+		p.RespectCanCollide = false
+		params, paramsFor = p, structure
+	end
+	return params
+end
+
+-- Is this point over the floor of the room? (Map.Structure.Floor_<room>, its footprint.)
+function Reach.inRoom(position: Vector3, room: string): boolean
+	local map = workspace:FindFirstChild("Map")
+	local structure = map and map:FindFirstChild("Structure")
+	local floor = structure and structure:FindFirstChild("Floor_" .. room)
+	if not floor or not floor:IsA("BasePart") then
+		return true -- no such floor in this map: the rule cannot be applied, so it does not block
+	end
+	local o = floor.CFrame:PointToObjectSpace(position)
+	return math.abs(o.X) <= floor.Size.X / 2 and math.abs(o.Z) <= floor.Size.Z / 2
+end
+
+-- The room a prompt must be used from, if it names one, and whether the character is in it.
+function Reach.inPromptRoom(character: Model?, prompt: ProximityPrompt): boolean
+	local room = prompt:GetAttribute("ReachRoom")
+	if typeof(room) ~= "string" or room == "" then
+		return true
+	end
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	return root ~= nil and root:IsA("BasePart") and Reach.inRoom(root.Position, room)
+end
+
+-- The point of the part's box nearest to `from`.
+function Reach.closestPoint(part: BasePart, from: Vector3): Vector3
+	local o = part.CFrame:PointToObjectSpace(from)
+	local h = part.Size / 2
+	return part.CFrame:PointToWorldSpace(
+		Vector3.new(math.clamp(o.X, -h.X, h.X), math.clamp(o.Y, -h.Y, h.Y), math.clamp(o.Z, -h.Z, h.Z))
+	)
+end
+
+-- Where a character reaches from: its head (so a crouching or lying player reaches from there).
+function Reach.origin(character: Model?): Vector3?
+	if not character then
+		return nil
+	end
+	local head = character:FindFirstChild("Head")
+	if head and head:IsA("BasePart") then
+		return head.Position
+	end
+	local root = character:FindFirstChild("HumanoidRootPart")
+	if root and root:IsA("BasePart") then
+		return root.Position + Vector3.new(0, tune("HeadHeight", 1.5), 0)
+	end
+	return nil
+end
+
+-- Does the structure stop a straight line from `from` to `to`? A hit right at `to` does not
+-- count (things stand against walls and on floors), nor does a hit on the thing itself (a door).
+local function stopped(from: Vector3, to: Vector3, part: BasePart, filter: RaycastParams): boolean
+	local step = to - from
+	if step.Magnitude < 0.05 then
+		return false
+	end
+	local hit = workspace:Raycast(from, step, filter)
+	if not hit then
+		return false
+	end
+	if hit.Instance == part or hit.Instance:IsDescendantOf(part) or part:IsDescendantOf(hit.Instance) then
+		return false
+	end
+	return (hit.Position - to).Magnitude > tune("WallSlackStuds", 0.6)
+end
+
+-- Is a wall between `from` and the part? Two lines are tried, to the nearest point of the part and
+-- to its middle, and one clear line is enough: beside a doorway the nearest edge of a door is
+-- often just behind the frame while its middle is in plain view. A whole wall stops both.
+function Reach.wallBetween(from: Vector3, part: BasePart): boolean
+	local filter = wallParams()
+	if not filter then
+		return false
+	end
+	local near = Reach.closestPoint(part, from)
+	if not stopped(from, near, part, filter) then
+		return false
+	end
+	local middle = part.Position
+	if (middle - near).Magnitude > 0.5 and not stopped(from, middle, part, filter) then
+		return false
+	end
+	return true
+end
+
+-- Near enough (to the nearest point of the part) and no wall between.
+function Reach.canUse(character: Model?, part: BasePart, maxDistance: number): boolean
+	local from = Reach.origin(character)
+	if not from then
+		return false
+	end
+	if (Reach.closestPoint(part, from) - from).Magnitude > maxDistance then
+		return false
+	end
+	return not Reach.wallBetween(from, part)
+end
+
+-- The part a prompt belongs to (its parent, or its attachment's parent).
+function Reach.partOf(prompt: ProximityPrompt): BasePart?
+	local parent = prompt.Parent
+	if parent and parent:IsA("Attachment") then
+		parent = parent.Parent
+	end
+	return if parent and parent:IsA("BasePart") then parent else nil
+end
+
+-- SERVER: may this player use this prompt now? `distance` = the prompt's real reach when the
+-- caller knows it (the client may have set its own copy's to 0). A little extra for lag.
+function Reach.allowed(player: Player, prompt: ProximityPrompt, distance: number?): boolean
+	local part = Reach.partOf(prompt)
+	if not part then
+		return true -- nothing to measure to: the caller's own checks decide
+	end
+	if not Reach.inPromptRoom(player.Character, prompt) then
+		return false
+	end
+	local reach = (distance or prompt.MaxActivationDistance) + tune("ServerExtraStuds", 4)
+	return Reach.canUse(player.Character, part, reach)
+end
+
+return Reach
+]]></ProtectedString>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="RBX000001B6">
         <Properties>
           <string name="Name">SoundLoudness</string>
           <ProtectedString name="Source"><![CDATA[-- SoundLoudness: how loud each audio asset is, measured in Studio on 2026-12-06 (an AudioAnalyzer
@@ -9012,7 +9356,7 @@ return SoundLoudness
 ]]></ProtectedString>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="RBX000001B6">
+      <Item class="ModuleScript" referent="RBX000001B7">
         <Properties>
           <string name="Name">SoundUtil</string>
           <ProtectedString name="Source"><![CDATA[-- SoundUtil: tiny helper so every script makes sounds the same way.
@@ -9188,7 +9532,7 @@ return SoundUtil
 ]]></ProtectedString>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="RBX000001B7">
+      <Item class="ModuleScript" referent="RBX000001B8">
         <Properties>
           <string name="Name">StormClock</string>
           <ProtectedString name="Source"><![CDATA[-- StormClock: when lightning strikes. Server and clients can both ask.
@@ -9259,11 +9603,11 @@ return StormClock
       </Item>
     </Item>
   </Item>
-  <Item class="ServerScriptService" referent="RBX000001B8">
+  <Item class="ServerScriptService" referent="RBX000001B9">
     <Properties>
       <string name="Name">ServerScriptService</string>
     </Properties>
-    <Item class="Script" referent="RBX000001B9">
+    <Item class="Script" referent="RBX000001BA">
       <Properties>
         <string name="Name">Main</string>
         <ProtectedString name="Source"><![CDATA[-- Server entry point. All the real logic lives in the Modules folder.
@@ -9274,8 +9618,9 @@ if mode == "Lobby" then
 	require(Modules:WaitForChild("Lobby")).start()
 else
 	require(Modules:WaitForChild("GameManager")).start()
-	-- Lamp finale + morning report (optional: if a module is missing or fails, the night runs exactly as before)
-	for _, name in { "NightReport", "LampFinale" } do
+	-- Lamp finale + morning report, the hauntings (doors that slam, vessels that fall) and the
+	-- corridor's set dressing (optional: if a module is missing or fails, the night runs exactly as before)
+	for _, name in { "NightReport", "LampFinale", "Hauntings", "SetDressing" } do
 		local module = Modules:FindFirstChild(name)
 		if module then
 			local ok, err = pcall(function()
@@ -9291,11 +9636,11 @@ end
         <bool name="Disabled">false</bool>
       </Properties>
     </Item>
-    <Item class="Folder" referent="RBX000001BA">
+    <Item class="Folder" referent="RBX000001BB">
       <Properties>
         <string name="Name">Modules</string>
       </Properties>
-      <Item class="ModuleScript" referent="RBX000001BB">
+      <Item class="ModuleScript" referent="RBX000001BC">
         <Properties>
           <string name="Name">Admin</string>
           <ProtectedString name="Source"><![CDATA[-- Admin: developer testing commands (server-side).
@@ -9515,7 +9860,96 @@ return Admin
 ]]></ProtectedString>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="RBX000001BC">
+      <Item class="ModuleScript" referent="RBX000001BD">
+        <Properties>
+          <string name="Name">BodyMove</string>
+          <ProtectedString name="Source"><![CDATA[-- BodyMove: a player's anchored body is carried through a few poses, for everyone to see.
+--
+-- Hiding and being caught used to be one teleport each: the body was simply somewhere else, lying
+-- down. The playtesters asked for both to be seen happening ("crouching into the bed", "when the
+-- ghost catches someone it should be visible for the other players", 2026-12-07). The server tweens
+-- the anchored HumanoidRootPart from pose to pose (TweenService: no loop of ours runs), which every
+-- client sees; the limbs' own motion is added on each client by Movement.luau from the attributes
+-- the callers set.
+--
+-- One move per player at a time: a new one, or BodyMove.cancel, stops the one that is running, and
+-- a stopped move never runs its `done`. Used by Hide.luau (in and out of a hiding spot) and
+-- PlayerService.luau (caught: lifted, then dropped).
+
+local Players = game:GetService("Players")
+local TweenService = game:GetService("TweenService")
+
+local BodyMove = {}
+
+export type Step = { cf: CFrame, seconds: number, style: Enum.EasingStyle?, direction: Enum.EasingDirection?, hold: number? }
+
+local token: { [Player]: number } = {}
+local running: { [Player]: Tween } = {}
+
+function BodyMove.cancel(player: Player)
+	token[player] = (token[player] or 0) + 1
+	local tween = running[player]
+	if tween then
+		running[player] = nil
+		tween:Cancel()
+	end
+end
+
+function BodyMove.isMoving(player: Player): boolean
+	return running[player] ~= nil
+end
+
+-- Carry `root` through `steps` in order (`hold` = seconds to stay at a step's pose before the
+-- next), then call `done`. The root must be anchored and is left anchored.
+function BodyMove.run(player: Player, root: BasePart, steps: { Step }, done: (() -> ())?)
+	BodyMove.cancel(player)
+	local mine = token[player]
+	local index = 0
+	local function nextStep()
+		if token[player] ~= mine or not root.Parent then
+			return
+		end
+		index += 1
+		local step = steps[index]
+		if not step then
+			running[player] = nil
+			if done then
+				done()
+			end
+			return
+		end
+		local info = TweenInfo.new(
+			math.max(step.seconds, 0.03),
+			step.style or Enum.EasingStyle.Sine,
+			step.direction or Enum.EasingDirection.InOut
+		)
+		local tween = TweenService:Create(root, info, { CFrame = step.cf })
+		running[player] = tween
+		tween.Completed:Once(function(state)
+			if state ~= Enum.PlaybackState.Completed or token[player] ~= mine then
+				return
+			end
+			if step.hold and step.hold > 0 then
+				task.delay(step.hold, nextStep)
+			else
+				nextStep()
+			end
+		end)
+		tween:Play()
+	end
+	nextStep()
+end
+
+Players.PlayerRemoving:Connect(function(player)
+	BodyMove.cancel(player)
+	token[player] = nil
+end)
+
+return BodyMove
+]]></ProtectedString>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="RBX000001BE">
         <Properties>
           <string name="Name">Doors</string>
           <ProtectedString name="Source"><![CDATA[-- Doors: every Part inside Map.Doors becomes a hinged door with an E prompt.
@@ -9531,6 +9965,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local SoundUtil = require(Shared:WaitForChild("SoundUtil"))
+local Reach = require(Shared:WaitForChild("Reach"))
 local State = require(script.Parent:WaitForChild("State"))
 local Noise = require(script.Parent:WaitForChild("Noise"))
 
@@ -9738,6 +10173,9 @@ function Doors.init(map: Instance)
 			if player:GetAttribute("Downed") or player:GetAttribute("Hidden") then
 				return
 			end
+			if not Reach.allowed(player, prompt) then
+				return -- a door is opened from its doorway, not through the wall beside it
+			end
 			if door.locked then
 				local ok, reason = false, nil
 				if door.unlockCheck then
@@ -9760,7 +10198,7 @@ return Doors
 ]]></ProtectedString>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="RBX000001BD">
+      <Item class="ModuleScript" referent="RBX000001BF">
         <Properties>
           <string name="Name">GameManager</string>
           <ProtectedString name="Source"><![CDATA[-- GameManager: runs the nights (only in a game server; a lobby server runs Lobby.luau instead,
@@ -9785,6 +10223,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local SoundUtil = require(Shared:WaitForChild("SoundUtil"))
+local Reach = require(Shared:WaitForChild("Reach"))
 
 local Modules = script.Parent
 local State = require(Modules:WaitForChild("State"))
@@ -9906,7 +10345,7 @@ local function setupFlavour()
 		prompt.Parent = part
 		local cooldown = 0
 		prompt.Triggered:Connect(function(player)
-			if os.clock() < cooldown then
+			if os.clock() < cooldown or not Reach.allowed(player, prompt) then
 				return
 			end
 			cooldown = os.clock() + 2
@@ -9937,7 +10376,7 @@ local function setupFlavour()
 	}, Config.Noise.Knock)
 	local liftTapped = false
 	addPrompt("LiftDoor", "Call lift", "Lift", {
-		"The lift chimes on Floor 4. Nobody steps out into the empty landing.",
+		"The lift chimes on Floor 13. Nobody steps out into the empty landing.",
 		"A single silver kolusu taps once inside the dark shaft, then goes still.",
 		"The steel gate hums, dead on the backup line.",
 	}, nil, function()
@@ -9992,6 +10431,7 @@ local function setupLamp()
 	prompt.HoldDuration = Config.Lamp.HoldSeconds
 	prompt.MaxActivationDistance = 7
 	prompt.RequiresLineOfSight = false
+	prompt:SetAttribute("ReachRoom", "Pooja") -- only from inside the pooja room (Shared/Reach.luau): not through the study's jaali
 	prompt.Parent = lamp
 
 	-- The server times each hold itself, so a modified client can't skip it.
@@ -10046,6 +10486,9 @@ local function setupLamp()
 		holdStart[player] = nil
 		if State.get("Phase") ~= "Playing" or roundOver or lampLit or player:GetAttribute("Downed") then
 			return
+		end
+		if not Reach.allowed(player, prompt) then
+			return -- (the balcony is 3 studs from the lamp, through the pooja room's wall)
 		end
 		if State.get("TVDone") ~= true then
 			State.notify(player, "An old brass kuthu vilakku. Dried jasmine petals ring its base. Paati said never leave it unlit on Amavasai.", "info")
@@ -10554,7 +10997,7 @@ return GameManager
 ]]></ProtectedString>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="RBX000001BE">
+      <Item class="ModuleScript" referent="RBX000001C0">
         <Properties>
           <string name="Name">Ghost</string>
           <ProtectedString name="Source"><![CDATA[-- Ghost: "Mohini", the woman in the white saree.
@@ -11297,6 +11740,7 @@ local function handleGrab(player: Player)
 	-- From 10:00 PM: each player's first grab of the night is a mash struggle.
 	if not struggledThisNight[player] then
 		struggledThisNight[player] = true
+		player:SetAttribute("StruggleUsed", true) -- the HUD's health bar drops to half: the next grab downs
 		struggleToken += 1
 		local myStruggle = struggleToken
 		local myGeneration = generation
@@ -11494,6 +11938,9 @@ local function think()
 				local r = getRoot(player) :: BasePart
 				local d = (r.Position - eye).Magnitude
 				local range = if player:GetAttribute("TorchOn") then torchSight else baseSight
+				if player:GetAttribute("Crouching") == true then
+					range *= cfg.CrouchSightFactor or 0.65 -- keeping low: she has to be nearer to see you
+				end
 				-- Chasing someone? Prefer to keep chasing them.
 				if player == target then
 					d -= 6
@@ -11873,6 +12320,9 @@ function Ghost.spawn()
 	twitchNext = 0
 	table.clear(searchedThisNight)
 	table.clear(struggledThisNight)
+	for _, p in Players:GetPlayers() do
+		p:SetAttribute("StruggleUsed", nil)
+	end
 	momentActive = false
 	table.clear(momentSearched)
 	guaranteedTarget = nil
@@ -12311,6 +12761,9 @@ function Ghost.despawn()
 	table.clear(lastSpottedScare)
 	table.clear(searchedThisNight)
 	table.clear(struggledThisNight)
+	for _, p in Players:GetPlayers() do
+		p:SetAttribute("StruggleUsed", nil)
+	end
 	momentActive = false
 	table.clear(momentSearched)
 	guaranteedTarget = nil
@@ -12475,7 +12928,371 @@ return Ghost
 ]]></ProtectedString>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="RBX000001BF">
+      <Item class="ModuleScript" referent="RBX000001C1">
+        <Properties>
+          <string name="Name">Hauntings</string>
+          <ProtectedString name="Source"><![CDATA[-- Hauntings: things in the flat that happen by themselves at random times, for everyone.
+--   DoorSlam  a door somewhere near a player swings open and slams shut (or an open one slams).
+--   Vessels   two or three steel vessels fall off the kitchen rack and clatter on the floor.
+-- Asked for by the owner's playtesters (2026-12-06). It is her doing, so none of it makes Noise:
+-- the ghost never comes to check her own doors. Nothing here decides progress; it is mood only.
+--
+-- Game servers only: Main.server.luau starts it after GameManager, inside a pcall, so a fault
+-- here leaves the night as it was. It runs while Phase is "Playing" and the TV serial is over,
+-- keeps out of the way of story beats (Scares.storyBeatRemaining), and tidies up when the night
+-- ends. Tunables: Config.Haunt (every key is read with a default, so the module works before a
+-- Config push has landed).
+--
+-- Studio test: set the Workspace attribute HauntTest to "DoorSlam" or "Vessels" during a night;
+-- it fires once at the next tick and clears the attribute.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared:WaitForChild("Config"))
+local SoundUtil = require(Shared:WaitForChild("SoundUtil"))
+
+local Modules = script.Parent
+local State = require(Modules:WaitForChild("State"))
+local Doors = require(Modules:WaitForChild("Doors"))
+local Lights = require(Modules:WaitForChild("Lights"))
+local Scares = require(Modules:WaitForChild("Scares"))
+
+local Hauntings = {}
+
+local random = Random.new()
+local map: Instance? = nil
+local folder: Folder? = nil -- fallen vessels and sound anchors, emptied when the night ends
+local started = false
+local nextAt = 0 -- os.clock() of the next haunting; 0 = not armed
+local vesselFalls = 0 -- this night
+local busy = false
+
+local function cfg(key: string, default: any): any
+	local t = (Config :: any).Haunt
+	if typeof(t) == "table" and t[key] ~= nil then
+		return t[key]
+	end
+	return default
+end
+
+local function sub(section: string, key: string, default: any): any
+	local t = cfg(section, nil)
+	if typeof(t) == "table" and t[key] ~= nil then
+		return t[key]
+	end
+	return default
+end
+
+-- Standing players (not downed) and where they are.
+local function standing(): { Vector3 }
+	local list = {}
+	for _, player in Players:GetPlayers() do
+		local character = player.Character
+		local root = character and character:FindFirstChild("HumanoidRootPart")
+		if root and root:IsA("BasePart") and player:GetAttribute("Downed") ~= true then
+			table.insert(list, root.Position)
+		end
+	end
+	return list
+end
+
+local function nearest(points: { Vector3 }, pos: Vector3): number
+	local best = math.huge
+	for _, p in points do
+		best = math.min(best, (Vector3.new(p.X - pos.X, 0, p.Z - pos.Z)).Magnitude)
+	end
+	return best
+end
+
+local function armNext(first: boolean)
+	local phase = math.clamp(tonumber(State.get("NightPhase")) or 1, 1, 3)
+	local scale = cfg("PhaseGapScale", { 1, 0.8, 0.6 })[phase] or 1
+	local gap = if first
+		then cfg("FirstAfterSeconds", 40)
+		else random:NextNumber(cfg("MinGap", 50), cfg("MaxGap", 120)) * scale
+	nextAt = os.clock() + gap
+end
+
+------------------------------------------------------------------ a door slams
+
+local function doorSlam(): boolean
+	local doorsFolder = map and map:FindFirstChild("Doors")
+	local people = standing()
+	if not doorsFolder or #people == 0 then
+		return false
+	end
+	local keepClear = sub("Door", "KeepClear", 5)
+	local hear = sub("Door", "HearDistance", 45)
+	local options = {}
+	for _, part in doorsFolder:GetChildren() do
+		-- a locked door stays shut (the front door, the pooja room until the chores are done)
+		if part:IsA("BasePart") and not Doors.isLocked(part.Name) then
+			local d = nearest(people, part.Position)
+			if d > keepClear and d <= hear then
+				table.insert(options, part)
+			end
+		end
+	end
+	if #options == 0 then
+		return false
+	end
+	local door = options[random:NextInteger(1, #options)] :: BasePart
+	local name = door.Name
+	local slamSeconds = sub("Door", "SlamSeconds", 0.16)
+	if not Doors.isOpen(name) then
+		-- it creaks open by itself first (byGhost: no Noise)
+		local openSeconds = sub("Door", "OpenSeconds", 0.9)
+		Doors.setOpen(name, true, false, true, openSeconds)
+		task.wait(openSeconds + random:NextNumber(sub("Door", "HoldMin", 0.4), sub("Door", "HoldMax", 1.3)))
+	end
+	-- never shut it on somebody who walked into the doorway meanwhile
+	if State.get("Phase") ~= "Playing" or Doors.isLocked(name) or nearest(standing(), door.Position) <= keepClear * 0.6 then
+		return true
+	end
+	Doors.setOpen(name, false, true, true, slamSeconds)
+	task.delay(slamSeconds * 0.8, function()
+		if door.Parent then
+			SoundUtil.playOnce(door, if SoundUtil.has("DoorSlam") then "DoorSlam" else "WindowBang", {
+				Volume = sub("Door", "Volume", 0.9),
+				RollOffMaxDistance = sub("Door", "HearDistance", 45) * 2,
+			})
+		end
+	end)
+	Lights.flickerNear(door.Position, sub("Door", "FlickerRadius", 14))
+	return true
+end
+
+------------------------------------------------------------------ vessels fall
+
+local STEEL = Color3.fromRGB(176, 182, 184)
+
+local function vessel(kind: number): BasePart
+	local part = Instance.new("Part")
+	part.Material = Enum.Material.Metal
+	part.Color = STEEL
+	part.Reflectance = 0.22
+	part.TopSurface = Enum.SurfaceType.Smooth
+	part.BottomSurface = Enum.SurfaceType.Smooth
+	part.Shape = Enum.PartType.Cylinder -- a cylinder's axis is its X
+	if kind == 1 then
+		part.Name = "FallenPlate"
+		part.Size = Vector3.new(0.07, 1.25, 1.25)
+	elseif kind == 2 then
+		part.Name = "FallenTumbler"
+		part.Size = Vector3.new(0.62, 0.46, 0.46)
+	else
+		part.Name = "FallenLid"
+		part.Size = Vector3.new(0.1, 0.85, 0.85)
+	end
+	-- light, a little bouncy, and slippery enough to skid and ring
+	part.CustomPhysicalProperties = PhysicalProperties.new(1.2, 0.25, 0.45, 1, 1)
+	part.CanTouch = false
+	part.CanQuery = false
+	return part
+end
+
+local function vesselsFall(): boolean
+	if not map or not folder then
+		return false
+	end
+	if vesselFalls >= sub("Vessels", "MaxPerNight", 3) then
+		return false
+	end
+	local people = standing()
+	if #people == 0 then
+		return false
+	end
+	-- from the steel rack on the kitchen's east wall (a Blender prop: its front is its LookVector)
+	local dressing = map:FindFirstChild("Dressing")
+	local rack = dressing and dressing:FindFirstChild(sub("Vessels", "Prop", "SteelVesselRack"))
+	local base: CFrame
+	if rack and rack:IsA("Model") then
+		base = rack:GetPivot()
+	else
+		base = CFrame.new(sub("Vessels", "FallbackAt", Vector3.new(39.9, 0, -23.6))) * CFrame.Angles(0, math.rad(90), 0)
+	end
+	local out = sub("Vessels", "Out", 1.5)
+	local origin = base * CFrame.new(0, 6.9, -out)
+	-- somebody has to be near enough to hear it, and nobody right under it
+	local d = nearest(people, origin.Position)
+	if d > sub("Vessels", "HearDistance", 90) or d < sub("Vessels", "KeepClear", 3) then
+		return false
+	end
+	vesselFalls += 1
+	local count = random:NextInteger(sub("Vessels", "CountMin", 2), sub("Vessels", "CountMax", 3))
+	local made = {}
+	for i = 1, count do
+		local part = vessel(((i - 1) % 3) + 1)
+		part.CFrame = base
+			* CFrame.new(random:NextNumber(-1.6, 1.6), random:NextNumber(6.0, 7.8), -out)
+			* CFrame.Angles(random:NextNumber(-1, 1), random:NextNumber(-3, 3), random:NextNumber(-1, 1))
+		part.Parent = folder
+		-- a shove off the shelf, into the room, and a spin
+		-- (hard enough to clear the cooking platform under the rack and reach the floor: 4 studs
+		-- out in the 0.4 s it takes to fall to the slab)
+		part.AssemblyLinearVelocity = base.LookVector * random:NextNumber(sub("Vessels", "ShoveMin", 8), sub("Vessels", "ShoveMax", 13))
+			+ Vector3.new(0, random:NextNumber(0, 2), 0)
+		part.AssemblyAngularVelocity = Vector3.new(random:NextNumber(-9, 9), random:NextNumber(-4, 4), random:NextNumber(-9, 9))
+		pcall(function()
+			part:SetNetworkOwner(nil) -- the server drops them: every player sees the same fall
+		end)
+		table.insert(made, part)
+		task.wait(random:NextNumber(0.05, 0.22))
+	end
+	-- the clatter, from where they land
+	local anchor = Instance.new("Part")
+	anchor.Name = "VesselClatter"
+	anchor.Anchored = true
+	anchor.CanCollide = false
+	anchor.CanQuery = false
+	anchor.CanTouch = false
+	anchor.Transparency = 1
+	anchor.Size = Vector3.one * 0.2
+	anchor.CFrame = base * CFrame.new(0, 3.6, -out - 1)
+	anchor.Parent = folder
+	task.delay(sub("Vessels", "SoundDelay", 0.28), function()
+		if anchor.Parent then
+			SoundUtil.playOnce(anchor, if SoundUtil.has("VesselFall") then "VesselFall" else "WindowBang", {
+				Volume = sub("Vessels", "Volume", 1),
+				RollOffMaxDistance = sub("Vessels", "HearDistance", 90),
+			})
+		end
+	end)
+	-- once they lie still they are only clutter: nobody trips on a tumbler in the dark
+	task.delay(sub("Vessels", "SettleSeconds", 7), function()
+		for _, part in made do
+			if part.Parent then
+				part.Anchored = true
+				part.CanCollide = false
+			end
+		end
+		anchor:Destroy()
+	end)
+	return true
+end
+
+------------------------------------------------------------------ the scheduler
+
+local KINDS: { [string]: () -> boolean } = {
+	DoorSlam = doorSlam,
+	Vessels = vesselsFall,
+}
+
+local function pickKind(): string
+	local weights = cfg("Weights", { DoorSlam = 3, Vessels = 2 })
+	local total = 0
+	for name, weight in weights do
+		if KINDS[name] then
+			total += math.max(0, weight)
+		end
+	end
+	local roll = random:NextNumber(0, total)
+	for name, weight in weights do
+		if KINDS[name] then
+			roll -= math.max(0, weight)
+			if roll <= 0 then
+				return name
+			end
+		end
+	end
+	return "DoorSlam"
+end
+
+local function fire(kind: string)
+	if busy then
+		return
+	end
+	busy = true
+	local ok, result = pcall(KINDS[kind])
+	busy = false
+	if not ok then
+		warn("[Hauntings] " .. kind .. " failed: " .. tostring(result))
+	elseif result == false and kind == "Vessels" then
+		pcall(doorSlam) -- no vessels left tonight, or nobody to hear them: a door instead
+	end
+end
+
+local function clear()
+	nextAt = 0
+	vesselFalls = 0
+	if folder then
+		folder:ClearAllChildren()
+	end
+end
+
+local function tick()
+	if cfg("Enabled", true) == false then
+		return
+	end
+	local live = State.get("Phase") == "Playing" and State.get("TVDone") == true
+	if not live then
+		if nextAt ~= 0 or vesselFalls ~= 0 then
+			clear()
+		end
+		return
+	end
+	if RunService:IsStudio() then
+		local test = workspace:GetAttribute("HauntTest")
+		if typeof(test) == "string" and KINDS[test] then
+			workspace:SetAttribute("HauntTest", nil)
+			fire(test)
+			return
+		end
+	end
+	if nextAt == 0 then
+		armNext(true)
+		return
+	end
+	if os.clock() < nextAt then
+		return
+	end
+	-- wait for a quiet moment: not on top of a story beat
+	local okBeat, remaining = pcall(Scares.storyBeatRemaining)
+	if okBeat and typeof(remaining) == "number" and remaining > 0 then
+		return
+	end
+	armNext(false)
+	fire(pickKind())
+end
+
+function Hauntings.start()
+	if started then
+		return
+	end
+	started = true
+	map = workspace:WaitForChild("Map")
+	local f = Instance.new("Folder")
+	f.Name = "Hauntings"
+	f.Parent = workspace
+	folder = f
+	task.spawn(function()
+		while started do
+			task.wait(1)
+			local ok, err = pcall(tick)
+			if not ok then
+				warn("[Hauntings] " .. tostring(err))
+			end
+		end
+	end)
+end
+
+function Hauntings.stop()
+	started = false
+	clear()
+	if folder then
+		folder:Destroy()
+		folder = nil
+	end
+end
+
+return Hauntings
+]]></ProtectedString>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="RBX000001C2">
         <Properties>
           <string name="Name">Hide</string>
           <ProtectedString name="Source"><![CDATA[-- Hide: hiding spots (under the cot, inside the beero, behind the chest,
@@ -12494,7 +13311,9 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local SoundUtil = require(Shared:WaitForChild("SoundUtil"))
+local Reach = require(Shared:WaitForChild("Reach"))
 local State = require(script.Parent:WaitForChild("State"))
+local BodyMove = require(script.Parent:WaitForChild("BodyMove"))
 
 local Hide = {}
 
@@ -12718,8 +13537,77 @@ function Hide.search(player: Player, reaches: number, shouldStop: (() -> boolean
 	return caught
 end
 
+-- GETTING IN AND OUT, SEEN ---------------------------------------------------------------------
+-- The body ducks at the spot's exit and slides to its pose (and the other way coming out) instead
+-- of jumping there: BodyMove tweens the anchored root, Movement.luau folds the legs on every
+-- client while the player attribute HideDuck is set. Hidden is set at once on the way in and
+-- cleared at once on the way out, so what the ghost may see is decided exactly as before; only
+-- the picture takes a moment. Tunables: Config.HideMove.
+local function moveCfg(key: string, default: number): number
+	local t = (Config :: any).HideMove
+	return if typeof(t) == "table" and typeof(t[key]) == "number" then t[key] else default
+end
+
+-- Is the spot one you lie in (under a cot, a table, in the low cupboard)?
+local function lying(spot: Spot): boolean
+	return spot.pose.CFrame.UpVector.Y < 0.5
+end
+
+-- Where the body is at the spot's exit, on its way in or out: ducked and leaning toward a lying
+-- spot, upright in front of a standing one.
+local function doorstep(spot: Spot): CFrame
+	local exit = spot.exit.Position
+	local floorY = exit.Y - spot.exit.Size.Y / 2
+	local toward = Vector3.new(spot.pose.Position.X - exit.X, 0, spot.pose.Position.Z - exit.Z)
+	if toward.Magnitude < 0.05 then
+		toward = Vector3.new(0, 0, -1)
+	end
+	if lying(spot) then
+		local at = Vector3.new(exit.X, floorY + moveCfg("DuckHeight", 1.9), exit.Z)
+		return CFrame.lookAt(at, at + toward) * CFrame.Angles(-math.rad(moveCfg("DuckLeanDegrees", 35)), 0, 0)
+	end
+	local at = Vector3.new(exit.X, floorY + 3, exit.Z)
+	return CFrame.lookAt(at, at + toward)
+end
+
+local function moveIn(player: Player, root: BasePart, spot: Spot)
+	local step = doorstep(spot)
+	local walk = math.clamp((root.Position - step.Position).Magnitude / moveCfg("ApproachSpeed", 16), 0.12, moveCfg("ApproachMaxSeconds", 0.4))
+	local low = lying(spot)
+	player:SetAttribute("HideDuck", if low then true else nil)
+	BodyMove.run(player, root, {
+		{ cf = step, seconds = walk, style = Enum.EasingStyle.Quad, direction = Enum.EasingDirection.Out },
+		{ cf = spot.pose.CFrame, seconds = if low then moveCfg("SlideSeconds", 0.55) else moveCfg("StepInSeconds", 0.35) },
+	}, function()
+		player:SetAttribute("HideDuck", nil)
+	end)
+end
+
+-- Out of the spot to standing at its exit, then free to walk.
+local function moveOut(player: Player, root: BasePart, spot: Spot)
+	local low = lying(spot)
+	player:SetAttribute("HideDuck", if low then true else nil)
+	local stand = spot.exit.CFrame + Vector3.new(0, 3, 0)
+	BodyMove.run(player, root, {
+		{ cf = doorstep(spot), seconds = if low then moveCfg("SlideSeconds", 0.55) else moveCfg("StepInSeconds", 0.35) },
+		{ cf = stand, seconds = moveCfg("StandSeconds", 0.25), style = Enum.EasingStyle.Quad, direction = Enum.EasingDirection.Out },
+	}, function()
+		player:SetAttribute("HideDuck", nil)
+		-- (she may have her hands on this player by now: then the body is hers to hold)
+		if root.Parent and not player:GetAttribute("Downed") and not player:GetAttribute("Struggling") and not Hide.isHidden(player) then
+			root.Anchored = false
+		end
+	end)
+end
+
+local function stopMove(player: Player)
+	BodyMove.cancel(player)
+	player:SetAttribute("HideDuck", nil)
+end
+
 -- Clear hiding spot ownership and attributes without teleporting the character (for respawns / resets).
 function Hide.release(player: Player)
+	stopMove(player)
 	local hadSpot = false
 	for _, spot in spots do
 		if spot.occupant == player then
@@ -12743,13 +13631,19 @@ function Hide.release(player: Player)
 	clearSearch(player)
 end
 
-function Hide.leave(player: Player)
+-- `seen` = the player comes out by themselves (the prompt, the COME OUT button): the body crawls
+-- out. Everything else (she drags them out, they are caught, they die, the night resets) puts the
+-- body at the exit at once, as it always did.
+function Hide.leave(player: Player, seen: boolean?)
+	stopMove(player)
 	for _, spot in spots do
 		if spot.occupant == player then
 			spot.occupant = nil
 			refresh(spot)
 			local root = getRoot(player)
-			if root then
+			if root and seen and root.Anchored then
+				moveOut(player, root, spot)
+			elseif root then
 				root.Anchored = false
 				root.CFrame = spot.exit.CFrame + Vector3.new(0, 3, 0)
 			end
@@ -12778,10 +13672,11 @@ function Hide.enter(player: Player, spot: Spot)
 	spot.occupant = player
 	enteredAt[player] = os.clock()
 	refresh(spot)
+	root.AssemblyLinearVelocity = Vector3.zero
 	root.Anchored = true
-	root.CFrame = spot.pose.CFrame
 	player:SetAttribute("Hidden", true)
 	player:SetAttribute("HideSpot", spot.name)
+	moveIn(player, root, spot)
 end
 
 function Hide.resetAll()
@@ -12796,7 +13691,7 @@ function Hide.init(map: Instance)
 	-- The COME OUT button / E key while hidden (HUD.luau): works wherever you look
 	State.Remotes.LeaveHide.OnServerEvent:Connect(function(player)
 		if Hide.isHidden(player) then
-			Hide.leave(player)
+			Hide.leave(player, true)
 		end
 	end)
 	local interact = map:WaitForChild("Interact")
@@ -12823,7 +13718,9 @@ function Hide.init(map: Instance)
 
 		prompt.Triggered:Connect(function(player)
 			if spot.occupant == player then
-				Hide.leave(player)
+				Hide.leave(player, true)
+			elseif not Reach.allowed(player, prompt) then
+				return -- through a wall (the cot from the corridor), or too far: not from there
 			elseif spot.occupant then
 				State.notify(player, "Someone is already hiding here!", "warn")
 			elseif State.get("Phase") == "Playing" then
@@ -12884,7 +13781,7 @@ return Hide
 ]]></ProtectedString>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="RBX000001C0">
+      <Item class="ModuleScript" referent="RBX000001C3">
         <Properties>
           <string name="Name">Items</string>
           <ProtectedString name="Source"><![CDATA[-- Items: the three things the team needs to light the pooja lamp.
@@ -12903,6 +13800,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local SoundUtil = require(Shared:WaitForChild("SoundUtil"))
+local Reach = require(Shared:WaitForChild("Reach"))
 local State = require(script.Parent:WaitForChild("State"))
 local Noise = require(script.Parent:WaitForChild("Noise"))
 
@@ -13170,6 +14068,9 @@ local function spawnItem(name: string, def: SpotDef, parent: Instance)
 		if inventory[name] then
 			return
 		end
+		if not Reach.allowed(player, prompt) then
+			return -- not through a wall
+		end
 		Noise.emit(part.Position, Config.Noise.Pickup)
 		SoundUtil.playOnce(marker, "Pickup", { Volume = 0.7 }) -- not `part`: it's destroyed below
 		State.notifyAll(player.DisplayName .. ": " .. def.message, "info")
@@ -13282,7 +14183,7 @@ return Items
 ]]></ProtectedString>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="RBX000001C1">
+      <Item class="ModuleScript" referent="RBX000001C4">
         <Properties>
           <string name="Name">LampBest</string>
           <ProtectedString name="Source"><![CDATA[-- LampBest: each player's earliest lamp (the in-game clock when their family lit it), kept in a
@@ -13414,7 +14315,7 @@ return LampBest
 ]]></ProtectedString>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="RBX000001C2">
+      <Item class="ModuleScript" referent="RBX000001C5">
         <Properties>
           <string name="Name">LampFinale</string>
           <ProtectedString name="Source"><![CDATA[-- LampFinale: "the family lights the lamp together" (server).
@@ -14778,7 +15679,7 @@ return LampFinale
 ]]></ProtectedString>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="RBX000001C3">
+      <Item class="ModuleScript" referent="RBX000001C6">
         <Properties>
           <string name="Name">Lights</string>
           <ProtectedString name="Source"><![CDATA[-- Lights: tube lights in every room + the pooja lamp.
@@ -14935,7 +15836,16 @@ function Lights.init(map: Instance)
 				end
 			end
 			if #corridor > 0 then
-				flicker(corridor[math.random(1, #corridor)], 0.3 + math.random() * 0.9)
+				-- (2026-12-06: playtesters did not notice the old 0.3-1.2 s blinks: longer stutters now,
+				-- and sometimes a second tube joins in a moment later)
+				local lights = Config.Lights or {}
+				local shortest = lights.CorridorFlickerMinSeconds or 0.5
+				local longest = lights.CorridorFlickerMaxSeconds or 2.4
+				flicker(corridor[math.random(1, #corridor)], shortest + math.random() * (longest - shortest))
+				if #corridor > 1 and math.random() < (lights.CorridorDoubleChance or 0.35) then
+					task.wait(0.2 + math.random() * 0.5)
+					flicker(corridor[math.random(1, #corridor)], shortest + math.random() * (longest - shortest))
+				end
 			end
 		end
 	end)
@@ -14992,7 +15902,7 @@ return Lights
 ]]></ProtectedString>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="RBX000001C4">
+      <Item class="ModuleScript" referent="RBX000001C7">
         <Properties>
           <string name="Name">Lobby</string>
           <ProtectedString name="Source"><![CDATA[-- Lobby: what a public server runs (ServerMode.luau). Players gather on the building's ground floor
@@ -15007,6 +15917,9 @@ return Lights
 --   * a code also works from another lobby server: each code is registered in a MemoryStore hash
 --     map (code -> this server's JobId); the joiner is teleported here first, carrying the code, and
 --     joins the room on arrival
+--   * the ground floor has several lifts (tools/lobbymap.py LIFT_XS). A room takes a free lift while
+--     it lasts: the board over that lift's doors says whose room it is, and its call button joins a
+--     public room (see LIFTS below). More rooms than lifts is fine: those are only in the panel
 --
 -- Clients talk through ReplicatedStorage.LobbyRemotes:
 --   Request (RemoteFunction) action, arg -> ok, message   (every request is checked here)
@@ -15040,11 +15953,19 @@ type Room = {
 	startsAt: number?, -- server time the countdown ends
 	serverId: string?, -- the reserved server, once the room has been sent there
 	token: number, -- bumped on every start/cancel, so a stale countdown does nothing
+	seq: number, -- the order rooms were made in: the oldest room without a lift gets the next free one
+	lift: number?, -- the lift this room has (index into lifts), if any
+	wantLift: number?, -- the lift whose button the host pressed to make the room
 }
+
+-- A lift of the ground floor: Map.Lobby.Interact.LiftCallButton<n> and LiftBoard<n>.
+type Lift = { button: BasePart, prompt: ProximityPrompt, label: TextLabel?, room: Room? }
 
 local rooms: { [string]: Room } = {} -- by id
 local byCode: { [string]: Room } = {}
 local roomOf: { [Player]: Room } = {}
+local lifts: { Lift } = {}
+local roomSeq = 0
 local lastRequest: { [Player]: number } = {}
 local teleportTries: { [Player]: number } = {}
 
@@ -15152,6 +16073,7 @@ local function roomView(room: Room)
 		state = room.state,
 		startsAt = room.startsAt,
 		members = members,
+		lift = room.lift,
 	}
 end
 
@@ -15159,7 +16081,13 @@ local function publicRooms()
 	local list = {}
 	for _, room in rooms do
 		if not room.private and room.state == "open" and #room.members < room.max then
-			table.insert(list, { id = room.id, host = room.host.DisplayName, count = #room.members, max = room.max })
+			table.insert(list, {
+				id = room.id,
+				host = room.host.DisplayName,
+				count = #room.members,
+				max = room.max,
+				lift = room.lift,
+			})
 		end
 	end
 	table.sort(list, function(a, b)
@@ -15168,7 +16096,82 @@ local function publicRooms()
 	return list
 end
 
+-- LIFTS -----------------------------------------------------------------------------
+-- Which room has which lift, and what each lift shows. Called before every view goes out, so the
+-- boards, the prompts and the panels always say the same thing.
+--   * a room that is gone gives its lift back; rooms without one take the free lifts, oldest first
+--     (a room made at a lift's own button gets that lift if it is free)
+--   * the call button's attribute RoomId is set only while the lift's room is public, open and not
+--     full: LobbyUI then asks to join it (ACTIONS.joinRoom checks it like any other join). A
+--     private room's id is never put there.
+local function updateLifts()
+	if #lifts == 0 then
+		return
+	end
+	for _, lift in lifts do
+		local room = lift.room
+		if room and rooms[room.id] ~= room then
+			room.lift = nil
+			lift.room = nil
+		end
+	end
+	local waiting: { Room } = {}
+	for _, room in rooms do
+		if not room.lift then
+			table.insert(waiting, room)
+		end
+	end
+	table.sort(waiting, function(a, b)
+		return a.seq < b.seq
+	end)
+	for _, room in waiting do
+		local index: number? = nil
+		local wanted = room.wantLift
+		if wanted and lifts[wanted] and not lifts[wanted].room then
+			index = wanted
+		else
+			for i, lift in lifts do
+				if not lift.room then
+					index = i
+					break
+				end
+			end
+		end
+		if not index then
+			break -- every lift is taken
+		end
+		lifts[index].room = room
+		room.lift = index
+	end
+	for i, lift in lifts do
+		local room = lift.room
+		local joinable = room ~= nil and not room.private and room.state == "open" and #room.members < room.max
+		lift.button:SetAttribute("RoomId", if joinable and room then room.id else nil)
+		local text: string
+		if not room then
+			text = string.format("LIFT %d\nFREE", i)
+			lift.prompt.ActionText = "Call the lift"
+			lift.prompt.ObjectText = string.format("Lift %d to floor 13", i)
+		elseif room.state ~= "open" then
+			text = string.format("LIFT %d\nGOING UP", i)
+			lift.prompt.ActionText = "Call the lift"
+			lift.prompt.ObjectText = string.format("Lift %d is going up", i)
+		else
+			local who = if room.private then "PRIVATE ROOM" else room.host.DisplayName
+			text = string.format("LIFT %d    %d/%d\n%s", i, #room.members, room.max, who)
+			lift.prompt.ActionText = if joinable then "Join this room" else "Call the lift"
+			lift.prompt.ObjectText = if room.private
+				then string.format("Lift %d: a private room", i)
+				else string.format("Lift %d: %s's room  %d/%d", i, room.host.DisplayName, #room.members, room.max)
+		end
+		if lift.label and lift.label.Text ~= text then
+			lift.label.Text = text
+		end
+	end
+end
+
 local function pushAll()
+	updateLifts()
 	local list = publicRooms()
 	local now = workspace:GetServerTimeNow()
 	for _, p in Players:GetPlayers() do
@@ -15235,8 +16238,9 @@ local function joinRoom(player: Player, room: Room): (boolean, string?)
 	return true
 end
 
-local function createRoom(player: Player, private: boolean, max: number): Room
+local function createRoom(player: Player, private: boolean, max: number, wantLift: number?): Room
 	leaveRoom(player)
+	roomSeq += 1
 	local room: Room = {
 		id = HttpService:GenerateGUID(false),
 		code = newCode(),
@@ -15248,6 +16252,9 @@ local function createRoom(player: Player, private: boolean, max: number): Room
 		startsAt = nil,
 		serverId = nil,
 		token = 0,
+		seq = roomSeq,
+		lift = nil,
+		wantLift = wantLift,
 	}
 	rooms[room.id] = room
 	byCode[room.code] = room
@@ -15363,15 +16370,20 @@ end
 
 local ACTIONS: { [string]: (Player, any) -> (boolean, string?) } = {}
 
--- arg: {private = boolean, max = number}
+-- arg: {private = boolean, max = number, lift = number?}  (lift: the one whose button was pressed)
 ACTIONS.create = function(player, arg)
 	local private = typeof(arg) == "table" and arg.private == true
 	local max = roomSize(typeof(arg) == "table" and arg.max) or cfg.MaxRoomSize
+	local wantLift: number? = nil
+	local asked = typeof(arg) == "table" and arg.lift
+	if typeof(asked) == "number" and asked == math.floor(asked) and lifts[asked] then
+		wantLift = asked
+	end
 	local current = roomOf[player]
 	if current and current.state ~= "open" then
 		return false, "Your room is already leaving."
 	end
-	createRoom(player, private, max)
+	createRoom(player, private, max, wantLift)
 	return true
 end
 
@@ -15580,16 +16592,46 @@ local function setupWorld(lobby: Instance)
 			label.Parent = gui
 		end
 	end
-	-- the lift's call button opens the room panel (LobbyUI listens for this prompt)
-	local button = lobby:FindFirstChild("LiftCallButton", true)
-	if button and button:IsA("BasePart") then
+	-- the lifts: each call button gets the prompt LobbyUI listens for (it opens the room panel, and
+	-- joins the lift's room when the button says there is one to join), each board its writing
+	local interact = lobby:FindFirstChild("Interact")
+	local n = 1
+	while interact do
+		local button = interact:FindFirstChild("LiftCallButton" .. n)
+		if not (button and button:IsA("BasePart")) then
+			break
+		end
+		button:SetAttribute("Lift", n)
 		local prompt = Instance.new("ProximityPrompt")
 		prompt.Name = "LiftPrompt"
 		prompt.ActionText = "Call the lift"
-		prompt.ObjectText = "Lift to floor 4"
-		prompt.MaxActivationDistance = 9
+		prompt.ObjectText = string.format("Lift %d to floor 13", n)
+		prompt.MaxActivationDistance = cfg.LiftPromptDistance or 9
 		prompt.RequiresLineOfSight = false
 		prompt.Parent = button
+		local label: TextLabel? = nil
+		local board = interact:FindFirstChild("LiftBoard" .. n)
+		if board and board:IsA("BasePart") then
+			local gui = Instance.new("SurfaceGui")
+			gui.Name = "LiftBoardGui"
+			gui.Face = Enum.NormalId.Front
+			gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+			gui.PixelsPerStud = 60
+			gui.LightInfluence = 0 -- a lit display: readable in the dark parking
+			gui.Parent = board
+			local text = Instance.new("TextLabel")
+			text.Size = UDim2.new(1, -16, 1, -8)
+			text.Position = UDim2.fromOffset(8, 4)
+			text.BackgroundTransparency = 1
+			text.Font = Enum.Font.RobotoMono
+			text.TextScaled = true
+			text.TextColor3 = Color3.fromRGB(255, 184, 72) -- amber display
+			text.Text = string.format("LIFT %d\nFREE", n)
+			text.Parent = gui
+			label = text
+		end
+		table.insert(lifts, { button = button, prompt = prompt, label = label, room = nil })
+		n += 1
 	end
 end
 
@@ -15691,7 +16733,7 @@ return Lobby
 ]]></ProtectedString>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="RBX000001C5">
+      <Item class="ModuleScript" referent="RBX000001C8">
         <Properties>
           <string name="Name">NightReport</string>
           <ProtectedString name="Source"><![CDATA[-- NightReport: what the Morning Report card shows (server).
@@ -16040,7 +17082,7 @@ return NightReport
 ]]></ProtectedString>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="RBX000001C6">
+      <Item class="ModuleScript" referent="RBX000001C9">
         <Properties>
           <string name="Name">Noise</string>
           <ProtectedString name="Source"><![CDATA[-- Noise: anything loud (running, doors, the lamp, a routine going wrong) calls Noise.emit(pos, radius).
@@ -16370,7 +17412,7 @@ return Noise
 ]]></ProtectedString>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="RBX000001C7">
+      <Item class="ModuleScript" referent="RBX000001CA">
         <Properties>
           <string name="Name">Party</string>
           <ProtectedString name="Source"><![CDATA[-- Party: the room a reserved server was made for (Lobby.luau sends its member list along with the
@@ -16467,7 +17509,7 @@ return Party
 ]]></ProtectedString>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="RBX000001C8">
+      <Item class="ModuleScript" referent="RBX000001CB">
         <Properties>
           <string name="Name">PlayerService</string>
           <ProtectedString name="Source"><![CDATA[-- PlayerService: per-player things the server must own.
@@ -16490,8 +17532,10 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
+local SoundUtil = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("SoundUtil"))
 local State = require(script.Parent:WaitForChild("State"))
 local Hide = require(script.Parent:WaitForChild("Hide"))
+local BodyMove = require(script.Parent:WaitForChild("BodyMove"))
 
 local PlayerService = {}
 PlayerService.DownedChanged = Instance.new("BindableEvent") -- fires (player, isDowned)
@@ -16583,6 +17627,8 @@ function PlayerService.revive(player: Player, by: Player?)
 	if not PlayerService.isDowned(player) then
 		return
 	end
+	BodyMove.cancel(player) -- (revived while still falling)
+	player:SetAttribute("CaughtUntil", nil)
 	player:SetAttribute("Downed", false)
 	player:SetAttribute("GraceUntil", workspace:GetServerTimeNow() + Config.Player.ReviveGraceSeconds)
 	local character = player.Character
@@ -16627,8 +17673,33 @@ function PlayerService.down(player: Player, ghostModel: Model?)
 		params.FilterDescendantsInstances = { player.Character :: Model }
 		local hit = workspace:Raycast(root.Position, Vector3.new(0, -12, 0), params)
 		local floorY = if hit then hit.Position.Y else root.Position.Y - 3
+		root.AssemblyLinearVelocity = Vector3.zero
 		root.Anchored = true
-		root.CFrame = CFrame.new(root.Position.X, floorY + 1, root.Position.Z) * CFrame.Angles(math.rad(-90), 0, 0)
+		local lyingCF = CFrame.new(root.Position.X, floorY + 1, root.Position.Z) * CFrame.Angles(math.rad(-90), 0, 0)
+		-- Seen by everybody (it was a body suddenly lying there): she lifts them off the floor facing
+		-- her, they hang and kick (Movement.luau, while CaughtUntil lasts), she lets them fall.
+		local c = Config.Catch or {}
+		local liftSeconds, hangSeconds = c.LiftSeconds or 0.3, c.HangSeconds or 0.6
+		if (c.LiftStuds or 1.6) > 0 and liftSeconds > 0 then
+			local at = root.Position
+			local faced = root.CFrame
+			local ghostAt = ghostModel and ghostModel:GetPivot().Position
+			if ghostAt then
+				local toward = Vector3.new(ghostAt.X - at.X, 0, ghostAt.Z - at.Z)
+				if toward.Magnitude > 0.05 then
+					faced = CFrame.lookAt(at, at + toward)
+				end
+			end
+			local lifted = (faced + Vector3.new(0, c.LiftStuds or 1.6, 0)) * CFrame.Angles(math.rad(c.LiftTiltDegrees or 14), 0, 0)
+			player:SetAttribute("CaughtUntil", workspace:GetServerTimeNow() + liftSeconds + hangSeconds)
+			BodyMove.run(player, root, {
+				{ cf = lifted, seconds = liftSeconds, style = Enum.EasingStyle.Back, direction = Enum.EasingDirection.Out, hold = hangSeconds },
+				{ cf = lyingCF, seconds = c.DropSeconds or 0.32, style = Enum.EasingStyle.Quad, direction = Enum.EasingDirection.In },
+			})
+			SoundUtil.playOnce(root, "Gasp", { Volume = c.GaspVolume or 0.9, RollOffMinDistance = 8, RollOffMaxDistance = 60 })
+		else
+			root.CFrame = lyingCF
+		end
 	end
 
 	State.Remotes.Caught:FireClient(player, ghostModel)
@@ -16640,6 +17711,7 @@ end
 
 local function resetAttributes(player: Player)
 	player:SetAttribute("TorchOn", false)
+	player:SetAttribute("CaughtUntil", nil)
 	player:SetAttribute("Downed", false)
 	player:SetAttribute("GraceUntil", 0)
 	player:SetAttribute("StunUntil", nil)
@@ -16734,6 +17806,50 @@ function PlayerService.init(map: Instance)
 		PlayerService.DownedChanged:Fire(player, false)
 	end)
 
+	-- Crouching (player attribute Crouching): slower and lower, quieter steps (Footsteps.luau) and
+	-- harder for her to see (Ghost.luau, Config.Ghost.CrouchSightFactor). The client moves the body;
+	-- the server only keeps the attribute, and never while down or hiding.
+	local lastCrouch: { [Player]: number } = {}
+	local function setCrouch(player: Player, on: boolean)
+		if on and (player:GetAttribute("Downed") == true or player:GetAttribute("Hidden") == true) then
+			on = false
+		end
+		player:SetAttribute("Crouching", if on then true else nil)
+	end
+	local crouchRemote = State.Remotes.Crouch
+	if crouchRemote then -- (nil if State.luau's push has not landed yet)
+		crouchRemote.OnServerEvent:Connect(function(player, on)
+			if typeof(on) ~= "boolean" then
+				return
+			end
+			local now = os.clock()
+			if now - (lastCrouch[player] or 0) < 0.15 then
+				return
+			end
+			lastCrouch[player] = now
+			setCrouch(player, on)
+		end)
+	end
+	local function watchCrouch(player: Player)
+		for _, attribute in { "Downed", "Hidden" } do
+			player:GetAttributeChangedSignal(attribute):Connect(function()
+				if player:GetAttribute(attribute) == true then
+					setCrouch(player, false)
+				end
+			end)
+		end
+		player.CharacterAdded:Connect(function()
+			setCrouch(player, false)
+		end)
+	end
+	for _, player in Players:GetPlayers() do
+		watchCrouch(player)
+	end
+	Players.PlayerAdded:Connect(watchCrouch)
+	Players.PlayerRemoving:Connect(function(player)
+		lastCrouch[player] = nil
+	end)
+
 	State.Remotes.TorchToggle.OnServerEvent:Connect(function(player, on)
 		if typeof(on) ~= "boolean" then
 			return
@@ -16805,7 +17921,7 @@ return PlayerService
 ]]></ProtectedString>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="RBX000001C9">
+      <Item class="ModuleScript" referent="RBX000001CC">
         <Properties>
           <string name="Name">RoutineManager</string>
           <ProtectedString name="Source"><![CDATA[-- RoutineManager: Valli's evening. Every night the team must finish a set of her routines
@@ -16874,6 +17990,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local SoundUtil = require(Shared:WaitForChild("SoundUtil"))
+local Reach = require(Shared:WaitForChild("Reach"))
 local MaterialVariants = require(Shared:WaitForChild("MaterialVariants"))
 local Modules = script.Parent
 local State = require(Modules:WaitForChild("State"))
@@ -17729,6 +18846,9 @@ local function makeContext(run: Run)
 			if not root or not at or (root.Position - at).Magnitude > p.MaxActivationDistance + 4 then
 				return
 			end
+			if not Reach.allowed(player, p) then
+				return -- no chore is done through a wall
+			end
 			-- the server times each hold itself, so a modified client can't skip it
 			if handle.hold > 0 then
 				if not started or os.clock() - started < handle.hold - Config.Routines.HoldToleranceSeconds then
@@ -18105,11 +19225,11 @@ return RoutineManager
 ]]></ProtectedString>
         </Properties>
       </Item>
-      <Item class="Folder" referent="RBX000001CA">
+      <Item class="Folder" referent="RBX000001CD">
         <Properties>
           <string name="Name">Routines</string>
         </Properties>
-        <Item class="ModuleScript" referent="RBX000001CB">
+        <Item class="ModuleScript" referent="RBX000001CE">
           <Properties>
             <string name="Name">BrassPot</string>
             <ProtectedString name="Source"><![CDATA[-- Routine "Fill the brass pot" (Wash area -> Kitchen). Her brass kudam stands empty under the
@@ -18365,7 +19485,7 @@ return BrassPot
 ]]></ProtectedString>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="RBX000001CC">
+        <Item class="ModuleScript" referent="RBX000001CF">
           <Properties>
             <string name="Name">Clock</string>
             <ProtectedString name="Source"><![CDATA[-- Routine "Set the wall clock" (Hall). The pendulum clock is stopped at 1:30. Tonight a time is
@@ -18494,7 +19614,7 @@ return Clock
 ]]></ProtectedString>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="RBX000001CD">
+        <Item class="ModuleScript" referent="RBX000001D0">
           <Properties>
             <string name="Name">Cooker</string>
             <ProtectedString name="Source"><![CDATA[-- Routine "Count the cooker whistles" (Kitchen). Light the stove under the pressure cooker
@@ -18665,7 +19785,7 @@ return Cooker
 ]]></ProtectedString>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="RBX000001CE">
+        <Item class="ModuleScript" referent="RBX000001D1">
           <Properties>
             <string name="Name">Fuse</string>
             <ProtectedString name="Source"><![CDATA[-- Routine "Fix the fuse" (store room, the dark maze).
@@ -18762,7 +19882,7 @@ return Fuse
 ]]></ProtectedString>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="RBX000001CF">
+        <Item class="ModuleScript" referent="RBX000001D2">
           <Properties>
             <string name="Name">Garland</string>
             <ProtectedString name="Source"><![CDATA[-- Routine "Garland the photo" (Balcony -> Paati's room). Every evening she strung fresh jasmine
@@ -18904,7 +20024,7 @@ return Garland
 ]]></ProtectedString>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="RBX000001D0">
+        <Item class="ModuleScript" referent="RBX000001D3">
           <Properties>
             <string name="Name">Key</string>
             <ProtectedString name="Source"><![CDATA[-- Routine "Find the pooja key" (every night). The key is hidden behind the curdled milk in the
@@ -18936,7 +20056,7 @@ return Key
 ]]></ProtectedString>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="RBX000001D1">
+        <Item class="ModuleScript" referent="RBX000001D4">
           <Properties>
             <string name="Name">Kolam</string>
             <ProtectedString name="Source"><![CDATA[-- Routine "Draw the kolam" (Hall, inside the front door). Nine rice-flour dots on the floor in a
@@ -19099,7 +20219,7 @@ return Kolam
 ]]></ProtectedString>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="RBX000001D2">
+        <Item class="ModuleScript" referent="RBX000001D5">
           <Properties>
             <string name="Name">Milk</string>
             <ProtectedString name="Source"><![CDATA[-- Routine "Boil the milk" (Kitchen). Light the stove under the milk pot (hold), wait while it
@@ -19267,7 +20387,7 @@ return Milk
 ]]></ProtectedString>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="RBX000001D3">
+        <Item class="ModuleScript" referent="RBX000001D6">
           <Properties>
             <string name="Name">Oil</string>
             <ProtectedString name="Source"><![CDATA[-- Routine "Find the lamp oil" (every night). The oil tin lies at a random spot (Items.luau)
@@ -19300,7 +20420,7 @@ return Oil
 ]]></ProtectedString>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="RBX000001D4">
+        <Item class="ModuleScript" referent="RBX000001D7">
           <Properties>
             <string name="Name">Radio</string>
             <ProtectedString name="Source"><![CDATA[-- Routine "Tune the radio to her song" (Dining). Her old valve radio on the crockery sideboard
@@ -19406,7 +20526,7 @@ return Radio
 ]]></ProtectedString>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="RBX000001D5">
+        <Item class="ModuleScript" referent="RBX000001D8">
           <Properties>
             <string name="Name">TVPicture</string>
             <ProtectedString name="Source"><![CDATA[-- Repair the CRT tracking while the picture tears and the flat lights stutter.
@@ -19470,7 +20590,7 @@ return TVPicture
 ]]></ProtectedString>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="RBX000001D6">
+        <Item class="ModuleScript" referent="RBX000001D9">
           <Properties>
             <string name="Name">Washing</string>
             <ProtectedString name="Source"><![CDATA[-- Routine "Bring in the washing" (Balcony). Five clothes hang on the line by the balcony wall,
@@ -19656,7 +20776,7 @@ function Washing.Setup(ctx)
 		emitter.FlipbookFramerate = NumberRange.new(0) -- each particle keeps one random frame
 		emitter.FlipbookStartRandom = true
 		emitter.EmissionDirection = Enum.NormalId.Bottom
-		emitter.Rate = 650
+		emitter.Rate = (ctx.Config.Routines.Washing and ctx.Config.Routines.Washing.DownpourRate) or 380
 		emitter.Lifetime = NumberRange.new(life, life * 1.08)
 		emitter.Speed = NumberRange.new(speed, speed * 1.06)
 		emitter.Size = NumberSequence.new(storm.Near.Size * 1.2)
@@ -19710,7 +20830,7 @@ return Washing
 ]]></ProtectedString>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="RBX000001D7">
+        <Item class="ModuleScript" referent="RBX000001DA">
           <Properties>
             <string name="Name">Windows</string>
             <ProtectedString name="Source"><![CDATA[-- Routine "Shut the windows" (Bedroom, Paati's room, Bathroom). Three windows stand open
@@ -19899,7 +21019,7 @@ return Windows
           </Properties>
         </Item>
       </Item>
-      <Item class="ModuleScript" referent="RBX000001D8">
+      <Item class="ModuleScript" referent="RBX000001DB">
         <Properties>
           <string name="Name">Scares</string>
           <ProtectedString name="Source"><![CDATA[-- Guided Night 1 scare director. The six-kind deck also supports the unguided rules and admin previews.
@@ -20693,13 +21813,6 @@ function Scares.playStoryBeat(stepId: string, actor: Player?, pos: Vector3?, loo
 		storyAnklets(target, beat)
 	elseif stepId == "Clock" then
 		slamStoryDoors(beat)
-	elseif stepId == "Kolam" then
-		local parts = makePrint(CFrame.new(origin + Vector3.yAxis * beat.FloorOffset))
-		SoundUtil.playOnce(parts[1], beat.Cue, { Volume = beat.Volume, RollOffMaxDistance = story.CoopNearStuds })
-		for _, part in parts do
-			Debris:AddItem(part, beat.HoldSeconds)
-		end
-		Lights.flickerNear(origin, beat.FlickerRadius)
 	elseif stepId == "Washing" then
 		local door: BasePart? = nil
 		local nearest = math.huge
@@ -20912,7 +22025,7 @@ return Scares
 ]]></ProtectedString>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="RBX000001D9">
+      <Item class="ModuleScript" referent="RBX000001DC">
         <Properties>
           <string name="Name">ServerMode</string>
           <ProtectedString name="Source"><![CDATA[-- ServerMode: is this server the lobby or a room's night?
@@ -21006,7 +22119,106 @@ return ServerMode
 ]]></ProtectedString>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="RBX000001DA">
+      <Item class="ModuleScript" referent="RBX000001DD">
+        <Properties>
+          <string name="Name">SetDressing</string>
+          <ProtectedString name="Source"><![CDATA[-- SetDressing: small things about the map that change from night to night.
+--   The chappals in the corridor: each neighbour's pair (the ChappalPair props in Map.Dressing)
+--   lies on a random side of its door, at a random turn, every night. Asked for by the owner's
+--   playtesters (2026-12-06).
+-- Game servers only, started by Main.server.luau inside a pcall. Server side, so every player sees
+-- the same corridor. Tunables: Config.SetDressing (each read with a default).
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
+
+local SetDressing = {}
+
+local random = Random.new()
+local started = false
+
+local function cfg(key: string, default: number): number
+	local t = (Config :: any).SetDressing
+	if typeof(t) == "table" and typeof(t[key]) == "number" then
+		return t[key]
+	end
+	return default
+end
+
+-- The neighbour's door a pair of chappals belongs to: the nearest NeighbourDoor_40x.
+local function doorFor(map: Instance, at: Vector3): BasePart?
+	local interact = map:FindFirstChild("Interact")
+	local best: BasePart? = nil
+	local bestDistance = 12
+	for _, part in if interact then interact:GetChildren() else {} do
+		if part:IsA("BasePart") and string.match(part.Name, "^NeighbourDoor_") then
+			local d = math.abs(part.Position.X - at.X)
+			if d < bestDistance then
+				best, bestDistance = part, d
+			end
+		end
+	end
+	return best
+end
+
+local function shuffleChappals()
+	local map = workspace:FindFirstChild("Map")
+	local dressing = map and map:FindFirstChild("Dressing")
+	if not map or not dressing then
+		return
+	end
+	for _, model in dressing:GetChildren() do
+		if model.Name == "ChappalPair" and model:IsA("Model") then
+			local pivot = model:GetPivot()
+			-- its first place (from tools/studio/dress-props.luau) says how far out from the wall it lies
+			local home = model:GetAttribute("HomeCFrame")
+			if typeof(home) ~= "CFrame" then
+				home = pivot
+				model:SetAttribute("HomeCFrame", home)
+			end
+			local door = doorFor(map, home.Position)
+			if door then
+				local side = if random:NextInteger(0, 1) == 0 then -1 else 1
+				local x = door.Position.X + side * random:NextNumber(cfg("ChappalSideMin", 1.0), cfg("ChappalSideMax", 1.9))
+				local jitter = cfg("ChappalDepthJitter", 0.3)
+				local z = home.Position.Z + random:NextNumber(-jitter, jitter)
+				local turn = cfg("ChappalTurnDegrees", 28)
+				model:PivotTo(
+					CFrame.new(x, home.Position.Y, z)
+						* CFrame.Angles(0, math.rad(random:NextNumber(-turn, turn)), 0)
+						* home.Rotation
+				)
+			end
+		end
+	end
+end
+
+function SetDressing.start()
+	if started then
+		return
+	end
+	started = true
+	shuffleChappals()
+	-- again at the start of every night on this server
+	local gameState = ReplicatedStorage:WaitForChild("GameState", 30)
+	if gameState then
+		gameState:GetAttributeChangedSignal("Phase"):Connect(function()
+			if gameState:GetAttribute("Phase") == "Playing" then
+				local ok, err = pcall(shuffleChappals)
+				if not ok then
+					warn("[SetDressing] " .. tostring(err))
+				end
+			end
+		end)
+	end
+end
+
+return SetDressing
+]]></ProtectedString>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="RBX000001DE">
         <Properties>
           <string name="Name">Settings</string>
           <ProtectedString name="Source"><![CDATA[-- Settings: options each player picks for themselves (for now only "Reduce flashes").
@@ -21135,7 +22347,7 @@ return Settings
 ]]></ProtectedString>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="RBX000001DB">
+      <Item class="ModuleScript" referent="RBX000001DF">
         <Properties>
           <string name="Name">State</string>
           <ProtectedString name="Source"><![CDATA[-- State: the "scoreboard" every client can read.
@@ -21158,9 +22370,9 @@ remoteFolder.Parent = ReplicatedStorage
 State.Folder = folder
 State.Remotes = {} :: { [string]: RemoteEvent }
 
--- Client -> Server: TorchToggle(on), SetSetting(name, value), BackToLobby(), Breath(holding), ReviveRequest(), LeaveHide(), AdminCommand(name, arg), StruggleTap()
+-- Client -> Server: TorchToggle(on), SetSetting(name, value), BackToLobby(), Breath(holding), ReviveRequest(), LeaveHide(), AdminCommand(name, arg), StruggleTap(), Crouch(on)
 -- Server -> Client: Notify(text, style), Caught(ghostModel), Revived(), Scare(kind, payload), WorldScare(kind, payload)
-for _, name in { "TorchToggle", "Notify", "Caught", "Revived", "Scare", "SetSetting", "BackToLobby", "Breath", "ReviveRequest", "LeaveHide", "AdminCommand", "WorldScare", "StruggleTap" } do
+for _, name in { "TorchToggle", "Notify", "Caught", "Revived", "Scare", "SetSetting", "BackToLobby", "Breath", "ReviveRequest", "LeaveHide", "AdminCommand", "WorldScare", "StruggleTap", "Crouch" } do
 	local remote = Instance.new("RemoteEvent")
 	remote.Name = name
 	remote.Parent = remoteFolder
@@ -21220,7 +22432,7 @@ return State
 ]]></ProtectedString>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="RBX000001DC">
+      <Item class="ModuleScript" referent="RBX000001E0">
         <Properties>
           <string name="Name">StoreShift</string>
           <ProtectedString name="Source"><![CDATA[-- StoreShift: "things shifting behind the shelves" in the store room (the dark maze).
@@ -21406,7 +22618,7 @@ return StoreShift
 ]]></ProtectedString>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="RBX000001DD">
+      <Item class="ModuleScript" referent="RBX000001E1">
         <Properties>
           <string name="Name">Storm</string>
           <ProtectedString name="Source"><![CDATA[-- Storm (server): the sky of the storm night, the same in a lobby server and a game server.
@@ -21448,7 +22660,7 @@ return Storm
 ]]></ProtectedString>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="RBX000001DE">
+      <Item class="ModuleScript" referent="RBX000001E2">
         <Properties>
           <string name="Name">TV</string>
           <ProtectedString name="Source"><![CDATA[-- TV: the cursed old TV in the hall.
@@ -21565,7 +22777,7 @@ return TV
       </Item>
     </Item>
   </Item>
-  <Item class="StarterPlayer" referent="RBX000001DF">
+  <Item class="StarterPlayer" referent="RBX000001E3">
     <Properties>
       <string name="Name">StarterPlayer</string>
       <token name="CameraMode">1</token>
@@ -21573,11 +22785,11 @@ return TV
       <bool name="CharacterUseJumpPower">true</bool>
       <float name="CharacterJumpPower">30</float>
     </Properties>
-    <Item class="StarterPlayerScripts" referent="RBX000001E0">
+    <Item class="StarterPlayerScripts" referent="RBX000001E4">
       <Properties>
         <string name="Name">StarterPlayerScripts</string>
       </Properties>
-      <Item class="LocalScript" referent="RBX000001E1">
+      <Item class="LocalScript" referent="RBX000001E5">
         <Properties>
           <string name="Name">ClientMain</string>
           <ProtectedString name="Source"><![CDATA[-- Client entry point. Starts every client module in the right order.
@@ -21642,9 +22854,27 @@ else
 	task.spawn(GhostPose.init)
 	task.spawn(SoundUtil.preloadAll)
 	task.spawn(require(Modules:WaitForChild("Ambience")).init) -- the night around the flat: city, wind, creaks
+	task.spawn(function() -- a phone's RUN, CROUCH and TORCH buttons, clear of the jump button (optional)
+		local touch = Modules:WaitForChild("TouchControls", 5)
+		if touch then
+			require(touch).init(Movement, Phone)
+		end
+	end)
+	task.spawn(function() -- prompts behind a wall are not offered (the server refuses them anyway)
+		local reach = Modules:WaitForChild("PromptReach", 5)
+		if reach then
+			require(reach).init()
+		end
+	end)
 	require(Modules:WaitForChild("Breath")).init() -- hold your breath when her hand reaches into your hiding spot
 	require(Modules:WaitForChild("AdminPanel")).init() -- developer testing panel (only builds for admins)
 	require(Modules:WaitForChild("Scares")).init() -- her face in a mirror, a whisper behind you
+	task.spawn(function() -- working mirrors: the dressing table and the bathroom glass (optional)
+		local mirrors = Modules:WaitForChild("Mirrors", 5)
+		if mirrors then
+			require(mirrors).init()
+		end
+	end)
 	task.spawn(function() -- the shared lamp ring, the lamp-lit film and the morning report (optional)
 		local m = Modules:WaitForChild("LampFinale", 5)
 		if m then
@@ -21669,11 +22899,11 @@ end
           <bool name="Disabled">false</bool>
         </Properties>
       </Item>
-      <Item class="Folder" referent="RBX000001E2">
+      <Item class="Folder" referent="RBX000001E6">
         <Properties>
           <string name="Name">ClientModules</string>
         </Properties>
-        <Item class="ModuleScript" referent="RBX000001E3">
+        <Item class="ModuleScript" referent="RBX000001E7">
           <Properties>
             <string name="Name">AdminPanel</string>
             <ProtectedString name="Source"><![CDATA[-- AdminPanel: developer testing UI (client-side).
@@ -22141,7 +23371,7 @@ return AdminPanel
 ]]></ProtectedString>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="RBX000001E4">
+        <Item class="ModuleScript" referent="RBX000001E8">
           <Properties>
             <string name="Name">Ambience</string>
             <ProtectedString name="Source"><![CDATA[-- Ambience: the night around the flat, on this screen only (a room's game, not the lobby).
@@ -22277,7 +23507,7 @@ return Ambience
 ]]></ProtectedString>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="RBX000001E5">
+        <Item class="ModuleScript" referent="RBX000001E9">
           <Properties>
             <string name="Name">Breath</string>
             <ProtectedString name="Source"><![CDATA[-- Breath: shown when the ghost searches your hiding spot (BreathSearch).
@@ -22874,7 +24104,7 @@ end
 return Breath]]></ProtectedString>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="RBX000001E6">
+        <Item class="ModuleScript" referent="RBX000001EA">
           <Properties>
             <string name="Name">Cutscene</string>
             <ProtectedString name="Source"><![CDATA[-- Cutscene: the opening film of a room's first night, on this client only.
@@ -22934,8 +24164,12 @@ local function key(px, py, pz, lx, ly, lz, fov): Key
 	return { pos = Vector3.new(px, py, pz), look = Vector3.new(lx, ly, lz), fov = fov }
 end
 
+-- The street is 177 studs under the flat since the building became thirteen floors (it was at
+-- y = -80): the first shot's heights are measured up from it. The shot ends looking up the tower
+-- (about four storeys of it and the lit windows above), so the building reads as tall.
+local STREET = (Config.Storm and Config.Storm.StreetY) or -177.3
 local SHOTS: { Shot } = {
-	{ name = "Street", t0 = 2.0, t1 = 5.4, a = key(27, -77.4, 82, 6, -72.5, 41, 46), b = key(31, -76.2, 89, 3, -61, 41, 42), haze = 0.3 },
+	{ name = "Street", t0 = 2.0, t1 = 5.4, a = key(27, STREET + 2.6, 82, 6, STREET + 7.5, 41, 46), b = key(32, STREET + 3.4, 91, 3, STREET + 38, 41, 48), haze = 0.3 },
 	{ name = "Across", t0 = 5.4, t1 = 9.7, a = key(-112, 9, -23, -60.5, 7.2, -34, 30), b = key(-98, 7.4, -29, -60.5, 7.0, -34, 23), focus = 44, haze = 0.22 },
 	{ name = "Corridor", t0 = 10.0, t1 = 16.6, a = key(-57, 1.4, -35.4, -20, 3.2, -33.6, 62), b = key(-11, 4.7, -33.4, 2, 5.4, -28, 52) },
 	{ name = "Door", t0 = 16.6, t1 = 19.7, a = key(-2.4, 5.2, -35.4, 0, 7.8, -27.6, 44), b = key(-0.9, 6.6, -31.8, 0, 8.9, -27.6, 34), focus = 5 },
@@ -22959,8 +24193,8 @@ local FADES = {
 
 -- The lines at the bottom: { from, to, text }. They type themselves in.
 local CAPTIONS = {
-	{ 0.4, 1.9, "Chennai. 8:45 PM. Amavasai. Three days of rain." },
-	{ 2.8, 5.2, "Thendral Apartments." },
+	{ 0.4, 1.9, "Chennai. 13 April, 8:45 PM. Amavasai. Three days of rain." },
+	{ 2.8, 5.2, "Harrington Apartment." },
 	{ 5.9, 9.3, "Flat 404 stood empty—nobody stayed past the first week." },
 	{ 10.6, 15.8, "Flat 404. Furnished. Six thousand rent." },
 	{ 20.5, 24.1, "The broker's note at the door: 'Light Paati's lamp before midnight.'" },
@@ -22983,8 +24217,13 @@ local LAMPS = {
 	{ 0, 5.6, "Lobby", "CabinBulb", { class = "PointLight", Color = Color3.fromRGB(255, 200, 130), Brightness = 1.2, Range = 14, Shadows = false } },
 }
 -- ...and lamps of its own: one just inside the corridor's west grille, behind her (the tube lights
--- are too weak to show her from across the lane), and a soft one in the dark hall.
+-- are too weak to show her from across the lane), and a soft one in the dark hall. The first two
+-- stand in front of the tower's face, above the street lamp's reach: without them the storeys over
+-- the third are black and the street shot's tilt shows no tower.
+local TOWER_GLOW = Color3.fromRGB(150, 170, 215)
 local FILLS = {
+	{ from = 0, to = 5.6, at = Vector3.new(8, STREET + 52, 62), Color = TOWER_GLOW, Brightness = 1.0, Range = 60, Shadows = false },
+	{ from = 0, to = 5.6, at = Vector3.new(8, STREET + 100, 62), Color = TOWER_GLOW, Brightness = 0.8, Range = 60, Shadows = false },
 	{ from = 5.2, to = 9.9, at = Vector3.new(-53, 10.5, -34), Color = Color3.fromRGB(255, 232, 196), Brightness = 2.4, Range = 26, Shadows = true },
 	{ from = 19.8, to = 24.6, at = Vector3.new(-2, 9.5, -13), Color = Color3.fromRGB(120, 140, 190), Brightness = 0.4, Range = 40, Shadows = false },
 }
@@ -23399,7 +24638,8 @@ CUES = {
 local function hideOtherScreens()
 	local playerGui = player:WaitForChild("PlayerGui")
 	local function hide(child: Instance)
-		if child:IsA("ScreenGui") and child ~= gui and child.Name ~= "Flat404Shaders" and child.Enabled then
+		-- (the loading screen, ReplicatedFirst/Loading.client.luau, takes itself away)
+		if child:IsA("ScreenGui") and child ~= gui and child.Name ~= "Flat404Shaders" and child.Name ~= "Flat404Loading" and child.Enabled then
 			hiddenGuis[child] = true
 			child.Enabled = false
 		end
@@ -23528,7 +24768,20 @@ function Cutscene.init(mode: string)
 			seen = true
 			-- only at a night's very start: not for someone who joins a night that is under way
 			if cfg.Enabled and gameState:GetAttribute("LockedIn") ~= true then
-				play(nil)
+				if player:GetAttribute("Flat404Loading") == true then
+					-- the loading screen is still up: the film waits for it, then plays if this is
+					-- still the night's start
+					task.spawn(function()
+						while player:GetAttribute("Flat404Loading") == true do
+							task.wait(0.1)
+						end
+						if gameState:GetAttribute("Phase") == "Playing" and not playing and gameState:GetAttribute("LockedIn") ~= true then
+							play(nil)
+						end
+					end)
+				else
+					play(nil)
+				end
 			end
 		elseif phase ~= "Playing" and playing and not heldAt then
 			finish() -- the night ended under the film (everybody left, a test restart)
@@ -23558,7 +24811,7 @@ return Cutscene
 ]]></ProtectedString>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="RBX000001E7">
+        <Item class="ModuleScript" referent="RBX000001EB">
           <Properties>
             <string name="Name">Effects</string>
             <ProtectedString name="Source"><![CDATA[-- Effects: the scary bits that only happen on YOUR screen.
@@ -23676,21 +24929,31 @@ local function buildScareUI(gui: ScreenGui)
 	scareWord.Parent = layer
 end
 
+-- The tearing bars of a scare. The playtesters found them "so annoying" (2026-12-07): they were up
+-- to a whole screen wide, a twentieth of it high, nearly solid, and also flickered the whole time
+-- she was near. Now: a few thin, faint slivers, only for the moment of a scare
+-- (Config.Glitch; Proximity = true brings the near-her flicker back).
 local function updateGlitchBars(visible: boolean, redBias: boolean?)
-	for _, bar in glitchBars do
-		if not visible or math.random() < 0.25 then
+	local g = (Config :: any).Glitch or {}
+	local count = g.Bars or 5
+	local minWidth, maxWidth = g.MinWidth or 0.15, g.MaxWidth or 0.5
+	local minHeight, maxHeight = g.MinHeight or 0.003, g.MaxHeight or 0.012
+	local minClear, maxClear = g.MinTransparency or 0.55, g.MaxTransparency or 0.85
+	for i, bar in glitchBars do
+		if not visible or i > count or math.random() < 0.25 then
 			bar.Visible = false
 		else
 			bar.Visible = true
-			bar.Size = UDim2.fromScale(math.random(35, 100) / 100, math.random(1, 5) / 100)
-			bar.Position = UDim2.fromScale((math.random(-15, 15)) / 100, math.random(0, 96) / 100)
+			local width = minWidth + math.random() * (maxWidth - minWidth)
+			bar.Size = UDim2.fromScale(width, minHeight + math.random() * (maxHeight - minHeight))
+			bar.Position = UDim2.fromScale(math.random() * (1 - width), math.random(0, 96) / 100)
 			if redBias and math.random() < 0.55 then
 				bar.BackgroundColor3 = Color3.fromRGB(math.random(140, 240), 15, 20)
 			else
 				local v = math.random(15, 220)
 				bar.BackgroundColor3 = Color3.fromRGB(v, v, v)
 			end
-			bar.BackgroundTransparency = math.random(15, 65) / 100
+			bar.BackgroundTransparency = minClear + math.random() * (maxClear - minClear)
 		end
 	end
 end
@@ -23724,6 +24987,7 @@ local function flashSubliminal(duration: number, word: string?, flashColor: Colo
 	end
 	glitchUntil = math.max(glitchUntil, os.clock() + duration)
 	local stopAt = os.clock() + duration
+	local g = (Config :: any).Glitch or {}
 	task.spawn(function()
 		local step = 0
 		while os.clock() < stopAt and token == scareToken do
@@ -23732,10 +24996,10 @@ local function flashSubliminal(duration: number, word: string?, flashColor: Colo
 			flashFrame.BackgroundColor3 = if on
 				then (flashColor or (if step % 4 == 1 then Color3.fromRGB(220, 220, 230) else Color3.fromRGB(145, 0, 10)))
 				else Color3.new(0, 0, 0)
-			flashFrame.BackgroundTransparency = if on then 0.55 else 0.82
+			flashFrame.BackgroundTransparency = if on then (g.FlashOn or 0.7) else (g.FlashOff or 0.9)
 			scareWord.Visible = word ~= nil and (step % 3 ~= 0)
 			scareWord.Position = UDim2.fromScale(0.05 + (math.random() - 0.5) * 0.04, 0.36 + (math.random() - 0.5) * 0.05)
-			task.wait(0.045)
+			task.wait(g.FlashStepSeconds or 0.07)
 		end
 		if token == scareToken then
 			flashFrame.BackgroundTransparency = 1
@@ -24198,7 +25462,7 @@ function Effects.init(hud: any)
 			updateGlitchBars(false)
 		elseif now < glitchUntil then
 			updateGlitchBars(true, true)
-		elseif fear > 0.72 and math.random() < 0.35 then
+		elseif ((Config :: any).Glitch or {}).Proximity == true and fear > 0.72 and math.random() < 0.35 then
 			updateGlitchBars(true, false)
 		else
 			updateGlitchBars(false)
@@ -24207,7 +25471,7 @@ function Effects.init(hud: any)
 		-- Camera shake when she is close or during a micro-scare
 		if now > jumpscareUntil then
 			local camera = workspace.CurrentCamera
-			local s = if fear > 0.6 then (fear - 0.6) * 0.06 else 0
+			local s = if fear > 0.6 then (fear - 0.6) * (((Config :: any).Glitch or {}).ProximityShake or 0.03) else 0
 			if now < shakeUntil then
 				s = math.max(s, shakePower)
 			end
@@ -24222,7 +25486,7 @@ return Effects
 ]]></ProtectedString>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="RBX000001E8">
+        <Item class="ModuleScript" referent="RBX000001EC">
           <Properties>
             <string name="Name">FinaleUI</string>
             <ProtectedString name="Source"><![CDATA[-- FinaleUI: small shared helpers for the lamp finale's client modules (LampFinale, LampRing,
@@ -24549,7 +25813,7 @@ return FinaleUI
 ]]></ProtectedString>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="RBX000001E9">
+        <Item class="ModuleScript" referent="RBX000001ED">
           <Properties>
             <string name="Name">Footsteps</string>
             <ProtectedString name="Source"><![CDATA[-- Footsteps (client, lobby and game servers): footstep sounds for EVERY character in the server, yours
@@ -25091,6 +26355,9 @@ local function step(rec: Record, root: BasePart, humanoid: Humanoid, feet: Attac
 	local volume = if speed >= sprintAt
 		then cfg.SprintVolume
 		else cfg.Volume * math.max(cfg.SlowVolumeScale, math.min(speed / cfg.WalkSpeed, 1))
+	if rec.player and rec.player:GetAttribute("Crouching") == true then
+		volume *= cfg.CrouchVolumeScale or 0.4 -- creeping
+	end
 	SoundUtil.setVolume(sound, volume * (1 + rng:NextNumber(-1, 1) * cfg.VolumeJitter))
 	SoundUtil.setSpeed(sound, 1 + rng:NextNumber(-1, 1) * cfg.PitchJitter)
 	sound.TimePosition = 0
@@ -25207,7 +26474,7 @@ return Footsteps
 ]]></ProtectedString>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="RBX000001EA">
+        <Item class="ModuleScript" referent="RBX000001EE">
           <Properties>
             <string name="Name">GhostPose</string>
             <ProtectedString name="Source"><![CDATA[-- GhostPose: moves the bones of Mohini's rigged body on this screen.
@@ -25491,7 +26758,7 @@ return GhostPose
 ]]></ProtectedString>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="RBX000001EB">
+        <Item class="ModuleScript" referent="RBX000001EF">
           <Properties>
             <string name="Name">HUD</string>
             <ProtectedString name="Source"><![CDATA[-- HUD: everything drawn on the player's screen.
@@ -25534,6 +26801,9 @@ local speakerLabel: TextLabel
 local messageShade: Frame
 local messageBox: CanvasGroup
 local phoneBars: Frame
+local healthBars: Frame
+local healthText: TextLabel
+local healthFill: Frame
 local leaveKey: Frame
 local controlsHint: TextLabel
 local titleLabel: TextLabel
@@ -25626,6 +26896,25 @@ function HUD.setBattery(fraction: number, active: boolean)
 	batteryText.TextTransparency = if fraction <= 0.2 then 0 else 0.2
 	-- a clean screen: only while the torch is on, or when the battery needs you to know
 	phoneBars.Visible = active or fraction <= 0.5
+end
+
+-- Health (bottom left, over the phone battery). The game has no hit points: she either lets you go,
+-- makes you struggle, or downs you. The bar shows where you stand in that: full until your one
+-- struggle of the night is used, half after you broke free (her next grab downs you), empty when down.
+function HUD.setHealth(fraction: number)
+	healthFill.Size = UDim2.fromScale(math.clamp(fraction, 0, 1), 1)
+	if fraction <= 0.01 then
+		healthText.Text = "HEALTH  DOWN"
+		healthText.TextColor3 = Color3.fromRGB(220, 70, 70)
+	elseif fraction <= 0.5 then
+		healthFill.BackgroundColor3 = Color3.fromRGB(235, 185, 70)
+		healthText.Text = "HEALTH  WEAK" -- words too, not only the colour
+		healthText.TextColor3 = Color3.fromRGB(235, 185, 70)
+	else
+		healthFill.BackgroundColor3 = Color3.fromRGB(225, 225, 230)
+		healthText.Text = "HEALTH"
+		healthText.TextColor3 = WHITE
+	end
 end
 
 -- Stamina: a thin white line at the bottom middle, only while you are not fully rested.
@@ -26053,7 +27342,7 @@ local function build()
 		TextXAlignment = Enum.TextXAlignment.Right,
 		TextColor3 = Color3.fromRGB(205, 95, 95),
 		TextStrokeTransparency = 0.7,
-		Text = "NIGHT 1  ·  AMAVASAI",
+		Text = (Config.Story and Config.Story.DateLine) or "13 APRIL  ·  AMAVASAI",
 	}, clockBox)
 	-- (what the team carries is in the objective list and the lamp ring: no "carrying:" line here)
 
@@ -26170,6 +27459,57 @@ local function build()
 		BackgroundColor3 = Color3.fromRGB(225, 225, 230),
 		BorderSizePixel = 0,
 	}, batteryBack)
+
+	-- Health (bottom left, above the battery): see HUD.setHealth
+	healthBars = make("Frame", {
+		Name = "Health",
+		AnchorPoint = Vector2.new(0, 1),
+		Position = UDim2.new(0, 0, 1, -(BARS_HEIGHT + 10)),
+		Size = UDim2.fromOffset(BARS_WIDTH, BARS_HEIGHT),
+		BackgroundTransparency = 1,
+		Visible = false,
+	}, panelArea)
+	healthText = make("TextLabel", {
+		Size = UDim2.new(1, 0, 0, 14),
+		BackgroundTransparency = 1,
+		Font = Enum.Font.GothamBold,
+		TextSize = 12,
+		TextColor3 = WHITE,
+		TextStrokeTransparency = 0.6,
+		TextTransparency = 0.2,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		Text = "HEALTH",
+	}, healthBars)
+	local healthBack = make("Frame", {
+		Size = UDim2.new(0, 120, 0, 4),
+		Position = UDim2.fromOffset(0, 18),
+		BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+		BackgroundTransparency = 0.8,
+		BorderSizePixel = 0,
+	}, healthBars)
+	healthFill = make("Frame", {
+		Size = UDim2.fromScale(1, 1),
+		BackgroundColor3 = Color3.fromRGB(225, 225, 230),
+		BorderSizePixel = 0,
+	}, healthBack)
+	make("Frame", { -- the notch between the two halves
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.fromScale(0.5, 0),
+		Size = UDim2.new(0, 2, 1, 0),
+		BackgroundColor3 = Color3.fromRGB(0, 0, 0),
+		BackgroundTransparency = 0.35,
+		BorderSizePixel = 0,
+		ZIndex = 2,
+	}, healthBack)
+
+	-- On a phone the bottom left belongs to the thumbstick (the bars sat on top of it): the two
+	-- bars go to the top left instead, under Roblox's own buttons.
+	if UserInputService.TouchEnabled then
+		healthBars.AnchorPoint = Vector2.new(0, 0)
+		healthBars.Position = UDim2.fromOffset(0, 44)
+		phoneBars.AnchorPoint = Vector2.new(0, 0)
+		phoneBars.Position = UDim2.fromOffset(0, 44 + BARS_HEIGHT + 6)
+	end
 
 	-- Stamina (bottom middle): a thin white line, only while you are out of breath from running
 	staminaBack = make("Frame", {
@@ -26673,6 +28013,10 @@ local function refreshAll()
 	titleLabel.Text = title
 	subtitleLabel.Text = gameState:GetAttribute("Subtitle") or ""
 	downedOverlay.Visible = player:GetAttribute("Downed") == true and phase == "Playing"
+	healthBars.Visible = phase == "Playing"
+	HUD.setHealth(
+		if player:GetAttribute("Downed") == true then 0 elseif player:GetAttribute("StruggleUsed") == true then 0.5 else 1
+	)
 	refreshReviveCountdown()
 	local struggling = player:GetAttribute("Struggling") == true and phase == "Playing" and player:GetAttribute("Downed") ~= true
 	struggleOverlay.Visible = struggling
@@ -26793,7 +28137,7 @@ return HUD
 ]]></ProtectedString>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="RBX000001EC">
+        <Item class="ModuleScript" referent="RBX000001F0">
           <Properties>
             <string name="Name">LampFilm</string>
             <ProtectedString name="Source"><![CDATA[-- LampFilm: the short film when the family's lamp catches (about 7.6 s), on this client only.
@@ -27575,7 +28919,7 @@ return LampFilm
 ]]></ProtectedString>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="RBX000001ED">
+        <Item class="ModuleScript" referent="RBX000001F1">
           <Properties>
             <string name="Name">LampFinale</string>
             <ProtectedString name="Source"><![CDATA[-- LampFinale (client): starts the shared lamp ring and decides when this screen plays the lamp-lit
@@ -27863,7 +29207,7 @@ return LampFinale
 ]]></ProtectedString>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="RBX000001EE">
+        <Item class="ModuleScript" referent="RBX000001F2">
           <Properties>
             <string name="Name">LampRing</string>
             <ProtectedString name="Source"><![CDATA[-- LampRing: the family's shared lamp ring, bottom centre of every screen, while the lamp is being lit.
@@ -28569,7 +29913,7 @@ return LampRing
 ]]></ProtectedString>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="RBX000001EF">
+        <Item class="ModuleScript" referent="RBX000001F3">
           <Properties>
             <string name="Name">LightFlicker</string>
             <ProtectedString name="Source"><![CDATA[-- LightFlicker: draws the tube-light flicker on THIS screen.
@@ -28667,7 +30011,7 @@ return LightFlicker
 ]]></ProtectedString>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="RBX000001F0">
+        <Item class="ModuleScript" referent="RBX000001F4">
           <Properties>
             <string name="Name">LobbyUI</string>
             <ProtectedString name="Source"><![CDATA[-- LobbyUI: the lobby screen (lobby servers only; ClientMain starts it when ServerMode is "Lobby").
@@ -28722,6 +30066,8 @@ local panel: Frame
 local pages: { [string]: Frame } = {}
 local playButton: TextButton
 local toast: TextLabel -- messages while the panel is shut (above PLAY)
+local partyBox: Frame -- public rooms open in this lobby, bottom right, one tap to join (panel shut)
+local partyList: Frame
 local panelToast: TextLabel -- messages while the panel is open (over its header)
 local cover: Frame -- the "going up" screen while teleporting
 local titleFrame: Frame
@@ -28731,6 +30077,7 @@ local page = "home"
 local busy = false
 local createPrivate = true
 local createMax = cfg.MaxRoomSize
+local calledLift: number? = nil -- the lift whose button opened the panel: a room made now takes that lift
 local toastToken = 0
 local refresh: () -> () -- set in build()
 
@@ -28892,6 +30239,8 @@ local function closePanel()
 	playButton.Visible = true
 	titleFrame.Visible = true
 	panelToast.Visible = false
+	calledLift = nil
+	refresh() -- the open parties corner comes back
 end
 
 -- BUILD -----------------------------------------------------------------------------
@@ -29041,7 +30390,7 @@ local function build()
 		TextColor3 = DIM,
 		TextStrokeTransparency = 0.6,
 		TextXAlignment = Enum.TextXAlignment.Left,
-		Text = "Thendral Apartments - ground floor",
+		Text = "Harrington Apartment - ground floor",
 	}, title)
 	scaleWith(title, function(vp)
 		return math.clamp(math.min(vp.X / 1300, vp.Y / 720), 0.6, 1.1)
@@ -29077,6 +30426,49 @@ local function build()
 		ZIndex = 20,
 	}, gui)
 	corner(toast, 3)
+
+	-- open parties (bottom right): asked for by playtesters, who did not find the list inside the
+	-- panel. Shown while the panel is shut and you are in no room; on a phone it sits above the
+	-- jump button.
+	partyBox = make("Frame", {
+		Name = "OpenParties",
+		AnchorPoint = Vector2.new(1, 1),
+		Position = UDim2.new(1, -16, 1, if game:GetService("UserInputService").TouchEnabled then -150 else -24),
+		Size = UDim2.fromOffset(340, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		BackgroundColor3 = INK,
+		BackgroundTransparency = 0.3,
+		BorderSizePixel = 0,
+		Visible = false,
+	}, gui)
+	corner(partyBox, 3)
+	stroke(partyBox, CREAM, 1, 0.82)
+	make("UIPadding", {
+		PaddingTop = UDim.new(0, 8),
+		PaddingBottom = UDim.new(0, 8),
+		PaddingLeft = UDim.new(0, 12),
+		PaddingRight = UDim.new(0, 10),
+	}, partyBox)
+	make("UIListLayout", { Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder }, partyBox)
+	label({
+		Size = UDim2.new(1, 0, 0, 24),
+		Font = TYPE_FONT,
+		TextSize = 20,
+		TextColor3 = CREAM,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		Text = "OPEN PARTIES",
+		LayoutOrder = 0,
+	}, partyBox)
+	partyList = make("Frame", {
+		Size = UDim2.new(1, 0, 0, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		BackgroundTransparency = 1,
+		LayoutOrder = 1,
+	}, partyBox)
+	make("UIListLayout", { Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder }, partyList)
+	scaleWith(partyBox, function(vp)
+		return math.clamp(math.min(vp.X / 1300, vp.Y / 640), 0.75, 1.1)
+	end)
 	scaleWith(toast, function(vp)
 		return math.clamp(math.min(vp.X / 700, vp.Y / 640), 0.65, 1.2)
 	end)
@@ -29103,7 +30495,7 @@ local function build()
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextWrapped = false,
 		TextScaled = true,
-		Text = "TAKE THE LIFT TO FLOOR 4",
+		Text = "TAKE THE LIFT TO FLOOR 13",
 	}, panel)
 	adapt(header, {
 		Size = UDim2.new(1, -100, 0, 52),
@@ -29332,7 +30724,7 @@ local function build()
 		refresh()
 	end)
 	makeBtn.Activated:Connect(function()
-		if ask("create", { private = createPrivate, max = createMax }) then
+		if ask("create", { private = createPrivate, max = createMax, lift = calledLift }) then
 			setPage("room")
 		end
 		refresh()
@@ -29551,7 +30943,7 @@ local function build()
 		Size = UDim2.fromOffset(600, 80),
 		Font = Enum.Font.SpecialElite,
 		TextSize = 34,
-		Text = "Going up to floor 4...",
+		Text = "Going up to floor 13...",
 		ZIndex = 51,
 	}, cover)
 
@@ -29567,8 +30959,9 @@ local function build()
 		elseif not r and page == "room" then
 			setPage("home")
 		end
-		header.Text = if page == "room" then "YOUR ROOM" elseif page == "create" then "NEW ROOM"
-			elseif page == "join" then "JOIN A ROOM" else "TAKE THE LIFT TO FLOOR 4"
+		local yourRoom = if r and typeof(r.lift) == "number" then string.format("YOUR ROOM  -  LIFT %d", r.lift) else "YOUR ROOM"
+		header.Text = if page == "room" then yourRoom elseif page == "create" then "NEW ROOM"
+			elseif page == "join" then "JOIN A ROOM" else "TAKE THE LIFT TO FLOOR 13"
 
 		-- home: public rooms
 		for _, row in rows do
@@ -29599,7 +30992,9 @@ local function build()
 				TextWrapped = false,
 				Font = Enum.Font.GothamMedium,
 				TextSize = if compact then 21 else 24,
-				Text = string.format("%s's room   %d/%d", info.host, info.count, info.max),
+				Text = if typeof(info.lift) == "number"
+					then string.format("Lift %d   %s's room   %d/%d", info.lift, info.host, info.count, info.max)
+					else string.format("%s's room   %d/%d", info.host, info.count, info.max),
 			}, row)
 			local b = if compact
 				then button("JOIN", RED, UDim2.fromOffset(100, 44), row, 21)
@@ -29613,6 +31008,45 @@ local function build()
 				refresh()
 			end)
 			table.insert(rows, row)
+		end
+
+		-- the same rooms, bottom right, while the panel is shut (at most three: it is a corner)
+		for _, child in partyList:GetChildren() do
+			if child:IsA("Frame") then
+				child:Destroy()
+			end
+		end
+		partyBox.Visible = r == nil and not panel.Visible and #view.rooms > 0
+		for i, info in view.rooms do
+			if i > 3 then
+				break
+			end
+			local row = make("Frame", {
+				Size = UDim2.new(1, 0, 0, 48),
+				BackgroundTransparency = 1,
+				LayoutOrder = i,
+			}, partyList)
+			label({
+				Size = UDim2.new(1, -104, 1, 0),
+				TextXAlignment = Enum.TextXAlignment.Left,
+				TextTruncate = Enum.TextTruncate.AtEnd,
+				TextWrapped = false,
+				Font = Enum.Font.GothamMedium,
+				TextSize = 20,
+				Text = if typeof(info.lift) == "number"
+					then string.format("Lift %d  %s   %d/%d", info.lift, info.host, info.count, info.max)
+					else string.format("%s   %d/%d", info.host, info.count, info.max),
+			}, row)
+			local b = button("JOIN", RED, UDim2.fromOffset(96, 44), row, 20)
+			b.AnchorPoint = Vector2.new(1, 0.5)
+			b.Position = UDim2.new(1, 0, 0.5, 0)
+			b.Activated:Connect(function()
+				if ask("joinRoom", info.id) then
+					openPanel()
+					setPage("room")
+				end
+				refresh()
+			end)
 		end
 
 		-- create
@@ -29727,7 +31161,7 @@ local function build()
 				waitText.Text = string.format("The lift is coming... %d", left)
 			elseif r.state == "teleporting" then
 				startBtn.Text = "GOING UP..."
-				waitText.Text = "Going up to floor 4..."
+				waitText.Text = "Going up to floor 13..."
 			else
 				startBtn.Text = if #r.members == 1 then "START SOLO" else "START"
 				waitText.Text = "Waiting for the host to press START..."
@@ -29793,11 +31227,21 @@ function LobbyUI.init()
 			showToast(text, style)
 		end
 	end)
-	-- the lift's call button
+	-- a lift's call button: the panel opens. If the lift already has a public room with a place free
+	-- (the server keeps its id on the button) and you are in no room, you join that one; otherwise a
+	-- room you make now takes this lift.
 	ProximityPromptService.PromptTriggered:Connect(function(prompt)
-		if prompt.Name == "LiftPrompt" then
-			openPanel()
+		if prompt.Name ~= "LiftPrompt" then
+			return
 		end
+		local button = prompt.Parent
+		local number = button and button:GetAttribute("Lift")
+		local roomId = button and button:GetAttribute("RoomId")
+		if typeof(roomId) == "string" and not view.room then
+			ask("joinRoom", roomId) -- (the answer's toast says why not, if not)
+		end
+		openPanel()
+		calledLift = if typeof(number) == "number" then number else nil
 	end)
 	-- the countdown ticks on this screen between server updates
 	task.spawn(function()
@@ -29818,7 +31262,7 @@ function LobbyUI.init()
 			Size = UDim2.fromOffset(600, 80),
 			Font = Enum.Font.SpecialElite,
 			TextSize = 34,
-			Text = "Floor 4...",
+			Text = "Floor 13...",
 		}, f)
 		TeleportService:SetTeleportGui(teleportGui)
 	end)
@@ -29828,7 +31272,855 @@ return LobbyUI
 ]]></ProtectedString>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="RBX000001F1">
+        <Item class="ModuleScript" referent="RBX000001F5">
+          <Properties>
+            <string name="Name">Mirrors</string>
+            <ProtectedString name="Source"><![CDATA[-- Client-only bathroom and bedroom mirrors. A small, reflected copy of the nearby flat
+-- sits behind each glass in a ViewportFrame. Meshes are treated as left/right symmetric
+-- and the picture looks best from roughly in front of the glass.
+-- Studio: start in Game mode, approach both mirrors, and turn away and back. In a
+-- two-client test, check your own avatar, a teammate, a swinging door and a manifest
+-- ghost. Walk away from both mirrors for ReleaseSeconds, then return to check rebuilds.
+
+local CollectionService = game:GetService("CollectionService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+
+local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
+local Mirrors = {}
+
+type Entry = { Model: string, Glass: string, CornerRadius: number? }
+local DEFAULT_ENTRIES: { Entry } = {
+	{ Model = "DressingTable", Glass = "DressingTable_Mirror", CornerRadius = 0.24 },
+	{ Model = "SoapShelf", Glass = "SoapShelf_Mirror", CornerRadius = 0 },
+}
+local SOURCE_FOLDERS = { Structure = true, Decor = true, Dressing = true, Doors = true, Lights = true }
+local RENDER_STEP = "Flat404Mirrors"
+local HIDDEN_TRANSPARENCY = 0.9
+local PANEL_THICKNESS = 0.01
+local FULL_SIZE = UDim2.fromScale(1, 1)
+
+local range = (Config.Mirrors or {}).Range or 26
+local activeDistance = (Config.Mirrors or {}).ActiveDistance or 16
+local releaseSeconds = (Config.Mirrors or {}).ReleaseSeconds or 20
+local partsPerUpdate = math.max(1, math.floor((Config.Mirrors or {}).PartsPerUpdate or 8))
+local maxParts = math.max(0, math.floor(if UserInputService.TouchEnabled
+	then (Config.Mirrors or {}).TouchMaxParts or 110
+	else (Config.Mirrors or {}).MaxParts or 180))
+local updatePeriod = 1 / math.max(1, (Config.Mirrors or {}).UpdatesPerSecond or 30)
+local discoveryPeriod = (Config.Mirrors or {}).DiscoverySeconds or 1
+local sourceWait = (Config.Mirrors or {}).SourceWaitSeconds or 5
+
+type PartPair = { source: BasePart, copy: BasePart, pose: CFrame? }
+type BonePair = { source: Bone, copy: Bone }
+type Actor = {
+	copy: Model,
+	parts: { PartPair },
+	bones: { BonePair },
+	connections: { RBXScriptConnection },
+	dirty: boolean,
+}
+type Candidate = { source: BasePart, score: number, door: boolean }
+type Scene = {
+	copies: { [BasePart]: BasePart },
+	doors: { [BasePart]: PartPair },
+	actors: { [Model]: Actor },
+	pending: { Candidate },
+	cursor: number,
+	dirty: boolean,
+	ready: boolean,
+}
+type Mirror = {
+	glass: BasePart,
+	panel: Part,
+	view: ViewportFrame,
+	camera: Camera,
+	world: WorldModel,
+	plane: CFrame,
+	corners: { Vector3 },
+	height: number,
+	lastNear: number,
+	scene: Scene?,
+}
+type Slot = { entry: Entry, mirror: Mirror?, warned: boolean }
+
+-- A model in the workspace with this tag is drawn in the mirrors like a player (its parts' own
+-- Transparency, whatever LocalTransparencyModifier hides them in the room). Scares.luau uses it for
+-- the mirror scare: she stands behind you in the glass, and when you turn round nobody is there.
+local MIRROR_ONLY_TAG = "MirrorOnly"
+local liveSlots: { Slot } = {}
+
+local function rounded(gui: GuiObject, radius: number)
+	if radius > 0 then
+		local corner = Instance.new("UICorner")
+		corner.CornerRadius = UDim.new(radius, 0)
+		corner.Parent = gui
+	end
+end
+
+local function fill(parent: Instance, name: string, colour: Color3, transparency: number, z: number, radius: number): Frame
+	local frame = Instance.new("Frame")
+	frame.Name = name
+	frame.Size = FULL_SIZE
+	frame.BorderSizePixel = 0
+	frame.BackgroundColor3 = colour
+	frame.BackgroundTransparency = transparency
+	frame.ZIndex = z
+	rounded(frame, radius)
+	frame.Parent = parent
+	return frame
+end
+
+local function makeMirror(prop: Model, glass: BasePart, entry: Entry): Mirror
+	local size, frame = glass.Size, glass.CFrame
+	local normal, up, width, height, depth
+	if size.X <= size.Y and size.X <= size.Z then
+		normal, up, width, height, depth = frame.RightVector, frame.UpVector, size.Z, size.Y, size.X
+	elseif size.Y <= size.Z then
+		normal, up, width, height, depth = frame.UpVector, frame.LookVector, size.X, size.Z, size.Y
+	else
+		normal, up, width, height, depth = frame.LookVector, frame.UpVector, size.X, size.Y, size.Z
+	end
+	local pivot = prop:GetPivot()
+	if normal:Dot(pivot.LookVector) < 0 then
+		normal = -normal
+	end
+	if up:Dot(pivot.UpVector) < 0 then
+		up = -up
+	end
+	local centre = frame.Position + normal * (depth / 2)
+	local plane = CFrame.lookAt(centre, centre + normal, up)
+	local rightOffset, upOffset = plane.RightVector * (width / 2), plane.UpVector * (height / 2)
+
+	local panel = Instance.new("Part")
+	panel.Name = entry.Model .. "Reflection"
+	panel.Size = Vector3.new(width, height, PANEL_THICKNESS)
+	panel.CFrame = plane * CFrame.new(0, 0, PANEL_THICKNESS / 2 - ((Config.Mirrors or {}).GlassOffset or 0.02))
+	panel.Anchored = true
+	panel.Transparency = 1
+	panel.CanCollide = false
+	panel.CanQuery = false -- The scare's sight check can still hit the original glass.
+	panel.CanTouch = false
+	panel.CastShadow = false
+
+	local surface = Instance.new("SurfaceGui")
+	surface.Face = Enum.NormalId.Front
+	surface.Active = false
+	surface.AlwaysOnTop = false
+	surface.LightInfluence = 0
+	surface.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	surface.PixelsPerStud = if UserInputService.TouchEnabled
+		then (Config.Mirrors or {}).TouchPixelsPerStud or 56
+		else (Config.Mirrors or {}).PixelsPerStud or 84
+	-- Off until there is a reflection to show: from far away, from behind or while the copy is
+	-- still being made, the player sees the prop's own glass, not a black panel.
+	surface.Enabled = false
+	-- In PlayerGui with the panel as Adornee: a ViewportFrame in a SurfaceGui that is parented to a
+	-- part in Workspace is not drawn at all (seen in Studio, 2026-12-06: labels showed, it did not).
+	surface.Name = entry.Model .. "Reflection"
+	surface.ResetOnSpawn = false
+	surface.Adornee = panel
+	surface.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
+
+	local radius = math.clamp(entry.CornerRadius or 0, 0, 0.5)
+	local backing = Color3.fromRGB(15, 17, 21)
+	fill(surface, "DarkGlass", backing, 0, 1, radius)
+	local view = Instance.new("ViewportFrame")
+	view.Name = "Reflection"
+	view.Size = FULL_SIZE
+	view.BackgroundTransparency = 1
+	view.Visible = false
+	view.ZIndex = 2
+	view.Ambient = (Config.Mirrors or {}).Ambient or Color3.fromRGB(118, 123, 135)
+	view.LightColor = (Config.Mirrors or {}).LightColor or Color3.fromRGB(94, 101, 116)
+	view.LightDirection = (-normal - up).Unit
+	rounded(view, radius)
+	view.Parent = surface
+
+	-- UICorner rounds only its own object, so every layer gets the same radius.
+	local black = Color3.new()
+	fill(surface, "Tint", (Config.Mirrors or {}).Tint or black,
+		math.clamp((Config.Mirrors or {}).TintTransparency or 0.35, 0, 1), 3, radius)
+	local edge = math.clamp((Config.Mirrors or {}).VignetteTransparency or 0.84, 0, 1)
+	for _, angle in { 0, 90 } do
+		local shade = fill(surface, "EdgeShade", black, 0, 4, radius)
+		local gradient = Instance.new("UIGradient")
+		gradient.Rotation = angle
+		gradient.Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, edge),
+			NumberSequenceKeypoint.new(0.25, 1),
+			NumberSequenceKeypoint.new(0.75, 1),
+			NumberSequenceKeypoint.new(1, edge),
+		})
+		gradient.Parent = shade
+	end
+
+	local camera = Instance.new("Camera")
+	camera.FieldOfViewMode = Enum.FieldOfViewMode.Vertical
+	camera.Parent = view
+	view.CurrentCamera = camera
+	local world = Instance.new("WorldModel")
+	world.Parent = view
+	panel.Parent = workspace
+	return {
+		glass = glass, panel = panel, view = view, world = world, camera = camera, plane = plane,
+		height = height, lastNear = 0,
+		corners = {
+			centre + rightOffset + upOffset, centre - rightOffset + upOffset,
+			centre + rightOffset - upOffset, centre - rightOffset - upOffset,
+		},
+	}
+end
+
+local function reflectVector(vector: Vector3, normal: Vector3): Vector3
+	return vector - 2 * vector:Dot(normal) * normal
+end
+
+local function reflectFrame(frame: CFrame, plane: CFrame): CFrame
+	local centre, normal = plane.Position, plane.LookVector
+	local position = centre + reflectVector(frame.Position - centre, normal)
+	-- Negating the reflected right vector gives Roblox a right-handed frame.
+	return CFrame.fromMatrix(position, -reflectVector(frame.RightVector, normal), reflectVector(frame.UpVector, normal))
+end
+
+local function moveCopy(pair: PartPair, plane: CFrame)
+	local pose = pair.source.CFrame
+	if pair.pose ~= pose then
+		pair.copy.CFrame = reflectFrame(pose, plane)
+		pair.pose = pose
+	end
+end
+
+local function stripTags(instance: Instance)
+	for _, tag in instance:GetTags() do
+		instance:RemoveTag(tag)
+	end
+end
+
+local function preparePart(part: BasePart)
+	part.Anchored = true
+	part.CanCollide = false
+	part.CanQuery = false
+	part.CanTouch = false
+	part.CastShadow = false
+	part.LocalTransparencyModifier = 0
+end
+
+local function isSurface(instance: Instance): boolean
+	return instance:IsA("DataModelMesh") or instance:IsA("Decal") or instance:IsA("SurfaceAppearance")
+end
+
+local function copyMapPart(source: BasePart, plane: CFrame): BasePart?
+	local copy = source:Clone()
+	if not copy then
+		return nil
+	end
+	for _, child in copy:GetChildren() do
+		if not isSurface(child) then
+			child:Destroy()
+		else
+			child:ClearAllChildren()
+			stripTags(child)
+			if child:IsA("Decal") then
+				child.LocalTransparencyModifier = 0
+			end
+		end
+	end
+	stripTags(copy)
+	preparePart(copy)
+	copy.CFrame = reflectFrame(source.CFrame, plane)
+	return copy
+end
+
+local function isAppearance(instance: Instance): boolean
+	return instance:IsA("BasePart") or instance:IsA("Accessory") or instance:IsA("Humanoid")
+		or instance:IsA("Clothing") or instance:IsA("ShirtGraphic") or instance:IsA("BodyColors")
+		or instance:IsA("CharacterMesh") or instance:IsA("BaseWrap") or instance:IsA("Attachment")
+		or instance:IsA("FaceControls") or isSurface(instance)
+end
+
+local function prepareActor(source: Instance, copy: Instance, actor: Actor)
+	stripTags(copy)
+	if source:IsA("BasePart") and copy:IsA("BasePart") then
+		preparePart(copy)
+		table.insert(actor.parts, { source = source, copy = copy })
+	elseif source:IsA("Bone") and copy:IsA("Bone") then
+		table.insert(actor.bones, { source = source, copy = copy })
+	elseif copy:IsA("Decal") then
+		-- First person can hide the face decal as well as the head.
+		copy.LocalTransparencyModifier = 0
+	elseif copy:IsA("Humanoid") then
+		copy.RequiresNeck = false
+		copy.BreakJointsOnDeath = false
+		copy.EvaluateStateMachine = false
+		copy.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
+		copy.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOff
+	end
+
+	local originals = source:GetChildren()
+	local used: { [Instance]: boolean } = {}
+	for _, child in copy:GetChildren() do
+		if isAppearance(child) or child:IsA("Model") or child:IsA("Folder") then
+			-- Pair within each parent so repeated accessory/Handle names do not overwrite each other.
+			local matched = false
+			for _, original in originals do
+				if original.Archivable and not used[original] and original.ClassName == child.ClassName
+					and original.Name == child.Name then
+					used[original] = true
+					matched = true
+					prepareActor(original, child, actor)
+					break
+				end
+			end
+			if matched then
+				continue
+			end
+		end
+		child:Destroy()
+	end
+end
+
+local function copyActor(source: Model): Actor?
+	local wasArchivable = source.Archivable
+	source.Archivable = true
+	local ok, copy = pcall(function()
+		return source:Clone()
+	end)
+	source.Archivable = wasArchivable
+	if not ok or not copy then
+		return nil
+	end
+	local actor: Actor = { copy = copy, parts = {}, bones = {}, connections = {}, dirty = false }
+	prepareActor(source, copy, actor)
+	local function appearanceChanged(instance: Instance)
+		if isAppearance(instance) then
+			actor.dirty = true
+		end
+	end
+	table.insert(actor.connections, source.DescendantAdded:Connect(appearanceChanged))
+	table.insert(actor.connections, source.DescendantRemoving:Connect(appearanceChanged))
+	return actor
+end
+
+local function removeActor(scene: Scene, source: Model)
+	local actor = scene.actors[source]
+	if actor then
+		for _, connection in actor.connections do
+			connection:Disconnect()
+		end
+		actor.copy:Destroy()
+		scene.actors[source] = nil
+	end
+end
+
+local function updateActor(mirror: Mirror, scene: Scene, source: Model, position: Vector3, ghost: boolean)
+	local actor = scene.actors[source]
+	if (position - mirror.plane.Position).Magnitude > range then
+		if actor and actor.copy.Parent then
+			actor.copy.Parent = nil
+		end
+		return
+	end
+	if actor and actor.dirty then
+		removeActor(scene, source)
+		actor = nil
+	end
+	if not actor then
+		actor = copyActor(source)
+		if not actor then
+			return
+		end
+		scene.actors[source] = actor
+	end
+	local visible = false
+	local centre, normal = mirror.plane.Position, mirror.plane.LookVector
+	for _, pair in actor.parts do
+		local part, copy = pair.source, pair.copy
+		local transparency = 1
+		if part:IsDescendantOf(source) and (part.Position - centre):Dot(normal) > 0 then
+			transparency = part.Transparency
+			if ghost then
+				-- Effects can hide Valli locally even when her replicated parts are opaque.
+				transparency = 1 - (1 - transparency) * (1 - part.LocalTransparencyModifier)
+			end
+			if transparency < 1 then
+				visible = true
+				moveCopy(pair, mirror.plane)
+			end
+		end
+		if copy.Transparency ~= transparency then
+			copy.Transparency = transparency
+		end
+	end
+	if visible then
+		for _, pair in actor.bones do
+			if pair.source:IsDescendantOf(source) then
+				pair.copy.Transform = pair.source.Transform
+			end
+		end
+	end
+	local parent = if visible then mirror.world else nil
+	if actor.copy.Parent ~= parent then
+		actor.copy.Parent = parent
+	end
+end
+
+local function distanceInFront(part: BasePart, plane: CFrame, margin: number): number?
+	local frame, half = part.CFrame, part.Size / 2
+	local normal = plane.LookVector
+	local projectedHalf = math.abs(frame.RightVector:Dot(normal)) * half.X
+		+ math.abs(frame.UpVector:Dot(normal)) * half.Y + math.abs(frame.LookVector:Dot(normal)) * half.Z
+	if (frame.Position - plane.Position):Dot(normal) + projectedHalf + margin <= 0 then
+		return nil
+	end
+	-- Use the distance to the box so long floors and walls can be kept even with faraway centres.
+	local offset = frame:PointToObjectSpace(plane.Position)
+	local distance = Vector3.new(
+		math.max(0, math.abs(offset.X) - half.X),
+		math.max(0, math.abs(offset.Y) - half.Y),
+		math.max(0, math.abs(offset.Z) - half.Z)
+	).Magnitude
+	return if distance <= range + margin then distance else nil
+end
+
+local function doorTravel(part: BasePart, folder: Instance): number
+	local top: Instance = part
+	while top.Parent and top.Parent ~= folder do
+		top = top.Parent
+	end
+	return if top:IsA("BasePart") then top.Size.X + top.Size.Z else 0
+end
+
+local function planScene(map: Instance, mirror: Mirror, scene: Scene)
+	local candidates: { Candidate } = {}
+	for name in SOURCE_FOLDERS do
+		local folder = map:FindFirstChild(name)
+		if not folder then
+			continue
+		end
+		local door = name == "Doors"
+		for _, part in folder:GetDescendants() do
+			-- Not the mirror's own prop: its meshes are one piece per colour, so the frame and the
+			-- back board behind the glass cannot be left out alone, and mirrored they would stand in
+			-- front of the glass and fill the whole picture (they did).
+			if part:IsA("BasePart") and part ~= mirror.glass and part.Archivable and part.Transparency < HIDDEN_TRANSPARENCY
+				and not (mirror.glass.Parent and part:IsDescendantOf(mirror.glass.Parent))
+			then
+				-- Include the hinge's travel so a door can swing into the reflection after loading.
+				local distance = distanceInFront(part, mirror.plane, if door then doorTravel(part, folder) else 0)
+				if distance then
+					local size = part.Size
+					local area = size.X * size.Y + size.Y * size.Z + size.X * size.Z
+					table.insert(candidates, { source = part, score = area / (1 + distance * distance), door = door })
+				end
+			end
+		end
+	end
+	table.sort(candidates, function(a, b)
+		return a.score > b.score
+	end)
+	local keep: { [BasePart]: boolean } = {}
+	local pending: { Candidate } = {}
+	for index = 1, math.min(maxParts, #candidates) do
+		local candidate = candidates[index]
+		keep[candidate.source] = true
+		if not scene.copies[candidate.source] then
+			table.insert(pending, candidate)
+		end
+	end
+	for source, copy in scene.copies do
+		if not keep[source] then
+			copy:Destroy()
+			scene.copies[source] = nil
+			scene.doors[source] = nil
+		end
+	end
+	scene.pending, scene.cursor, scene.dirty = pending, 1, false
+end
+
+local function buildBatch(map: Instance, mirror: Mirror, scene: Scene)
+	if scene.dirty then
+		planScene(map, mirror, scene)
+	elseif #scene.pending == 0 then
+		return
+	end
+	local last = math.min(#scene.pending, scene.cursor + partsPerUpdate - 1)
+	for index = scene.cursor, last do
+		local candidate = scene.pending[index]
+		local source = candidate.source
+		if source.Archivable and source:IsDescendantOf(map) and source.Transparency < HIDDEN_TRANSPARENCY then
+			local copy = copyMapPart(source, mirror.plane)
+			if copy then
+				if candidate.door then
+					scene.doors[source] = { source = source, copy = copy, pose = source.CFrame }
+				end
+				scene.copies[source] = copy
+				copy.Parent = mirror.world
+			end
+		end
+	end
+	scene.cursor = last + 1
+	if last == #scene.pending then
+		table.clear(scene.pending)
+		scene.ready = true
+	end
+end
+
+local function updateDoors(mirror: Mirror, scene: Scene, map: Instance)
+	for source, pair in scene.doors do
+		local transparency = 1
+		if source:IsDescendantOf(map) and distanceInFront(source, mirror.plane, 0) then
+			transparency = source.Transparency
+			if transparency < 1 then
+				moveCopy(pair, mirror.plane)
+			end
+		end
+		if pair.copy.Transparency ~= transparency then
+			pair.copy.Transparency = transparency
+		end
+	end
+end
+
+local function release(mirror: Mirror)
+	local scene = mirror.scene
+	if scene then
+		for source in scene.actors do
+			removeActor(scene, source)
+		end
+		mirror.world:ClearAllChildren()
+		mirror.scene = nil
+	end
+end
+
+local function onScreen(camera: Camera, mirror: Mirror): boolean
+	local centre, centreOnScreen = camera:WorldToViewportPoint(mirror.plane.Position)
+	if centreOnScreen and centre.Z > 0 then
+		return true
+	end
+	local left, right, top, bottom = math.huge, -math.huge, math.huge, -math.huge
+	for _, corner in mirror.corners do
+		local point, visible = camera:WorldToViewportPoint(corner)
+		if visible and point.Z > 0 then
+			return true
+		end
+		if point.Z > 0 then
+			left, right = math.min(left, point.X), math.max(right, point.X)
+			top, bottom = math.min(top, point.Y), math.max(bottom, point.Y)
+		end
+	end
+	-- The rectangle can cross the screen even if none of its corners are inside it.
+	local size = camera.ViewportSize
+	return left < size.X and right > 0 and top < size.Y and bottom > 0
+end
+
+local function characterRoot(character: Model): BasePart?
+	local root = character:FindFirstChild("HumanoidRootPart")
+	return if root and root:IsA("BasePart") and character:IsDescendantOf(workspace) then root else nil
+end
+
+local function anyPlayerNear(characters: { [Player]: Model }, centre: Vector3): boolean
+	for _, character in characters do
+		local root = characterRoot(character)
+		if root and (root.Position - centre).Magnitude <= activeDistance then
+			return true
+		end
+	end
+	return false
+end
+
+local function updateMirror(map: Instance, mirror: Mirror, camera: Camera?, now: number, characters: { [Player]: Model })
+	local offset = camera and camera.CFrame.Position - mirror.plane.Position
+	local distance = if offset then offset.Magnitude else math.huge
+	local nearby = distance <= activeDistance
+	local scene = mirror.scene
+	if nearby or (scene and anyPlayerNear(characters, mirror.plane.Position)) then
+		mirror.lastNear = now
+	end
+	if not (camera and offset and nearby and offset:Dot(mirror.plane.LookVector) > 0 and onScreen(camera, mirror)) then
+		if mirror.view.Visible then
+			mirror.view.Visible = false
+			local surface = mirror.view.Parent
+			if surface and surface:IsA("SurfaceGui") then
+				surface.Enabled = false
+			end
+		end
+		if scene and now - mirror.lastNear >= releaseSeconds then
+			release(mirror)
+		end
+		return
+	end
+
+	if not scene then
+		scene = { copies = {}, doors = {}, actors = {}, pending = {}, cursor = 1, dirty = true, ready = false }
+		mirror.scene = scene
+	end
+	buildBatch(map, mirror, scene)
+	updateDoors(mirror, scene, map)
+	for _, character in characters do
+		local root = characterRoot(character)
+		if root then
+			updateActor(mirror, scene, character, root.Position, false)
+		else
+			removeActor(scene, character)
+		end
+	end
+	for _, ghost in CollectionService:GetTagged("Ghost") do
+		if ghost:IsA("Model") and ghost:IsDescendantOf(workspace) then
+			updateActor(mirror, scene, ghost, ghost:GetPivot().Position, true)
+		end
+	end
+	for _, apparition in CollectionService:GetTagged(MIRROR_ONLY_TAG) do
+		if apparition:IsA("Model") and apparition:IsDescendantOf(workspace) then
+			updateActor(mirror, scene, apparition, apparition:GetPivot().Position, false)
+		end
+	end
+
+	-- Roblox has no off-axis projection. A centred camera with a matching vertical
+	-- field of view approximates it and looks best from roughly in front of the glass.
+	local plane = mirror.plane
+	mirror.camera.CFrame = CFrame.lookAt(camera.CFrame.Position, plane.Position, plane.UpVector)
+	mirror.camera.FieldOfView = math.clamp(math.deg(2 * math.atan(mirror.height / (2 * distance))), 5, 110)
+	if mirror.view.Visible ~= scene.ready then
+		mirror.view.Visible = scene.ready
+		local surface = mirror.view.Parent
+		if surface and surface:IsA("SurfaceGui") then
+			surface.Enabled = scene.ready
+		end
+	end
+end
+
+local started = false
+
+-- The tag for a model that only the mirrors show (see MIRROR_ONLY_TAG).
+Mirrors.OnlyTag = MIRROR_ONLY_TAG
+
+-- For the mirror scare: if this glass is a working mirror that is drawing a reflection right now,
+-- its plane (at the glass, LookVector = out of the glass into the room); else nil.
+function Mirrors.planeOf(glass: BasePart): CFrame?
+	for _, slot in liveSlots do
+		local mirror = slot.mirror
+		if mirror and mirror.glass == glass and mirror.view.Visible then
+			return mirror.plane
+		end
+	end
+	return nil
+end
+
+function Mirrors.init()
+	if started or (Config.Mirrors or {}).Enabled == false then
+		return
+	end
+	started = true
+	local map = workspace:WaitForChild("Map", sourceWait)
+	local entries: { Entry } = (Config.Mirrors or {}).Entries or DEFAULT_ENTRIES
+	local slots: { Slot } = {}
+	for _, entry in entries do
+		if not map then
+			warn(("Mirrors: missing Map.Dressing.%s.%s"):format(entry.Model, entry.Glass))
+		else
+			table.insert(slots, { entry = entry, warned = false })
+		end
+	end
+	if not map or #slots == 0 then
+		started = false
+		return
+	end
+	liveSlots = slots
+	local rootMap = map
+	local localPlayer = Players.LocalPlayer
+	local characters: { [Player]: Model } = {}
+	local playerConnections: { [Player]: { RBXScriptConnection } } = {}
+	local connections: { RBXScriptConnection } = {}
+	local running = true
+
+	local function dropMirror(slot: Slot)
+		local mirror = slot.mirror
+		if mirror then
+			release(mirror)
+			local surface = mirror.view.Parent
+			if surface then
+				surface:Destroy() -- it lives in PlayerGui, not under the panel
+			end
+			mirror.panel:Destroy()
+			slot.mirror = nil
+		end
+	end
+
+	local function dropActor(character: Model)
+		for _, slot in slots do
+			local scene = slot.mirror and slot.mirror.scene
+			if scene then
+				removeActor(scene, character)
+			end
+		end
+	end
+
+	local function addPlayer(player: Player)
+		if playerConnections[player] then
+			return
+		end
+		playerConnections[player] = {
+			player.CharacterAdded:Connect(function(character)
+				if characters[player] then
+					dropActor(characters[player])
+				end
+				characters[player] = character
+			end),
+			player.CharacterRemoving:Connect(function(character)
+				if characters[player] == character then
+					characters[player] = nil
+				end
+				dropActor(character)
+			end),
+		}
+		characters[player] = player.Character
+	end
+
+	local function dropPlayer(player: Player)
+		local owned = playerConnections[player]
+		if owned then
+			for _, connection in owned do
+				connection:Disconnect()
+			end
+			playerConnections[player] = nil
+		end
+		local character = characters[player]
+		if character then
+			characters[player] = nil
+			dropActor(character)
+		end
+	end
+
+	local function stop()
+		if not running then
+			return
+		end
+		running = false
+		RunService:UnbindFromRenderStep(RENDER_STEP)
+		for _, connection in connections do
+			connection:Disconnect()
+		end
+		for player in playerConnections do
+			dropPlayer(player)
+		end
+		for _, slot in slots do
+			dropMirror(slot)
+		end
+		started = false
+	end
+
+	local function mapChanged(instance: Instance, removing: boolean)
+		if not instance:IsA("BasePart") then
+			return
+		end
+		local top: Instance? = instance
+		while top and top.Parent ~= rootMap do
+			top = top.Parent
+		end
+		local relevant = top and SOURCE_FOLDERS[top.Name]
+		for _, slot in slots do
+			local mirror = slot.mirror
+			if not mirror then
+				continue
+			end
+			if removing and mirror.glass == instance then
+				dropMirror(slot)
+				continue
+			end
+			local scene = mirror.scene
+			if scene then
+				local copy = scene.copies[instance]
+				if copy or relevant then
+					scene.dirty = true
+				end
+				if removing and copy then
+					copy:Destroy()
+					scene.copies[instance] = nil
+					scene.doors[instance] = nil
+				end
+			end
+		end
+	end
+
+	table.insert(connections, Players.PlayerAdded:Connect(addPlayer))
+	table.insert(connections, Players.PlayerRemoving:Connect(function(player)
+		if player == localPlayer then
+			stop()
+		else
+			dropPlayer(player)
+		end
+	end))
+	table.insert(connections, rootMap.Destroying:Connect(stop))
+	table.insert(connections, rootMap.AncestryChanged:Connect(function()
+		if rootMap.Parent ~= workspace then
+			stop()
+		end
+	end))
+	table.insert(connections, rootMap.DescendantAdded:Connect(function(instance)
+		mapChanged(instance, false)
+	end))
+	table.insert(connections, rootMap.DescendantRemoving:Connect(function(instance)
+		mapChanged(instance, true)
+	end))
+	table.insert(connections, CollectionService:GetInstanceRemovedSignal("Ghost"):Connect(function(instance)
+		if instance:IsA("Model") then
+			dropActor(instance)
+		end
+	end))
+	table.insert(connections, CollectionService:GetInstanceRemovedSignal(MIRROR_ONLY_TAG):Connect(function(instance)
+		if instance:IsA("Model") then
+			dropActor(instance)
+		end
+	end))
+	for _, player in Players:GetPlayers() do
+		addPlayer(player)
+	end
+
+	local warnAt = os.clock() + sourceWait
+	local nextDiscovery, nextUpdate = 0, 0
+	RunService:BindToRenderStep(RENDER_STEP, Enum.RenderPriority.Last.Value, function()
+		local now = os.clock()
+		if now < nextUpdate then
+			return
+		end
+		nextUpdate = now + updatePeriod
+		local discover = now >= nextDiscovery
+		if discover then
+			nextDiscovery = now + discoveryPeriod
+		end
+		for _, slot in slots do
+			local mirror = slot.mirror
+			if mirror and (not mirror.glass:IsDescendantOf(rootMap) or not mirror.panel.Parent) then
+				dropMirror(slot)
+				mirror = nil
+			end
+			if discover and not mirror then
+				local dressing = rootMap:FindFirstChild("Dressing")
+				local entry = slot.entry
+				local prop = dressing and dressing:FindFirstChild(entry.Model)
+				local glass = prop and prop:FindFirstChild(entry.Glass, true)
+				if prop and prop:IsA("Model") and glass and glass:IsA("BasePart") then
+					mirror = makeMirror(prop, glass, entry)
+					slot.mirror = mirror
+				elseif not slot.warned and now >= warnAt then
+					warn(("Mirrors: missing Map.Dressing.%s.%s"):format(entry.Model, entry.Glass))
+					slot.warned = true
+				end
+			end
+			if mirror then
+				updateMirror(rootMap, mirror, workspace.CurrentCamera, now, characters)
+			end
+		end
+	end)
+end
+
+return Mirrors
+]]></ProtectedString>
+          </Properties>
+        </Item>
+        <Item class="ModuleScript" referent="RBX000001F6">
           <Properties>
             <string name="Name">MorningReport</string>
             <ProtectedString name="Source"><![CDATA[-- MorningReport: the card after a night, over the HUD's own title screen (the HUD is not disabled:
@@ -30600,7 +32892,7 @@ return MorningReport
 ]]></ProtectedString>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="RBX000001F2">
+        <Item class="ModuleScript" referent="RBX000001F7">
           <Properties>
             <string name="Name">Movement</string>
             <ProtectedString name="Source"><![CDATA[-- Movement: walking is quiet, running (Shift) is fast but LOUD - the ghost
@@ -30609,6 +32901,11 @@ return MorningReport
 -- attribute Carrying, the brass pot) is slower still and you cannot run: the server spills it
 -- if you move faster.
 -- Also keeps the view steady while you hide (see applyHidden below).
+-- Crouch (C / Left Ctrl / right stick click / the CROUCH button, press again to stand): slow and
+-- low. The server keeps the player attribute Crouching (quieter steps, harder for her to see); this
+-- client lowers its own body (HipHeight, which the others see as a lower body) and view, and every
+-- client folds the legs of every crouching character (crouchPose below), because nothing else
+-- would: there is no crouch animation asset, so it is done on the joints, after the animations.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -30626,6 +32923,177 @@ local wantsSprint = false
 local stamina = cfg.StaminaSeconds
 local exhausted = false
 
+local crouching = false -- what this player asked for
+local crouchAmount = 0 -- 0 standing .. 1 down, eased
+local standingHip: { [Humanoid]: number } = setmetatable({}, { __mode = "k" }) :: any
+local poseAmount: { [Player]: number } = {} -- every player's eased crouch, for the legs
+
+local function setCrouch(on: boolean)
+	if crouching == on then
+		return
+	end
+	crouching = on
+	local remotes = ReplicatedStorage:FindFirstChild("Remotes")
+	local remote = remotes and remotes:FindFirstChild("Crouch")
+	if remote and remote:IsA("RemoteEvent") then
+		remote:FireServer(on)
+	end
+end
+
+-- Fold the legs and lean a little: R15 joints, turned after the animation has set them (Stepped),
+-- so walking still plays on top. `amount` 0..1. A turn about +X swings a hanging limb forward:
+-- thigh forward, shin back twice as far, foot flat again. Measured in Studio (2026-12-06): 45
+-- degrees lifts the feet by 0.375 of the standing HipHeight, which is how far the body is lowered.
+local LEG_JOINTS = {
+	{ part = "LeftUpperLeg", joint = "LeftHip", turn = 1 },
+	{ part = "RightUpperLeg", joint = "RightHip", turn = 1 },
+	{ part = "LeftLowerLeg", joint = "LeftKnee", turn = -2 },
+	{ part = "RightLowerLeg", joint = "RightKnee", turn = -2 },
+	{ part = "LeftFoot", joint = "LeftAnkle", turn = 1 },
+	{ part = "RightFoot", joint = "RightAnkle", turn = 1 },
+}
+
+-- A character's joints are Motor6Ds or, on newer avatars, AnimationConstraints (the owner's is:
+-- checking only for Motor6D folded nothing). Both have Transform, which the Animator writes each
+-- frame for the joints its animations drive. The fold is multiplied onto that after the animation
+-- step (Stepped). A joint the Animator did not touch this frame still holds what was written last
+-- frame, so that is recognised and the fold is put on the remembered animation pose instead of on
+-- top of itself.
+local jointBase: { [Instance]: CFrame } = setmetatable({}, { __mode = "k" }) :: any
+local jointWritten: { [Instance]: CFrame } = setmetatable({}, { __mode = "k" }) :: any
+local posed: { [Model]: boolean } = setmetatable({}, { __mode = "k" }) :: any
+
+local function turnJoint(joint: any, turn: CFrame)
+	local current: CFrame = joint.Transform
+	local base = if jointWritten[joint] == current then jointBase[joint] else current
+	jointBase[joint] = base
+	joint.Transform = base * turn
+	jointWritten[joint] = joint.Transform -- read back: exactly what it holds now
+end
+
+local function findJoint(character: Model, partName: string, jointName: string): Instance?
+	local part = character:FindFirstChild(partName)
+	local joint = part and part:FindFirstChild(jointName)
+	if joint and (joint:IsA("Motor6D") or joint:IsA("AnimationConstraint")) then
+		return joint
+	end
+	return nil
+end
+
+local function crouchPose(character: Model, amount: number)
+	if amount <= 0.001 and not posed[character] then
+		return -- standing, and nothing of ours on its joints
+	end
+	posed[character] = amount > 0.001 -- (one last pass at 0 hands the joints back clean)
+	local fold = math.rad(cfg.CrouchLegDegrees or 45) * amount
+	for _, leg in LEG_JOINTS do
+		local joint = findJoint(character, leg.part, leg.joint)
+		if joint then
+			turnJoint(joint, CFrame.Angles(fold * leg.turn, 0, 0))
+		end
+	end
+	local waist = findJoint(character, "UpperTorso", "Waist")
+	if waist then
+		turnJoint(waist, CFrame.Angles(-math.rad(cfg.CrouchLeanDegrees or 14) * amount, 0, 0))
+	end
+end
+
+-- SOMEBODY HIDING ------------------------------------------------------------------------------
+-- A hidden character is anchored in its spot, and from across the room it looked like a dropped
+-- doll (playtest, 2026-12-06: "when someone hides make it show little movement"). On every client
+-- it now breathes, shifts its arms and legs a little, and trembles; the tremble grows while her
+-- hand is in the spot (the player attribute BreathSearch). Same joints, same turnJoint as the
+-- crouch, so the two never stack on one joint. `breath`, `shift`, `shiver` = how much of each a
+-- joint takes; `seed` keeps the joints (and, with the player's UserId, the players) out of step.
+local HIDE_JOINTS = {
+	{ part = "UpperTorso", joint = "Waist", breath = 1, shift = 0.15, shiver = 0.5, seed = 1.3 },
+	{ part = "Head", joint = "Neck", breath = -0.5, shift = 0.5, shiver = 0.8, seed = 4.1 },
+	{ part = "LeftUpperArm", joint = "LeftShoulder", breath = 0.3, shift = 0.7, shiver = 1, seed = 7.7 },
+	{ part = "RightUpperArm", joint = "RightShoulder", breath = 0.3, shift = 0.7, shiver = 1, seed = 11.2 },
+	{ part = "LeftUpperLeg", joint = "LeftHip", breath = 0, shift = 1, shiver = 0.8, seed = 15.9 },
+	{ part = "RightUpperLeg", joint = "RightHip", breath = 0, shift = 1, shiver = 0.8, seed = 19.4 },
+	{ part = "LeftLowerLeg", joint = "LeftKnee", breath = 0, shift = -0.8, shiver = 0.5, seed = 23.6 },
+	{ part = "RightLowerLeg", joint = "RightKnee", breath = 0, shift = -0.8, shiver = 0.5, seed = 27.1 },
+}
+local hideAmount: { [Player]: number } = {}
+local hidePosed: { [Model]: boolean } = setmetatable({}, { __mode = "k" }) :: any
+
+local function hidePose(character: Model, other: Player, amount: number, now: number)
+	if amount <= 0.001 and not hidePosed[character] then
+		return -- not hiding, and nothing of ours on its joints
+	end
+	hidePosed[character] = amount > 0.001 -- (one last pass at 0 hands the joints back clean)
+	local t = now + (other.UserId % 97) * 0.61
+	local scared = if other:GetAttribute("BreathSearch") == true then cfg.HideSearchShiverScale or 2.2 else 1
+	local breath = math.sin(t * math.pi * 2 * (cfg.HideBreathHz or 0.38)) * math.rad(cfg.HideBreathDegrees or 2.4)
+	local shiftBy = math.rad(cfg.HideShiftDegrees or 5)
+	local shiverBy = math.rad(cfg.HideShiverDegrees or 1.3) * scared
+	for _, j in HIDE_JOINTS do
+		local joint = findJoint(character, j.part, j.joint)
+		if joint then
+			-- (math.noise runs about -0.5 .. 0.5: doubled to -1 .. 1)
+			local shift = math.noise(t * (cfg.HideShiftHz or 0.3), j.seed) * 2
+			local shiver = math.noise(t * (cfg.HideShiverHz or 9), j.seed + 50) * 2
+			local pitch = (breath * j.breath + shift * shiftBy * j.shift + shiver * shiverBy * j.shiver) * amount
+			local roll = shiver * shiverBy * j.shiver * 0.6 * amount
+			turnJoint(joint, CFrame.Angles(pitch, 0, roll))
+		end
+	end
+end
+
+-- SOMEBODY CAUGHT ------------------------------------------------------------------------------
+-- The server lifts a caught player off the floor and drops them (PlayerService.down). While the
+-- player attribute CaughtUntil (server time) lasts, every client makes the body fight: both
+-- hands at the throat, the head thrown back, the legs kicking. Config.Catch.
+local CAUGHT_JOINTS = {
+	{ part = "LeftUpperArm", joint = "LeftShoulder", arms = 1, kick = 0.15, phase = 0 },
+	{ part = "RightUpperArm", joint = "RightShoulder", arms = 1, kick = 0.15, phase = 1.9 },
+	{ part = "LeftLowerArm", joint = "LeftElbow", arms = 0.7, kick = 0.1, phase = 0.7 },
+	{ part = "RightLowerArm", joint = "RightElbow", arms = 0.7, kick = 0.1, phase = 2.6 },
+	{ part = "Head", joint = "Neck", arms = 0.14, kick = 0.12, phase = 1.1 },
+	{ part = "LeftUpperLeg", joint = "LeftHip", arms = 0, kick = 1, phase = 0 },
+	{ part = "RightUpperLeg", joint = "RightHip", arms = 0, kick = 1, phase = math.pi },
+	{ part = "LeftLowerLeg", joint = "LeftKnee", arms = 0, kick = -0.9, phase = 0.9 },
+	{ part = "RightLowerLeg", joint = "RightKnee", arms = 0, kick = -0.9, phase = math.pi + 0.9 },
+}
+local caughtAmount: { [Player]: number } = {}
+local caughtPosed: { [Model]: boolean } = setmetatable({}, { __mode = "k" }) :: any
+
+local function caughtPose(character: Model, amount: number, now: number)
+	if amount <= 0.001 and not caughtPosed[character] then
+		return
+	end
+	caughtPosed[character] = amount > 0.001 -- (one last pass at 0 hands the joints back clean)
+	local c = (Config :: any).Catch or {}
+	local arms = math.rad(c.ArmsUpDegrees or 130) * amount
+	local kick = math.rad(c.KickDegrees or 26) * amount
+	local beat = now * math.pi * 2 * (c.KickHz or 5)
+	for _, j in CAUGHT_JOINTS do
+		local joint = findJoint(character, j.part, j.joint)
+		if joint then
+			local swing = math.sin(beat + j.phase)
+			-- (a knee only folds one way: its kick is the upper half of the wave)
+			if j.kick < 0 then
+				swing = -math.abs(swing)
+			end
+			turnJoint(joint, CFrame.Angles(arms * j.arms + swing * kick * math.abs(j.kick), 0, 0))
+		end
+	end
+end
+
+-- For the phone's own buttons (TouchControls.luau).
+function Movement.setSprint(on: boolean)
+	wantsSprint = on
+end
+
+function Movement.toggleCrouch()
+	setCrouch(not crouching)
+end
+
+function Movement.isCrouching(): boolean
+	return crouching
+end
+
 function Movement.init(hud: any)
 	ContextActionService:BindAction("Sprint", function(_, inputState)
 		if inputState == Enum.UserInputState.Begin then
@@ -30634,9 +33102,52 @@ function Movement.init(hud: any)
 			wantsSprint = false
 		end
 		return Enum.ContextActionResult.Pass
-	end, true, Enum.KeyCode.LeftShift, Enum.KeyCode.ButtonL3)
-	ContextActionService:SetTitle("Sprint", "Run")
-	ContextActionService:SetPosition("Sprint", UDim2.new(1, -200, 1, -140))
+	end, false, Enum.KeyCode.LeftShift, Enum.KeyCode.ButtonL3) -- (the phone's RUN button is TouchControls.luau's)
+
+	ContextActionService:BindAction("Crouch", function(_, inputState)
+		if inputState == Enum.UserInputState.Begin then
+			setCrouch(not crouching)
+		end
+		return Enum.ContextActionResult.Pass
+	end, false, Enum.KeyCode.C, Enum.KeyCode.LeftControl, Enum.KeyCode.ButtonR3)
+
+	-- every crouching character's legs, on every client (the joints do not replicate)
+	RunService.Stepped:Connect(function(_, dt)
+		local rate = dt / math.max(cfg.CrouchSeconds or 0.18, 0.01)
+		for _, other in Players:GetPlayers() do
+			local want = if other:GetAttribute("Crouching") == true then 1 else 0
+			if other == player then
+				want = if crouching then 1 else 0 -- no wait for the server's echo
+			end
+			if other:GetAttribute("HideDuck") == true then
+				want = 1 -- ducking in or out of a spot you lie in (Hide.luau): the same folded legs
+			end
+			local amount = poseAmount[other] or 0
+			amount += math.clamp(want - amount, -rate, rate)
+			poseAmount[other] = amount
+			local hideWant = if other:GetAttribute("Hidden") == true then 1 else 0
+			local hideRate = dt / math.max(cfg.HideMotionSeconds or 0.5, 0.01)
+			local hidden = hideAmount[other] or 0
+			hidden += math.clamp(hideWant - hidden, -hideRate, hideRate)
+			hideAmount[other] = hidden
+			local caughtUntil = other:GetAttribute("CaughtUntil")
+			local caughtWant = if typeof(caughtUntil) == "number" and workspace:GetServerTimeNow() < caughtUntil then 1 else 0
+			local caught = caughtAmount[other] or 0
+			caught += math.clamp(caughtWant - caught, -dt / 0.12, dt / 0.12)
+			caughtAmount[other] = caught
+			local character = other.Character
+			if character then
+				crouchPose(character, amount)
+				hidePose(character, other, hidden, os.clock())
+				caughtPose(character, caught, os.clock())
+			end
+		end
+	end)
+	Players.PlayerRemoving:Connect(function(other)
+		poseAmount[other] = nil
+		hideAmount[other] = nil
+		caughtAmount[other] = nil
+	end)
 
 	RunService.RenderStepped:Connect(function(dt)
 		local character = player.Character
@@ -30650,6 +33161,10 @@ function Movement.init(hud: any)
 		local moving = humanoid.MoveDirection.Magnitude > 0.1
 		local carrying = player:GetAttribute("Carrying") ~= nil
 		local sprinting = not stunned and wantsSprint and moving and not exhausted and not carrying
+		-- running, hiding, being held or down: on your feet (or the floor) again
+		if crouching and (sprinting or stunned or player:GetAttribute("Hidden") == true or player:GetAttribute("Downed") == true) then
+			setCrouch(false)
+		end
 
 		if sprinting then
 			stamina = math.max(0, stamina - dt)
@@ -30672,13 +33187,31 @@ function Movement.init(hud: any)
 		elseif sprinting then
 			speed = cfg.SprintSpeed
 		end
+		if crouching and not stunned then
+			speed = math.min(speed, cfg.CrouchSpeed or 5)
+		end
 		humanoid.WalkSpeed = speed
+
+		-- the body and the view go down together (other players see the lower body)
+		local hip = standingHip[humanoid]
+		if hip == nil then
+			hip = humanoid.HipHeight
+			standingHip[humanoid] = hip
+		end
+		local rate = dt / math.max(cfg.CrouchSeconds or 0.18, 0.01)
+		crouchAmount += math.clamp((if crouching then 1 else 0) - crouchAmount, -rate, rate)
+		if player:GetAttribute("Hidden") ~= true then
+			humanoid.HipHeight = hip * (1 - (cfg.CrouchDropFraction or 0.375) * crouchAmount)
+			humanoid.CameraOffset = Vector3.new(0, -(cfg.CrouchCameraDrop or 0.7) * crouchAmount, 0)
+		end
 		hud.setStamina(stamina / cfg.StaminaSeconds)
 	end)
 
 	player.CharacterAdded:Connect(function()
 		stamina = cfg.StaminaSeconds
 		exhausted = false
+		crouching = false -- (the server clears the attribute on a new character too)
+		crouchAmount = 0
 	end)
 
 	-- Hiding: the server pins your body in the hiding pose (often lying down under a cot).
@@ -30707,7 +33240,7 @@ return Movement
 ]]></ProtectedString>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="RBX000001F3">
+        <Item class="ModuleScript" referent="RBX000001F8">
           <Properties>
             <string name="Name">Phone</string>
             <ProtectedString name="Source"><![CDATA[-- Phone torch and rechargeable battery.
@@ -30758,10 +33291,17 @@ local function bindInputs()
 			setTorch(not torchOn())
 		end
 		return Enum.ContextActionResult.Sink
-	end, true, Enum.KeyCode.F, Enum.KeyCode.ButtonY)
-	ContextActionService:SetTitle("PhoneTorch", "Torch")
-	ContextActionService:SetPosition("PhoneTorch", UDim2.new(1, -110, 1, -190))
+	end, false, Enum.KeyCode.F, Enum.KeyCode.ButtonY) -- (the phone's TORCH button is TouchControls.luau's)
 
+end
+
+-- For the phone's own buttons (TouchControls.luau).
+function Phone.toggleTorch()
+	setTorch(not torchOn())
+end
+
+function Phone.isTorchOn(): boolean
+	return torchOn()
 end
 
 function Phone.init(hudModule: any)
@@ -30840,7 +33380,94 @@ return Phone
 ]]></ProtectedString>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="RBX000001F4">
+        <Item class="ModuleScript" referent="RBX000001F9">
+          <Properties>
+            <string name="Name">PromptReach</string>
+            <ProtectedString name="Source"><![CDATA[-- PromptReach: a prompt behind a wall is switched off for this player.
+--
+-- The server refuses a prompt used through a wall (Shared/Reach.luau, called in every Triggered
+-- handler). This is the other half: the player should not be offered it. Hiding only our own
+-- prompt box would not be enough, because Roblox shows one prompt per key and a prompt behind the
+-- wall could still take the E key from the one in the room. So the prompt's own
+-- MaxActivationDistance is set to 0 on this client while a wall is in the way, and put back when
+-- there is none. That is a local change: the server's prompt and every other player's are as they
+-- were. (The lamp ring appears with the lamp's prompt, so it stays away from the balcony too.)
+--
+-- Game mode only (ClientMain). Tunables: Config.Reach.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared:WaitForChild("Config"))
+local Reach = require(Shared:WaitForChild("Reach"))
+
+local player = Players.LocalPlayer
+
+local PromptReach = {}
+
+local function tune(key: string, default: number): number
+	local t = (Config :: any).Reach
+	if typeof(t) == "table" and typeof(t[key]) == "number" then
+		return t[key]
+	end
+	return default
+end
+
+function PromptReach.init()
+	-- every prompt in the world -> the distance the server gave it
+	local real: { [ProximityPrompt]: number } = {}
+	local function add(inst: Instance)
+		if inst:IsA("ProximityPrompt") and real[inst] == nil then
+			real[inst] = inst.MaxActivationDistance
+		end
+	end
+	workspace.DescendantAdded:Connect(add)
+	workspace.DescendantRemoving:Connect(function(inst)
+		if inst:IsA("ProximityPrompt") then
+			real[inst] = nil
+		end
+	end)
+	for _, inst in workspace:GetDescendants() do
+		add(inst)
+	end
+
+	task.spawn(function()
+		while true do
+			task.wait(tune("ClientCheckSeconds", 0.15))
+			local character = player.Character
+			local from = Reach.origin(character)
+			local margin = tune("ClientMarginStuds", 3)
+			for prompt, distance in real do
+				-- (a new distance from the server arrives as a value that is neither ours nor the old one)
+				local now = prompt.MaxActivationDistance
+				if now > 0 and now ~= distance then
+					distance = now
+					real[prompt] = now
+				end
+				local want = distance
+				local part = Reach.partOf(prompt)
+				if from and part and prompt.Enabled then
+					local away = (Reach.closestPoint(part, from) - from).Magnitude
+					if away <= distance + margin
+						and (not Reach.inPromptRoom(character, prompt) or Reach.wallBetween(from, part))
+					then
+						want = 0
+					end
+				end
+				if now ~= want then
+					prompt.MaxActivationDistance = want
+				end
+			end
+		end
+	end)
+end
+
+return PromptReach
+]]></ProtectedString>
+          </Properties>
+        </Item>
+        <Item class="ModuleScript" referent="RBX000001FA">
           <Properties>
             <string name="Name">PromptUI</string>
             <ProtectedString name="Source"><![CDATA[-- PromptUI: our own look for every ProximityPrompt (lobby and nights), in place of Roblox's default box.
@@ -30932,6 +33559,45 @@ local function anchorOf(prompt: ProximityPrompt): Instance?
 	return nil
 end
 
+-- The furniture is Blender props in Map.Dressing; the block a prompt sits on is still there but
+-- unseen (tools/studio/dress-props.luau), so outlining the block shows nothing: the wall clock and
+-- the fridge had no outline. This finds the prop that stands where an unseen part is: the model
+-- whose box is nearest to the part's middle (within OutlinePropStuds), the smaller one on a tie.
+local propAt: { [BasePart]: Model | boolean } = setmetatable({}, { __mode = "k" }) :: any
+
+local function dressingProp(part: BasePart, maxSize: number): Model?
+	local known = propAt[part]
+	if known ~= nil then
+		return if typeof(known) == "Instance" and known.Parent then known else nil
+	end
+	local map = workspace:FindFirstChild("Map")
+	local dressing = map and map:FindFirstChild("Dressing")
+	local best: Model? = nil
+	local bestGap, bestVolume = uiCfg("OutlinePropStuds", 1.2), math.huge
+	for _, model in if dressing then dressing:GetChildren() else {} do
+		if model:IsA("Model") then
+			local frame, size = model:GetBoundingBox()
+			if size.Magnitude <= maxSize then
+				-- how far the part's middle is outside the model's box (0 = inside it)
+				local p = frame:PointToObjectSpace(part.Position)
+				local gap = Vector3.new(
+					math.max(math.abs(p.X) - size.X / 2, 0),
+					math.max(math.abs(p.Y) - size.Y / 2, 0),
+					math.max(math.abs(p.Z) - size.Z / 2, 0)
+				).Magnitude
+				local volume = size.X * size.Y * size.Z
+				if gap < bestGap - 0.01 or (math.abs(gap - bestGap) <= 0.01 and volume < bestVolume) then
+					best, bestGap, bestVolume = model, gap, volume
+				end
+			end
+		end
+	end
+	if dressing then
+		propAt[part] = best or false -- props do not move: look once (not before the map is there)
+	end
+	return best
+end
+
 -- What gets the white outline: a small model the part belongs to, else the part itself.
 -- Huge things (a whole wall, a room) and fully see-through trigger parts get none.
 local function outlineTarget(prompt: ProximityPrompt): Instance?
@@ -30954,9 +33620,10 @@ local function outlineTarget(prompt: ProximityPrompt): Instance?
 			return nil
 		end
 		if parent.Transparency >= 0.95 then
-			-- an unseen part dressed by a prop welded inside it (a door and its DoorSkin): outline the prop
+			-- an unseen part dressed by a prop welded inside it (a door and its DoorSkin), or by a
+			-- prop standing in its place in Map.Dressing (the clock, the fridge, the cot): outline that
 			local skin = parent:FindFirstChildWhichIsA("Model")
-			return skin
+			return skin or dressingProp(parent, maxSize)
 		end
 		return parent
 	elseif parent and parent:IsA("Model") then
@@ -31254,7 +33921,7 @@ return PromptUI
 ]]></ProtectedString>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="RBX000001F5">
+        <Item class="ModuleScript" referent="RBX000001FB">
           <Properties>
             <string name="Name">PropMotion</string>
             <ProtectedString name="Source"><![CDATA[-- PropMotion: small movements of the Blender props in Map.Dressing.
@@ -31485,11 +34152,13 @@ return PropMotion
 ]]></ProtectedString>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="RBX000001F6">
+        <Item class="ModuleScript" referent="RBX000001FC">
           <Properties>
             <string name="Name">Scares</string>
             <ProtectedString name="Source"><![CDATA[-- Scares (client): the two world scares only YOU get (the server picks them, see ServerScriptService/Modules/Scares).
---   Mirror  : the server names a mirror near you. When you look into it, her face is in the glass for a moment.
+--   Mirror  : the server names a mirror near you. When you look into it she is standing behind you, in
+--             the glass only: turn round and nobody is there (a working mirror, Mirrors.luau). A glass
+--             that is not a working mirror shows her face in it for a moment, as before.
 --   Whisper : a whisper right behind your head.
 --   Peek    : walking toward an open doorway, she slowly leans out from behind the wall beside it, head
 --             tilted, and looks at you. Look back, or come close, and she snaps back out of sight.
@@ -31518,6 +34187,7 @@ local cancelAmbientPeek = false
 local flinchActive = false
 local Effects = require(script.Parent:WaitForChild("Effects"))
 local TVDisplay = require(script.Parent:WaitForChild("TVDisplay"))
+local Mirrors = require(script.Parent:WaitForChild("Mirrors"))
 local remote: RemoteEvent? = nil
 
 local BUSY_GHOST_STATES = { Chase = true, Extract = true, Approach = true, Search = true, Struggle = true }
@@ -31784,6 +34454,86 @@ local function showFace(mirror: BasePart, storyBeat: string?): boolean
 	return displayed
 end
 
+-- A working mirror (Mirrors.luau draws a real reflection in it): she stands behind you, a little
+-- to one side so your own reflection does not cover her, and only the glass shows her. The
+-- playtesters asked for this ("when we see in the mirror the ghost should stand near us",
+-- 2026-12-07); the face in the glass (showFace) was made before the mirrors reflected anything.
+-- She is a copy of her body that this client alone puts in the room, hidden from the room's own
+-- picture (LocalTransparencyModifier) and tagged for the mirrors. She goes the moment you look
+-- away from the glass, or after Config.WorldScares.Mirror.BehindSeconds.
+local function showBehind(mirror: BasePart, storyBeat: string?): boolean
+	local plane = Mirrors.planeOf(mirror)
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	local assets = ReplicatedStorage:FindFirstChild("Assets")
+	local props = assets and assets:FindFirstChild("Props")
+	local prefab = props and props:FindFirstChild("Mohini")
+	if not plane or not root or not root:IsA("BasePart") or not prefab or not prefab:IsA("Model") then
+		return false
+	end
+	local c = cfg.Mirror
+	local out = Vector3.new(plane.LookVector.X, 0, plane.LookVector.Z)
+	if out.Magnitude < 0.05 then
+		return false -- (a mirror lying flat: there is no "behind you" in it)
+	end
+	out = out.Unit
+	local side = out:Cross(Vector3.yAxis)
+
+	-- the floor you stand on, and the shoulder with free room behind it
+	local walls = RaycastParams.new()
+	walls.FilterType = Enum.RaycastFilterType.Include
+	walls.FilterDescendantsInstances = { workspace:WaitForChild("Map"):WaitForChild("Structure") }
+	local floor = workspace:Raycast(root.Position, Vector3.new(0, -8, 0), walls)
+	local floorY = if floor then floor.Position.Y else root.Position.Y - 3
+	local behind, shoulder = c.BehindStuds or 2.2, c.ShoulderStuds or 1.5
+	local spot: Vector3? = nil
+	for _, sign in (if math.random() < 0.5 then { 1, -1 } else { -1, 1 }) do
+		local at = root.Position + out * behind + side * (shoulder * sign)
+		if not workspace:Raycast(root.Position, at - root.Position, walls) then
+			spot = at
+			break
+		end
+	end
+	if not spot then
+		return false -- your back is to a wall: the face in the glass instead
+	end
+
+	local figure = prefab:Clone()
+	figure.Name = "MirrorApparition"
+	for _, d in figure:GetDescendants() do
+		if d:IsA("BasePart") then
+			d.Anchored = true
+			d.CanCollide = false
+			d.CanQuery = false
+			d.CanTouch = false
+			d.CastShadow = false
+			d.LocalTransparencyModifier = 1 -- not in the room: only in the glass
+		elseif d:IsA("Decal") then
+			d.LocalTransparencyModifier = 1
+		end
+	end
+	local feet = Vector3.new(spot.X, floorY, spot.Z)
+	figure:PivotTo(CFrame.lookAt(feet, feet - out)) -- facing the glass, so the glass shows her face
+	figure:AddTag(Mirrors.OnlyTag)
+	figure.Parent = workspace
+
+	SoundUtil.playOnce(mirror, "Whisper", { Volume = c.Volume, RollOffMinDistance = 4 })
+	local displayed = false
+	local untilTime = os.clock() + (c.BehindSeconds or 1.6)
+	while os.clock() < untilTime and mirror.Parent and canShowScare(storyBeat) do
+		if Mirrors.planeOf(mirror) then
+			displayed = true
+		end
+		-- you turned to look for her: she is not there, and not in the glass any more
+		if displayed and not lookingAt(mirror, storyBeat, false) then
+			break
+		end
+		task.wait()
+	end
+	figure:Destroy()
+	return displayed
+end
+
 local function mirrorScare(mirror: Instance, deadline: number?, storyBeat: string?)
 	if mirrorBusy then
 		if remote then
@@ -31820,7 +34570,9 @@ local function mirrorScare(mirror: Instance, deadline: number?, storyBeat: strin
 		if os.clock() < untilTime and canShowScare(storyBeat) and lookingAt(mirror, storyBeat) then
 			task.wait(cfg.Mirror.Delay) -- let you look for a moment first
 			if mirror.Parent and canShowScare(storyBeat) and lookingAt(mirror, storyBeat) then
-				local ok, err = pcall(showFace, mirror, storyBeat)
+				local ok, err = pcall(function(): boolean
+					return showBehind(mirror, storyBeat) or showFace(mirror, storyBeat)
+				end)
 				shown = ok and err == true
 				if shown and remote then
 					remote:FireServer("Mirror", "showing", deadline)
@@ -32246,7 +34998,7 @@ return Scares
 ]]></ProtectedString>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="RBX000001F7">
+        <Item class="ModuleScript" referent="RBX000001FD">
           <Properties>
             <string name="Name">Shaders</string>
             <ProtectedString name="Source"><![CDATA[-- Shaders: the client's post-processing, the "look" of the game on top of the server's Lighting.
@@ -32386,7 +35138,7 @@ return Shaders
 ]]></ProtectedString>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="RBX000001F8">
+        <Item class="ModuleScript" referent="RBX000001FE">
           <Properties>
             <string name="Name">SoundLab</string>
             <ProtectedString name="Source"><![CDATA[-- SoundLab: a developer tool for choosing the game's sounds by ear. Studio only.
@@ -33060,7 +35812,7 @@ return SoundLab
 ]]></ProtectedString>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="RBX000001F9">
+        <Item class="ModuleScript" referent="RBX000001FF">
           <Properties>
             <string name="Name">SoundLabList</string>
             <ProtectedString name="Source"><![CDATA[-- SoundLabList: the sounds the Sound Lab plays (a developer tool; see SoundLab.luau).
@@ -33708,7 +36460,7 @@ return {
 ]]></ProtectedString>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="RBX000001FA">
+        <Item class="ModuleScript" referent="RBX00000200">
           <Properties>
             <string name="Name">TVDisplay</string>
             <ProtectedString name="Source"><![CDATA[-- TVDisplay: draws the cursed TV picture on YOUR screen.
@@ -34167,7 +36919,7 @@ return TVDisplay
 ]]></ProtectedString>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="RBX000001FB">
+        <Item class="ModuleScript" referent="RBX00000201">
           <Properties>
             <string name="Name">TVFilm</string>
             <ProtectedString name="Source"><![CDATA[-- TVFilm: the 9 PM serial on the unplugged TV, drawn on this screen (TVDisplay.luau calls it).
@@ -34175,7 +36927,7 @@ return TVDisplay
 --   * a title card;
 --   * one shot of the real place of every chore of tonight (the server's FilmSteps), numbered, in
 --     which the thing does it by itself: the fridge opens on the key, the milk rises, the clock's
---     hands race to 1:30 and stop, wet footprints cross the kolam, the washing flaps, a garland
+--     hands race to 1:30 and stop, the washing flaps, a garland
 --     drops over the photo, the fuse slides home. Nobody is in these shots;
 --   * the pooja lamp: the oil, the matches, the flame;
 --   * a live picture of the hall seen from above the TV: the players in front of it, and then,
@@ -34919,68 +37671,6 @@ function TVFilm.build(view: ViewportFrame, map: Instance, stepList: string)
 			end
 		end
 
-		-- KOLAM: the line draws itself from dot to dot; then wet footprints come in from the door
-		-- and walk across it
-		local kolam = child("Markers", "Routine_Kolam")
-		if kolam and kolam:IsA("BasePart") then
-			local centre = floorAt(kolam.Position)
-			local hall = awayFromWall(kolam.Position) -- into the hall, away from the front door
-			local side = hall:Cross(UP)
-			local props = Instance.new("Model")
-			props.Name = "Props_Kolam"
-			local spacing = (Config.Routines and Config.Routines.Kolam and Config.Routines.Kolam.Spacing) or 2
-			local function dotAt(column: number, row: number): Vector3
-				return V3(centre.X + (column - 2) * spacing, centre.Y + 0.03, centre.Z + (row - 2) * spacing)
-			end
-			for column = 1, 3 do
-				for row = 1, 3 do
-					disc(props, 0.46, 0.04, grey(1), true).CFrame = lying(dotAt(column, row))
-				end
-			end
-			local path = { { 1, 1 }, { 2, 1 }, { 3, 1 }, { 3, 2 }, { 3, 3 } }
-			local lines: { { part: Part, at: Vector3, smudgedBy: number? } } = {}
-			for i = 1, #path - 1 do
-				local a, b = dotAt(path[i][1], path[i][2]), dotAt(path[i + 1][1], path[i + 1][2])
-				local part = make(props, V3(0.2, 0.03, (b - a).Magnitude), grey(1), nil, true)
-				part.CFrame = CFrame.lookAt((a + b) / 2, b)
-				lines[i] = { part = part, at = (a + b) / 2 }
-			end
-			local prints: { Part } = {}
-			local count = 8
-			for i = 1, count do
-				local at = centre - hall * 5.2 + hall * (i * 1.2) + side * (if i % 2 == 0 then 0.42 else -0.42) + UP * 0.05
-				local part = disc(props, 1, 0.05, rgb(18, 22, 30))
-				part.Size = V3(0.05, 0.5, 1.02)
-				part.CFrame = CFrame.lookAt(at, at + hall) * CFrame.Angles(0, 0, math.pi / 2)
-				prints[i] = part
-				for _, line in lines do
-					if not line.smudgedBy and (V3(at.X, line.at.Y, at.Z) - line.at).Magnitude <= spacing * 0.75 then
-						line.smudgedBy = i
-					end
-				end
-			end
-			specs.Kolam = {
-				set = "Kolam",
-				cam = centre + hall * 8.6 + side * 3.2 + UP * 6.4,
-				look = centre + hall * 0.3 + UP * 0.2,
-				fov = 46,
-				props = props,
-				act = function(u: number)
-					local stepped = math.floor((u - 0.5) / 0.055) + 1 -- how many prints have landed
-					for i, line in lines do
-						local drawn = u >= 0.05 + i * 0.09
-						local smudged = line.smudgedBy ~= nil and stepped >= (line.smudgedBy :: number)
-						line.part.Transparency = if not drawn then 1 elseif smudged then 0.7 else 0
-						line.part.Size = V3(if smudged then 0.55 else 0.2, 0.03, line.part.Size.Z)
-					end
-					for i, wet in prints do
-						wet.Transparency = if stepped >= i then 0.25 else 1
-					end
-					return nil
-				end,
-			}
-		end
-
 		-- TV: its picture tears and rolls
 		local tv = child("Dressing", "CrtTV")
 		local tvFrame = frameOf(tv)
@@ -35553,7 +38243,200 @@ return TVFilm
 ]]></ProtectedString>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="RBX000001FC">
+        <Item class="ModuleScript" referent="RBX00000202">
+          <Properties>
+            <string name="Name">TouchControls</string>
+            <ProtectedString name="Source"><![CDATA[-- TouchControls: the phone's own RUN, CROUCH and TORCH buttons, in an arc round Roblox's jump button.
+--
+-- They were ContextActionService touch buttons before. On a phone (Galaxy A06 in the Device
+-- Simulator, 2026-12-06) those came out wherever ContextActionGui put them: RUN on top of the jump
+-- button and TORCH half off the screen, which is what the playtesters meant by "fix mobile
+-- controls". These are placed from the real jump button's place and size, so they keep clear of it
+-- on phones and tablets, and they are big enough for a thumb (Config.UI.TouchButtonMin).
+--
+-- Touch devices only, game mode only. The keyboard and gamepad bindings stay where they are
+-- (Movement.luau, Phone.luau); this module only calls what they expose.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+
+local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
+
+local player = Players.LocalPlayer
+
+local TouchControls = {}
+
+local WHITE = Color3.fromRGB(242, 240, 236)
+local INK = Color3.fromRGB(8, 8, 10)
+local ON = Color3.fromRGB(150, 24, 20) -- the game's red: a button that is switched on
+
+local function ui(key: string, default: number): number
+	local t = (Config :: any).UI
+	if typeof(t) == "table" and typeof(t[key]) == "number" then
+		return t[key]
+	end
+	return default
+end
+
+type Button = { frame: TextButton, angle: number, lit: () -> boolean, shown: () -> boolean }
+
+-- movement, phone: the modules' tables (Movement.setSprint / toggleCrouch / isCrouching,
+-- Phone.toggleTorch / isTorchOn). A missing function leaves that button out.
+function TouchControls.init(movement: any, phone: any)
+	if not UserInputService.TouchEnabled then
+		return
+	end
+	local playerGui = player:WaitForChild("PlayerGui")
+	local gui = Instance.new("ScreenGui")
+	gui.Name = "Flat404Touch"
+	gui.ResetOnSpawn = false
+	gui.IgnoreGuiInset = true
+	gui.DisplayOrder = 3
+	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+	gui.Parent = playerGui
+
+	local buttons: { Button } = {}
+	local function add(text: string, angle: number, lit: () -> boolean, shown: () -> boolean): TextButton
+		local b = Instance.new("TextButton")
+		b.Name = text
+		b.AnchorPoint = Vector2.new(0.5, 0.5)
+		b.BackgroundColor3 = INK
+		b.BackgroundTransparency = 0.45
+		b.AutoButtonColor = false
+		b.Font = Enum.Font.GothamBold
+		b.Text = text
+		b.TextColor3 = WHITE
+		b.TextScaled = true
+		b.Visible = false
+		local pad = Instance.new("UIPadding")
+		pad.PaddingLeft = UDim.new(0.14, 0)
+		pad.PaddingRight = UDim.new(0.14, 0)
+		pad.Parent = b
+		local limit = Instance.new("UITextSizeConstraint")
+		limit.MinTextSize = 8
+		limit.MaxTextSize = 15
+		limit.Parent = b
+		local round = Instance.new("UICorner")
+		round.CornerRadius = UDim.new(0.5, 0)
+		round.Parent = b
+		local edge = Instance.new("UIStroke")
+		edge.Color = WHITE
+		edge.Transparency = 0.55
+		edge.Thickness = 1.5
+		edge.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+		edge.Parent = b
+		b.Parent = gui
+		table.insert(buttons, { frame = b, angle = angle, lit = lit, shown = shown })
+		return b
+	end
+
+	local function onFeet(): boolean
+		return player:GetAttribute("Downed") ~= true and player:GetAttribute("Hidden") ~= true
+	end
+
+	-- RUN: held (left of the jump button)
+	if typeof(movement) == "table" and typeof(movement.setSprint) == "function" then
+		local held = false
+		local run = add("RUN", 180, function()
+			return held
+		end, onFeet)
+		run.InputBegan:Connect(function(input)
+			if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1 then
+				held = true
+				movement.setSprint(true)
+			end
+		end)
+		run.InputEnded:Connect(function(input)
+			if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1 then
+				held = false
+				movement.setSprint(false)
+			end
+		end)
+	end
+	-- CROUCH: a tap goes down, a tap comes up (up and left of the jump button)
+	if typeof(movement) == "table" and typeof(movement.toggleCrouch) == "function" then
+		local crouch = add("CROUCH", 228, function()
+			return typeof(movement.isCrouching) == "function" and movement.isCrouching() == true
+		end, onFeet)
+		crouch.Activated:Connect(function()
+			movement.toggleCrouch()
+		end)
+	end
+	-- TORCH: a tap (above the jump button)
+	if typeof(phone) == "table" and typeof(phone.toggleTorch) == "function" then
+		local torch = add("TORCH", 276, function()
+			return typeof(phone.isTorchOn) == "function" and phone.isTorchOn() == true
+		end, function()
+			return player:GetAttribute("Downed") ~= true
+		end)
+		torch.Activated:Connect(function()
+			phone.toggleTorch()
+		end)
+	end
+
+	-- Where Roblox's jump button is (centre and size, in this gui's pixels), or a guess from the
+	-- screen when there is none (a custom touch layout).
+	local function jump(): (Vector2, number)
+		local touchGui = playerGui:FindFirstChild("TouchGui")
+		local frame = touchGui and touchGui:FindFirstChild("TouchControlFrame")
+		local button = frame and frame:FindFirstChild("JumpButton")
+		if button and button:IsA("GuiObject") and button.AbsoluteSize.X > 0 then
+			-- (AbsolutePosition is one space for every gui, whatever its inset setting: taking this
+			-- gui's own away is all the conversion there is. Adding the inset as well put the
+			-- buttons 25 pixels low, on top of each other.)
+			local topLeft = button.AbsolutePosition - gui.AbsolutePosition
+			return topLeft + button.AbsoluteSize / 2, button.AbsoluteSize.X
+		end
+		local size = gui.AbsoluteSize
+		local j = if math.min(size.X, size.Y) <= 500 then 70 else 120
+		return Vector2.new(size.X - j * 0.86, size.Y - j * 1.1), j
+	end
+
+	local function layout()
+		local centre, j = jump()
+		local size = math.max(ui("TouchButtonMin", 48), j * ui("TouchButtonJumpShare", 0.72))
+		local radius = j / 2 + size / 2 + ui("TouchButtonGap", 10)
+		local screen = gui.AbsoluteSize
+		for _, b in buttons do
+			local a = math.rad(b.angle)
+			local x = centre.X + math.cos(a) * radius
+			local y = centre.Y + math.sin(a) * radius -- (screen y runs down: 270 degrees is up)
+			-- never off the screen
+			x = math.clamp(x, size / 2 + 4, screen.X - size / 2 - 4)
+			y = math.clamp(y, size / 2 + 4, screen.Y - size / 2 - 4)
+			b.frame.Size = UDim2.fromOffset(size, size)
+			b.frame.Position = UDim2.fromOffset(x, y)
+		end
+	end
+
+	-- Shown while Roblox's own touch controls are (they hide in menus and while the film plays),
+	-- lit while switched on. Checked a few times a second: nothing here needs a frame's precision.
+	local accumulated = 0
+	RunService.Heartbeat:Connect(function(dt)
+		accumulated += dt
+		if accumulated < 0.12 then
+			return
+		end
+		accumulated = 0
+		local touchGui = playerGui:FindFirstChild("TouchGui")
+		local controlsUp = touchGui ~= nil and touchGui:IsA("ScreenGui") and touchGui.Enabled
+		layout()
+		for _, b in buttons do
+			b.frame.Visible = controlsUp and b.shown()
+			local lit = b.lit()
+			b.frame.BackgroundColor3 = if lit then ON else INK
+			b.frame.BackgroundTransparency = if lit then 0.15 else 0.45
+		end
+	end)
+end
+
+return TouchControls
+]]></ProtectedString>
+          </Properties>
+        </Item>
+        <Item class="ModuleScript" referent="RBX00000203">
           <Properties>
             <string name="Name">Weather</string>
             <ProtectedString name="Source"><![CDATA[-- Weather: the storm, drawn on this client only (lobby and game).
@@ -35990,7 +38873,8 @@ local function drawBolt(rng: Random, azimuth: number, distance: number): Model
 	local b = cfg.Bolt
 	local model = Instance.new("Model")
 	model.Name = "LightningBolt"
-	local foot = Vector3.new(math.cos(azimuth) * distance, -80, math.sin(azimuth) * distance)
+	local street = (Config.Storm and Config.Storm.StreetY) or -80
+	local foot = Vector3.new(math.cos(azimuth) * distance, street, math.sin(azimuth) * distance)
 	local head = foot + Vector3.new(rng:NextNumber(-70, 70), b.Height, rng:NextNumber(-70, 70))
 	local thick = b.Thickness * distance / 200 -- further bolts are drawn thicker, to look the same size
 
@@ -36217,7 +39101,7 @@ return Weather
         </Item>
       </Item>
     </Item>
-    <Item class="StarterCharacterScripts" referent="RBX000001FD">
+    <Item class="StarterCharacterScripts" referent="RBX00000204">
       <Properties>
         <string name="Name">StarterCharacterScripts</string>
       </Properties>
