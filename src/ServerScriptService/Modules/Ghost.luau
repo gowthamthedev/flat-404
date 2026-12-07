@@ -1495,7 +1495,8 @@ function Ghost.playSofaStalk(sofaPos: Vector3, lookAtPos: Vector3, onFinish: (()
 	Lights.flickerNear(sofaPos, Config.Story.Beats.TV.FlickerRadius, true)
 	if model then
 		local head = model:FindFirstChild("Head")
-		model:SetAttribute("SofaFocus", if head and head:IsA("BasePart") then head.Position else groundPos + Vector3.yAxis * Config.Story.SofaLookHeight)
+		-- her chest, not her face: a player looking level at her body counts as seeing her
+		model:SetAttribute("SofaFocus", if head and head:IsA("BasePart") then head.Position - Vector3.yAxis * 1.2 else groundPos + Vector3.yAxis * Config.Story.SofaLookHeight)
 		model:SetAttribute("SofaBeat", myToken)
 		model:SetAttribute("Manifest", true)
 	end
