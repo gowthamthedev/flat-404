@@ -67,7 +67,7 @@ function Milk.Setup(ctx)
 		Transparency = 1,
 	})
 
-	local state = "off" -- off | heating | rising | done
+	local state = "off" -- off | heating | rising | snuffed | done
 	local token = 0 -- each lighting gets a new token, so old timers do nothing
 
 	local function show()
@@ -115,9 +115,27 @@ function Milk.Setup(ctx)
 		ctx.State.notify(player, "The milk is on. Turn the stove off when it rises, before it boils over.", "info")
 		local beatDelay = Config.Story.Beats.Milk.DelaySeconds
 		ctx.delay(beatDelay, function()
-			if token == mine and state == "heating" then
-				ctx.triggerBeat(player, spot.Position)
+			if token ~= mine or state ~= "heating" or not ctx.triggerBeat(player, spot.Position) then
+				return
 			end
+			local story = Config.Story
+			local beat = story.Beats.Milk
+			ctx.delay(story.QuietLeadSeconds + beat.WalkSeconds, function()
+				if token ~= mine or state ~= "heating" then
+					return
+				end
+				state = "snuffed"
+				token += 1
+				show()
+				setPrompt()
+				ctx.SoundUtil.playOnce(spot, beat.PuffCue, { Volume = 0.4 })
+				ctx.delay(beat.Seconds - story.QuietLeadSeconds - beat.WalkSeconds, function()
+					if state == "snuffed" then
+						state = "off"
+						setPrompt()
+					end
+				end)
+			end)
 		end)
 		ctx.delay(cfg.HeatSeconds, function()
 			if token ~= mine or state ~= "heating" then

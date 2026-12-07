@@ -87,6 +87,8 @@ Config.Sounds = {
 	Splash = { id = 9113370153, gain = 5.69 }, -- a brass pot of water spilling on the floor
 	VesselFall = { id = 9117197803, gain = 0.89 }, -- steel vessels falling off the kitchen rack by themselves (Hauntings.luau)
 	StoveClick = { id = 9120193260, to = 1.6, gain = 1.53 }, -- the gas stove's knob clicks and the flame catches (routines: milk, cooker)
+	StoryStoveOut = { id = 9120500145, to = 0.24, gain = 2.2 }, -- short puff when her anklets stop
+	StoryMilkDrip = { id = 9113370153, to = 0.24, gain = 2.4 }, -- a single short wet hit
 	MilkBoilOver = { id = 9120500145, gain = 14.29 }, -- milk foaming over onto the hot stove, a loud hiss
 	CookerWhistle = { id = 9119627875, speed = 1.45, gain = 9.02 }, -- a pressure cooker whistle (stand-in: a steam whistle, sped up)
 	IntercomBuzz = { id = 9113085321, gain = 1.74 }, -- the flat's old intercom buzzer
@@ -914,6 +916,16 @@ Config.WorldScares = {
 	-- a wet step in the doorway, a knock inside the beero). Look and she shows. Don't, and the sound comes again,
 	-- closer. Still not: you flinch toward it (a gasp, a quick startled turn of the head). No story scare is missed.
 	Attention = {
+		FocusTurnSeconds = 0.22,
+		FocusHoldSeconds = 0.8,
+		FocusFovPunch = 12,
+		FocusFovInSeconds = 0.12,
+		FocusFovOutSeconds = 0.5,
+		FocusShake = 0.7, -- degrees
+		SoftTurnSeconds = 0.5,
+		SoftStingScale = 0.4,
+		ReducedFovScale = 0.35,
+		CloserCueStuds = 4,
 		FirstWait = 2.6, -- seconds after the first sound to look on your own
 		SecondWait = 2.0, -- after the second, closer sound
 		LookDot = 0.82, -- this straight = you are looking at it
@@ -951,21 +963,27 @@ Config.Story = {
 	SofaFallbackDistance = 11.5,
 	BeatOrder = { "Arrival", "TV", "Key", "Milk", "Clock", "Washing", "Oil", "Lamp" },
 	Beats = {
-		Arrival = { Seconds = 1.5, Radius = 24, Cue = "KolusuSettle", Volume = 0.45 },
+		Arrival = { Seconds = 4, Radius = 24, Cue = "KolusuSettle", Volume = 0.55, Distance = 20, RevealSeconds = 0.6 },
 		TV = { Seconds = 8, Cue = "TVStatic", FlickerRadius = 28, LightBrightness = 0.8, LightRange = 12 },
-		Key = { Seconds = 2, Cue = "Whisper", Word = "Mine.", Voice = "2", VoiceVolume = 0.40, VoicePitch = -2, VoiceSpeed = 0.86, BreathLead = 0.25 },
-		Milk = { Seconds = 4, DelaySeconds = 12, Cue = "KolusuSettle", WalkSeconds = 3.4, Far = 11, Close = 2.2, Speed = 0.85, Volume = 0.7 },
-		Clock = { Seconds = 1.5, Cue = "WindowBang", Doors = { "Door_Bedroom", "Door_Front", "Door_Kitchen" },
+		Key = { Seconds = 4.7, HitSeconds = 3.9, Close = 2.5, FrostSeconds = 1.5, Cue = "Whisper", Word = "Mine.", Voice = "2", VoiceVolume = 0.40, VoicePitch = -2, VoiceSpeed = 0.86, BreathLead = 0.25 },
+		Milk = { Seconds = 7.4, SilenceSeconds = 1, PuffCue = "StoryStoveOut", DripCue = "StoryMilkDrip", DelaySeconds = 12, Cue = "KolusuSettle", WalkSeconds = 3.4, Far = 11, Close = 2.2, Speed = 0.85, Volume = 0.7 },
+		Clock = { Seconds = 4.2, HitSeconds = 3.6, BlackoutSeconds = 1.5, Scream = "JumpscareScream", Cue = "WindowBang", Doors = { "Door_Bedroom", "Door_Front", "Door_Kitchen" },
 			LeadSeconds = 0.75, SlamSeconds = 0.18, Volume = 0.9 },
-		Washing = { Seconds = 22, Cue = "StepWet1", Doors = { "Door_Balcony", "Door_StoreBalcony" }, OpenSeconds = 0.6, AjarDegrees = 60, FlickerRadius = 19,
-			MinDistance = 4.8, MaxDistance = 28, FallbackVolume = 0.66, FallbackSeconds = 1.2 },
-		Oil = { Seconds = 25, Cue = "Whisper", Mirror = "SteelBeero_Mirror", MapFallbackMirror = "Mirror",
+		Washing = { Seconds = 14, PrintCount = 5, PrintInterval = 0.32, Cue = "StepWet1", Doors = { "Door_Balcony", "Door_StoreBalcony" }, OpenSeconds = 0.6, AjarDegrees = 60, FlickerRadius = 19,
+			MinDistance = 3, MaxDistance = 28, FallbackVolume = 0.66, FallbackSeconds = 1.2 },
+		Oil = { Seconds = 16, Cue = "Whisper", Mirror = "SteelBeero_Mirror", MapFallbackMirror = "Mirror",
 			SeeDistance = 24, MirrorCueVolume = 0.28, FlickerRadius = 20, FallbackDistance = 3.5, FallbackVolume = 0.72, FallbackSeconds = 1.4 },
 		Lamp = { Seconds = 5, Cue = "Kolusu", WalkSeconds = 3.0, Far = 13, Close = 2, Speed = 1.5, Volume = 0.95,
 			Doors = { "Door_Paati", "Door_Study", "Door_Utility" }, LeadSeconds = 0.85, SlamSeconds = 0.22, FlickerRadius = 32 },
 	},
 	CoopCueVolume = 0.32,
-	CoopNearStuds = 28, -- teammates within this distance share the beat; farther players get a distant cue
+	CoopNearStuds = 28,
+	QuietLeadSeconds = 1,
+	QuietVolume = 0.3,
+	QuietFadeSeconds = 0.3,
+	ViewAfterHitSeconds = 0.7,
+	EchoDistance = 4,
+	EchoTurnShare = 0.42,
 	SofaLookDot = 0.94, -- how straight you must look at her behind the sofa to make her vanish
 	SofaLookHoldSeconds = 0.3,
 	SofaLookRange = 26,
@@ -1012,7 +1030,12 @@ Config.HuntRhythm = {
 	CreakCue = "DoorCreak",
 	CreakVolume = 0.8,
 	FlickerRadius = 60,
-	-- She is in every room now: after the clock, entering rooms during a chore she may peek from a doorway ahead.
+	AftermathSeconds = { 6, 10 },
+	FillerRange = 30,
+	FillerWindowSeconds = 9,
+	CrossSeconds = 1.5,
+	FillerLookDot = 0.75,
+	-- After the clock, each chore can schedule one sighting per player. Washing unlocks peeks.
 	RoomPeekChance = 0.7, -- per chore, per player
 	RoomPeekDelaySeconds = { 5, 12 }, -- after the chore starts, she starts watching the doorways
 }

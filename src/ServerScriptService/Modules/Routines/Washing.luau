@@ -117,15 +117,14 @@ function Washing.Setup(ctx)
 			if cloth.taken then
 				return
 			end
+			local pickupPosition = part.Position
 			cloth.taken = true
 			taken += 1
 			pieces:Destroy()
 			cloth.prompt.want(false)
 			progress()
-			if isWetSaree then
-				ctx.triggerBeat(player, part.Position)
-			end
 			if taken == #CLOTHES then
+				ctx.triggerBeat(player, pickupPosition)
 				ctx.complete(
 					player,
 					if guided then false else player.DisplayName .. " brought in the last of the washing."

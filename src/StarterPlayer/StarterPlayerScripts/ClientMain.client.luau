@@ -87,6 +87,12 @@ else
 			require(m).init()
 		end
 	end)
+	task.spawn(function() -- the climax camera while the family holds the lamp (optional)
+		local m = Modules:WaitForChild("LampHoldCam", 5)
+		if m then
+			require(m).init()
+		end
+	end)
 
 	-- No resetting your character to escape the ghost :)
 	task.spawn(function()

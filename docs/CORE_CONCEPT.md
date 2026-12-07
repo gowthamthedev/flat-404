@@ -51,6 +51,17 @@ Every big world scare is a story beat, in this order, getting stronger. Random s
   balcony doorway, a knock inside the beero). If the player doesn't look, the sound comes again, closer; then the
   character flinches toward it (a gasp, a quick startled head turn). She appears where they are already looking.
 - After the clock, she may peek from a doorway when players walk into rooms during chores (she is in every room now).
+  Changed 2026-12-07 (owner): doorway peeks start only after the Washing beat (beat 7 is the first peek); between the clock and
+  Washing the filler scares are other kinds (she crosses a far doorway, a silhouette in a lightning flash, a figure at the torch beam's edge).
+
+## Every scare must land (owner decision, 2026-12-07)
+- When she appears in any scare, the camera is pulled onto her for a moment (a quick turn, a zoom punch, a sting sound), then given back.
+- Before a beat, a moment of silence (music and ambience dip); no chore text on screen around a beat; a quiet aftermath before "she's coming".
+- The early beats escalate too: the anklets end with her bare feet right behind you, the key whisper ends with her right behind you,
+  the kolam footprints walk toward you and she is at the front door.
+- Co-op: players far from a beat get their own echo of it (the sound behind them, a flicker, a flinch), not just a faint sound.
+- Lamp climax: while the family holds the lamp, the camera cuts like a film between them lighting it and her trying to get in through
+  the pooja door; the flame catches in time and she vanishes (then the teammate's lamp film plays).
 
 ## Proposals for the owner
 (none yet)

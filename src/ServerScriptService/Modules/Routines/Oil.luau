@@ -11,9 +11,9 @@ local Oil = {
 
 function Oil.Setup(ctx)
 	ctx.glow(ctx.Items.getPickup("Oil"))
-	ctx.whenItem("Oil", function(player)
+	ctx.whenItem("Oil", function(player, pickupMessage)
 		if ctx.isLive() then
-			ctx.complete(player, false) -- Items.luau already told everyone what was found
+			ctx.complete(player, pickupMessage or false)
 		end
 	end)
 end

@@ -56,8 +56,8 @@ local SCARE_WORDS = { "1:30 AM", "NOBODY OPENED", "403", "VALLI", "TURN AROUND" 
 local audio = Config.Audio :: any
 
 -- a sting under a scare
-local function sting()
-	SoundUtil.playOnce(SoundService, "ScareStingers", { Volume = audio.StingerVolume or 0.8 })
+function Effects.playStinger(scale: number?)
+	SoundUtil.playOnce(SoundService, "ScareStingers", { Volume = (audio.StingerVolume or 0.8) * (scale or 1) })
 end
 
 local function reduced(): boolean
@@ -365,19 +365,19 @@ local function playScare(kind: string)
 		shakeUntil = os.clock() + 0.46
 		shakePower = 0.1
 	elseif kind == "tv_end" then
-		sting()
+		Effects.playStinger()
 		SoundUtil.playOnce(SoundService, "TVOn", { Volume = 0.8 })
 		SoundUtil.playOnce(SoundService, "Whisper", { Volume = 0.85 })
 		shakeUntil = os.clock() + 0.55
 		shakePower = 0.09
 	elseif kind == "spotted" then
-		sting()
+		Effects.playStinger()
 		SoundUtil.playOnce(SoundService, "Whisper", { Volume = 0.9 })
 		flashSubliminal(0.36, "SHE SEES YOU", Color3.fromRGB(150, 0, 10))
 		shakeUntil = os.clock() + 0.36
 		shakePower = 0.07
 	elseif kind == "extract" then
-		sting()
+		Effects.playStinger()
 		SoundUtil.playOnce(SoundService, "Whisper", { Volume = 1 })
 		flashSubliminal(0.6, "SHE SAW YOU HIDE", Color3.fromRGB(185, 0, 15))
 		shakeUntil = os.clock() + 0.65
@@ -388,7 +388,7 @@ local function playScare(kind: string)
 		shakeUntil = os.clock() + 0.4
 		shakePower = 0.06
 	elseif kind == "warning_grab" then
-		sting()
+		Effects.playStinger()
 		SoundUtil.playOnce(SoundService, "JumpscareScream", { Volume = 0.9 })
 		SoundUtil.playOnce(SoundService, "Jumpscare", { Volume = 0.4 })
 		spawnPhantomFace(0.85)
@@ -398,7 +398,64 @@ local function playScare(kind: string)
 	end
 end
 
+local BEAT_BEDS = {
+	Ambient = true, Heartbeat = true, StalkBed = true, HuntMusic = true,
+	CityNight = true, Wind = true, RainOnWindow = true, FridgeHum = true,
+	HouseCreaks = true, DistantDogs = true, Rain = true,
+}
+
+local function setupBeatMix(hud: any)
+	local group = Instance.new("SoundGroup")
+	group.Name = "StoryAmbience"
+	group.Parent = SoundService
+	local function route(sound: Instance)
+		if not sound:IsA("Sound") or not BEAT_BEDS[sound.Name] then
+			return
+		end
+		local current = sound.SoundGroup
+		if not current then
+			sound.SoundGroup = group
+		elseif current.Name == "StormMuffled" then
+			current.Parent = group -- preserve the roof rain's existing equalizer
+		end
+	end
+	for _, sound in SoundService:GetChildren() do
+		route(sound)
+	end
+	SoundService.ChildAdded:Connect(route)
+	workspace.DescendantAdded:Connect(route)
+
+	local gui = hud.getGui()
+	local objective = gui:FindFirstChild("Objective", true)
+	local subtitle = gui:FindFirstChild("Subtitle")
+	local subtitleScale = Instance.new("UIScale")
+	subtitleScale.Parent = subtitle
+	local textWasHidden = false
+	local objectiveWasVisible = false
+	RunService:BindToRenderStep("Flat404BeatMix", Enum.RenderPriority.Last.Value, function(dt)
+		local now = workspace:GetServerTimeNow()
+		local playing = gameState:GetAttribute("Phase") == "Playing"
+		local story = Config.Story
+		local target = if playing and now < (gameState:GetAttribute("BeatQuietUntil") or 0) then story.QuietVolume else 1
+		group.Volume += (target - group.Volume) * (1 - math.exp(-3 * dt / story.QuietFadeSeconds))
+
+		local hideText = playing and now < (gameState:GetAttribute("BeatTextUntil") or 0)
+		if objective and objective:IsA("GuiObject") then
+			if hideText and not textWasHidden then
+				objectiveWasVisible = objective.Visible
+				objective.Visible = false
+			elseif not hideText and textWasHidden then
+				objective.Visible = objectiveWasVisible
+			end
+		end
+		-- Let HUD finish or replace its own subtitle tween while it is out of view.
+		subtitleScale.Scale = if hideText then 0.001 else 1
+		textWasHidden = hideText
+	end)
+end
+
 function Effects.init(hud: any)
+	setupBeatMix(hud)
 	buildScareUI(hud.getGui())
 
 	-- Background drone (2D, local only)
@@ -463,8 +520,6 @@ function Effects.init(hud: any)
 			end
 		end
 	end)
-	local sofaAimSince: number? = nil
-	local sofaSent: number? = nil
 	local sofaParams = RaycastParams.new()
 	sofaParams.RespectCanCollide = true
 	local searchTurnStart: number? = nil -- when your view started turning to her at your hiding spot
@@ -477,32 +532,13 @@ function Effects.init(hud: any)
 		local glowGhost = searchGhost or getGhost()
 		local token = glowGhost and glowGhost:GetAttribute("SofaBeat")
 		local manifested = glowGhost and glowGhost:GetAttribute("Manifest") == true
-			and (typeof(token) ~= "number" or not Effects.isSofaDismissed(token))
-		local camera = workspace.CurrentCamera
-		if glowGhost and typeof(token) == "number" and token ~= sofaSent and camera and not searchGhost
-			and not player:GetAttribute("Downed") and not player:GetAttribute("Hidden") then
-			local target = glowGhost:GetAttribute("SofaFocus")
-			if typeof(target) ~= "Vector3" then
-				target = glowGhost:GetPivot().Position
-			end
-			local delta = target - camera.CFrame.Position
-			local distance = delta.Magnitude
-			if distance > 0.1 and distance <= Config.Story.SofaLookRange
-				and camera.CFrame.LookVector:Dot(delta.Unit) >= Config.Story.SofaLookDot then
-				sofaAimSince = sofaAimSince or now
-				if now - sofaAimSince >= Config.Story.SofaLookHoldSeconds then
-					sofaParams.FilterDescendantsInstances = if player.Character then { glowGhost, player.Character } else { glowGhost }
-					if not workspace:Raycast(camera.CFrame.Position, delta, sofaParams) then
-						sofaSent = token
-						sofaRemote:FireServer("SofaLook", token)
-					end
-				end
-			else
-				sofaAimSince = nil
-			end
-		else
-			sofaAimSince = nil
+		if glowGhost and typeof(token) == "number" then
+			local root = myRoot()
+			local position = glowGhost:GetPivot().Position
+			manifested = manifested and not Effects.isSofaDismissed(token)
+				and root ~= nil and (root.Position - position).Magnitude <= Config.Story.CoopNearStuds
 		end
+		local camera = workspace.CurrentCamera
 		local glowRoot = glowGhost and glowGhost.PrimaryPart
 		if glowRoot then
 			local glow = glowRoot:FindFirstChild("SearchGlow") :: PointLight?
@@ -653,8 +689,8 @@ function Effects.init(hud: any)
 		end
 
 		-- Camera shake when she is close or during a micro-scare
-		if now > jumpscareUntil then
-			local camera = workspace.CurrentCamera
+		if camera and not reduced() and now > jumpscareUntil
+			and workspace:GetServerTimeNow() >= (gameState:GetAttribute("BeatQuietUntil") or 0) then
 			local s = if fear > 0.6 then (fear - 0.6) * (((Config :: any).Glitch or {}).ProximityShake or 0.03) else 0
 			if now < shakeUntil then
 				s = math.max(s, shakePower)

@@ -1483,7 +1483,7 @@ function Ghost.playSofaStalk(sofaPos: Vector3, lookAtPos: Vector3, onFinish: (()
 	local myToken = sofaStalkToken
 	local myGeneration = generation
 	local storyCfg = Config.Story or {}
-	local stalkSeconds = storyCfg.Beats.TV.Seconds
+	local stalkSeconds = storyCfg.Beats.TV.Seconds - storyCfg.QuietLeadSeconds
 
 	setBrain("SofaStalk")
 	teleportTo(sofaPos)
@@ -1494,7 +1494,8 @@ function Ghost.playSofaStalk(sofaPos: Vector3, lookAtPos: Vector3, onFinish: (()
 	placeModel(0)
 	Lights.flickerNear(sofaPos, Config.Story.Beats.TV.FlickerRadius, true)
 	if model then
-		model:SetAttribute("SofaFocus", groundPos + Vector3.yAxis * Config.Story.SofaLookHeight)
+		local head = model:FindFirstChild("Head")
+		model:SetAttribute("SofaFocus", if head and head:IsA("BasePart") then head.Position else groundPos + Vector3.yAxis * Config.Story.SofaLookHeight)
 		model:SetAttribute("SofaBeat", myToken)
 		model:SetAttribute("Manifest", true)
 	end
@@ -1526,11 +1527,13 @@ function Ghost.dismissSofaStalk(player: Player, token: number)
 		return
 	end
 	local head = player.Character and player.Character:FindFirstChild("Head")
-	local target = groundPos + Vector3.yAxis * Config.Story.SofaLookHeight
+	local focus = model:GetAttribute("SofaFocus")
+	local target = if typeof(focus) == "Vector3" then focus else groundPos + Vector3.yAxis * Config.Story.SofaLookHeight
 	if not head or not head:IsA("BasePart") or (head.Position - target).Magnitude > Config.Story.SofaLookRange
 		or not hasLineOfSight(head.Position, target) then
 		return
 	end
+	Lights.flickerNear(groundPos, Config.Story.Beats.TV.FlickerRadius, true)
 	State.Remotes.WorldScare:FireClient(player, "SofaDismiss", token)
 end
 

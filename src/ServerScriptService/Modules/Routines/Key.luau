@@ -10,9 +10,9 @@ local Key = {
 
 function Key.Setup(ctx)
 	ctx.glow(ctx.dressing("Fridge") or ctx.interactPart("Fridge"))
-	ctx.whenItem("Key", function(player)
+	ctx.whenItem("Key", function(player, pickupMessage)
 		if ctx.isLive() then
-			ctx.complete(player, false) -- Items.luau already told everyone what was found
+			ctx.complete(player, pickupMessage or false)
 		end
 	end)
 end

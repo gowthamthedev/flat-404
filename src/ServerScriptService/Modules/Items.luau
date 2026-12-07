@@ -227,7 +227,7 @@ local function makePickupPart(name: string, cf: CFrame, hidden: boolean?): BaseP
 	return part
 end
 
-local function collectItem(name: string, player: Player?)
+local function collectItem(name: string, player: Player?, message: string?)
 	inventory[name] = true
 	local part = pickups[name]
 	pickups[name] = nil
@@ -236,7 +236,7 @@ local function collectItem(name: string, player: Player?)
 	if part then
 		part:Destroy()
 	end
-	Items.Collected:Fire(name, player)
+	Items.Collected:Fire(name, player, message)
 end
 
 local matchClue = ""
@@ -287,8 +287,12 @@ local function spawnItem(name: string, def: SpotDef, parent: Instance)
 		end
 		Noise.emit(part.Position, Config.Noise.Pickup)
 		SoundUtil.playOnce(marker, "Pickup", { Volume = 0.7 }) -- not `part`: it's destroyed below
-		State.notifyAll(player.DisplayName .. ": " .. def.message, "info")
-		collectItem(name, player)
+		local text = player.DisplayName .. ": " .. def.message
+		local delayText = guided and (name == "Key" or name == "Oil")
+		if not delayText then
+			State.notifyAll(text, "info")
+		end
+		collectItem(name, player, if delayText then text else nil)
 	end)
 end
 

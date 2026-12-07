@@ -627,7 +627,8 @@ end
 
 local story = Config.Story
 local nextBeat = 1
-local storyPending: { [Player]: { kind: string, deadline: number } } = {}
+local storyViewHoldUntil = 0
+local storyPending: { [Player]: { kind: string, deadline: number, showing: boolean? } } = {}
 
 function Scares.tryStoryGap(player: Player?): boolean
 	if not player or not cfg.Enabled or not Ghost.isHunting() or ghostBusy()
@@ -644,7 +645,73 @@ local function mapPart(folderName: string, partName: string): BasePart?
 	return if part and part:IsA("BasePart") then part else nil
 end
 
-local function slamStoryDoors(beat)
+local function echo(player: Player, beat)
+	State.Remotes.WorldScare:FireClient(player, "BeatEcho", { sound = beat.Cue, volume = story.CoopCueVolume })
+end
+
+local function corridorTube(root: BasePart): BasePart?
+	local lights = map:FindFirstChild("Lights")
+	local best, score = nil, math.huge
+	for _, part in (if lights then lights:GetChildren() else {}) do
+		if part:IsA("BasePart") and string.find(part.Name, "Corridor") then
+			local delta = part.Position - root.Position
+			local rank = math.abs(flat(delta).Magnitude - story.Beats.Arrival.Distance)
+			if workspace:Raycast(root.Position, delta * 0.85, rayParams()) then
+				rank += 100
+			end
+			if rank < score then
+				best, score = part, rank
+			end
+		end
+	end
+	return best
+end
+
+local function storyPrints(origin: Vector3, target: Player, beat): (Vector3, number)
+	local root = rootOf(target)
+	local leading = root and flat(root.Position - origin) or Vector3.zAxis
+	local direction = if leading.Magnitude > 0.05 then leading.Unit else Vector3.zAxis
+	local destination = origin + direction * math.max(0, leading.Magnitude - 0.65)
+	local path = destination - origin
+	local obstacle = if path.Magnitude > 0.05 then workspace:Raycast(origin, path, rayParams()) else nil
+	local last = if obstacle then obstacle.Position - direction * 0.3 else destination
+	local round = running
+	for i = 1, beat.PrintCount do
+		local at = origin:Lerp(last, i / beat.PrintCount)
+		task.delay((i - 1) * beat.PrintInterval, function()
+			if round ~= running or State.get("Phase") ~= "Playing" then
+				return
+			end
+			local floor = workspace:Raycast(at + Vector3.yAxis * 4, -Vector3.yAxis * 14, rayParams())
+			local spot = Vector3.new(at.X, if floor then floor.Position.Y + 0.035 else 0.035, at.Z)
+			local cf = CFrame.lookAt(spot, spot + direction) * CFrame.new(if i % 2 == 0 then 0.23 else -0.23, 0, 0)
+			local printParts = makePrint(cf)
+			SoundUtil.playOnce(printParts[1], "StepWet1", { Volume = 0.62, RollOffMaxDistance = story.CoopNearStuds })
+			for _, part in printParts do
+				Debris:AddItem(part, 12)
+			end
+		end)
+	end
+	local floor = workspace:Raycast(last + Vector3.yAxis * 4, -Vector3.yAxis * 14, rayParams())
+	return Vector3.new(last.X, if floor then floor.Position.Y + 0.06 else 0.06, last.Z), beat.PrintCount * beat.PrintInterval
+end
+
+function Scares.tryFiller(player: Player, allowPeek: boolean, untilTime: number, token: number)
+	if not cfg.Enabled or not canScare(player) or ghostBusy() or Scares.storyBeatRemaining() > 0 then
+		return
+	end
+	local pool = { "DoorwayCross", "LightningSilhouette", "TorchCorner" }
+	if allowPeek then
+		table.insert(pool, "Peek")
+	end
+	for i = #pool, 2, -1 do
+		local j = random:NextInteger(1, i)
+		pool[i], pool[j] = pool[j], pool[i]
+	end
+	State.Remotes.WorldScare:FireClient(player, "ChoreFiller", { pool = pool, token = token }, untilTime)
+end
+
+local function slamStoryDoors(beat, viewers: { Player }?)
 	local round = running
 	local selected = {}
 	for _, name in beat.Doors do
@@ -655,7 +722,10 @@ local function slamStoryDoors(beat)
 			if not Doors.isOpen(name) and not Doors.isLocked(name) then
 				Doors.setOpen(name, true, true, true, beat.LeadSeconds)
 			end
-			if not beat.FlickerRadius then
+			if viewers then
+				SoundUtil.playOnce(part, "DoorCreak", { Volume = 0.12, RollOffMaxDistance = story.CoopNearStuds })
+			end
+			if not viewers and not beat.FlickerRadius then
 				break
 			end
 		end
@@ -665,6 +735,7 @@ local function slamStoryDoors(beat)
 			return
 		end
 		local played = false
+		local slammed = {}
 		for _, part in selected do
 			if Doors.isOpen(part.Name) and not someoneNearDoor(part.Position, cfg.Door.KeepClear) then
 				Doors.setOpen(part.Name, false, true, true, beat.SlamSeconds)
@@ -672,7 +743,31 @@ local function slamStoryDoors(beat)
 					Volume = beat.Volume,
 					RollOffMaxDistance = story.CoopNearStuds,
 				})
+				table.insert(slammed, part)
 				played = true
+			end
+		end
+		if viewers then
+			State.set("BeatBlackoutUntil", workspace:GetServerTimeNow() + beat.BlackoutSeconds)
+			local screamAt = mapPart("Doors", "Door_Front") or mapPart("Interact", "WallClock")
+			if screamAt then
+				SoundUtil.playOnce(screamAt, beat.Scream, { Volume = 0.33, RollOffMinDistance = 8, RollOffMaxDistance = 80 })
+			end
+			for _, viewer in viewers do
+				local root = rootOf(viewer)
+				if root then
+					local nearest, distance = nil, math.huge
+					for _, part in slammed do
+						local d = (part.Position - root.Position).Magnitude
+						if d < distance then
+							nearest, distance = part, d
+						end
+					end
+					local door = nearest or screamAt
+					if door then
+						State.Remotes.WorldScare:FireClient(viewer, "BeatDoor", door.Position)
+					end
+				end
 			end
 		end
 		if not played then
@@ -684,8 +779,9 @@ local function slamStoryDoors(beat)
 	end)
 end
 
-local function armStoryView(kind: string, payload: any, viewers: { Player }, deadline: number, target: Player?, origin: Vector3, stepId: string)
+local function armStoryView(kind: string, payload: any, viewers: { Player }, deadline: number, origin: Vector3, stepId: string)
 	local beat = story.Beats[stepId]
+	storyViewHoldUntil = deadline
 	for _, viewer in viewers do
 		storyPending[viewer] = { kind = kind, deadline = deadline }
 		if payload then
@@ -697,31 +793,16 @@ local function armStoryView(kind: string, payload: any, viewers: { Player }, dea
 		if running ~= round or State.get("Phase") ~= "Playing" then
 			return
 		end
-		local fallbackRoot: BasePart? = nil
 		for _, viewer in viewers do
 			local pending = storyPending[viewer]
 			if pending and pending.deadline == deadline then
 				storyPending[viewer] = nil
-				if viewer.Parent and not viewer:GetAttribute("Downed") then
-					State.Remotes.WorldScare:FireClient(viewer, "DistantCue", { sound = beat.Cue, volume = beat.FallbackVolume })
-					if not viewer:GetAttribute("Hidden") and not viewer:GetAttribute("Struggling")
-						and not viewer:GetAttribute("SearchIncoming") and not viewer:GetAttribute("BreathSearch")
-						and (not fallbackRoot or viewer == target) then
-						fallbackRoot = rootOf(viewer) or fallbackRoot
-					end
+				if viewer.Parent and not pending.showing then
+					State.Remotes.WorldScare:FireClient(viewer, "BeatFallback", {
+						origin = origin, sound = beat.Cue,
+					}, deadline, stepId)
 				end
 			end
-		end
-		if fallbackRoot then
-			local root = fallbackRoot
-			local at = origin
-			if kind == "Mirror" then
-				local offset = -root.CFrame.LookVector * beat.FallbackDistance
-				local hit = workspace:Raycast(root.Position, offset, rayParams())
-				at = root.Position + (if hit then offset.Unit * math.max(0, hit.Distance - 0.5) else offset)
-			end
-			Lights.flickerNear(at, beat.FlickerRadius or story.Beats.TV.FlickerRadius)
-			Ghost.showMoment(at, root.Position, beat.FallbackSeconds)
 		end
 	end)
 end
@@ -755,75 +836,106 @@ function Scares.playStoryBeat(stepId: string, actor: Player?, pos: Vector3?, loo
 		return false
 	end
 	nextBeat = beatIndex + 1
+	storyViewHoldUntil = 0
+	table.clear(storyPending)
 	local now = os.clock()
 	local deadline = workspace:GetServerTimeNow() + beat.Seconds
 	storyBeatBusyUntil = math.max(storyBeatBusyUntil, now + beat.Seconds)
 	lastGlobalWorldScareAt = now
 
-	local nearPlayers = {}
-	for _, player in Players:GetPlayers() do
-		local other = rootOf(player)
-		if player == target or (other and (other.Position - origin).Magnitude <= story.CoopNearStuds) then
-			table.insert(nearPlayers, player)
-			lastScareAt[player] = now
-		else
-			State.Remotes.WorldScare:FireClient(player, "DistantCue", { sound = beat.Cue, volume = story.CoopCueVolume })
-		end
+	if stepId ~= "Lamp" then
+		State.set("BeatQuietUntil", deadline)
+		State.set("BeatTextUntil", workspace:GetServerTimeNow() + (beat.HitSeconds or beat.Seconds))
 	end
 
-	if stepId == "Arrival" then
-		local lift = mapPart("Interact", "LiftDoor")
-		if lift then
-			SoundUtil.playOnce(lift, beat.Cue, { Volume = beat.Volume, RollOffMaxDistance = story.CoopNearStuds })
-			if target and root and (root.Position - lift.Position).Magnitude > beat.Radius then
-				State.Remotes.WorldScare:FireClient(target, "DistantCue", { sound = beat.Cue, volume = story.CoopCueVolume })
-			end
+	local round = running
+	local function dispatch()
+		if running ~= round or State.get("Phase") ~= "Playing" then
+			return
 		end
-	elseif stepId == "TV" then
-		Ghost.playSofaStalk(origin, lookAt or (root and root.Position) or origin)
-	elseif stepId == "Key" then
-		for _, player in nearPlayers do
-			scareWhisper(player, stepId)
-		end
-	elseif stepId == "Milk" and target then
-		storyAnklets(target, beat)
-	elseif stepId == "Clock" then
-		slamStoryDoors(beat)
-	elseif stepId == "Washing" then
-		local door: BasePart? = nil
-		local nearest = math.huge
-		for _, name in beat.Doors do
-			local candidate = mapPart("Doors", name)
-			if candidate and not Doors.isLocked(name) then
-				local distance = (candidate.Position - origin).Magnitude
-				if distance < nearest then
-					door, nearest = candidate, distance
+		local nearPlayers = {}
+		for _, player in Players:GetPlayers() do
+			local other = rootOf(player)
+			if player == target or (other and (other.Position - origin).Magnitude <= story.CoopNearStuds) then
+				table.insert(nearPlayers, player)
+				lastScareAt[player] = now
+			else
+				if stepId == "Lamp" then
+					State.Remotes.WorldScare:FireClient(player, "DistantCue", { sound = beat.Cue, volume = story.CoopCueVolume })
+				else
+					echo(player, beat)
 				end
 			end
 		end
-		if door then
-			if not Doors.isOpen(door.Name) then
-				Doors.setOpen(door.Name, true, true, true, beat.OpenSeconds, beat.AjarDegrees)
+
+		if stepId == "Arrival" or stepId == "Key" or stepId == "Milk" then
+			if target and root then
+				if stepId == "Arrival" and not Ghost.getModel() then
+					Ghost.spawn() -- supplies the existing part-based Valli when Mohini isn't installed
+				end
+				local tube = if stepId == "Arrival" then corridorTube(root) else nil
+				local lift = if stepId == "Arrival" then mapPart("Interact", "LiftDoor") else nil
+				local payload = {
+					actor = target,
+					tube = tube,
+					origin = if lift then lift.Position else origin,
+				}
+				if stepId == "Milk" then
+					storyAnklets(target, beat)
+				end
+				for _, viewer in nearPlayers do
+					State.Remotes.WorldScare:FireClient(viewer, "BeatFigure", payload, deadline, stepId)
+				end
 			end
-			Lights.flickerNear(door.Position, beat.FlickerRadius, true)
+		elseif stepId == "TV" then
+			Ghost.playSofaStalk(origin, lookAt or (root and root.Position) or origin)
+		elseif stepId == "Clock" then
+			slamStoryDoors(beat, nearPlayers)
+		elseif stepId == "Washing" then
+			local door: BasePart? = nil
+			local nearest = math.huge
+			for _, name in beat.Doors do
+				local candidate = mapPart("Doors", name)
+				if candidate and not Doors.isLocked(name) then
+					local distance = (candidate.Position - origin).Magnitude
+					if distance < nearest then
+						door, nearest = candidate, distance
+					end
+				end
+			end
+			if door then
+				if not Doors.isOpen(door.Name) then
+					Doors.setOpen(door.Name, true, true, true, beat.OpenSeconds, beat.AjarDegrees)
+				end
+				Lights.flickerNear(door.Position, beat.FlickerRadius, true)
+			end
+			local closed = door and door:GetAttribute("ClosedCFrame")
+			local at = if typeof(closed) == "CFrame" then closed.Position else origin
+			local point, delay = at, 0
+			if target then
+				point, delay = storyPrints(at, target, beat)
+			end
+			armStoryView("Peek", { door = door and door.Name, printPoint = point, printDelay = delay }, nearPlayers, deadline, at, stepId)
+		elseif stepId == "Oil" then
+			local mirror = map:FindFirstChild(beat.Mirror, true) or map:FindFirstChild(beat.MapFallbackMirror, true)
+			if mirror and mirror:IsA("BasePart") then
+				Lights.flickerNear(mirror.Position, beat.FlickerRadius)
+				SoundUtil.playOnce(mirror, beat.Cue, { Volume = beat.MirrorCueVolume, RollOffMaxDistance = story.CoopNearStuds })
+			end
+			armStoryView("Mirror", mirror, nearPlayers, deadline, origin, stepId)
+		elseif stepId == "Lamp" then
+			if target then
+				storyAnklets(target, beat)
+			end
+			slamStoryDoors(beat)
+			Lights.flickerNear(origin, beat.FlickerRadius)
+			Ghost.onLampHold(origin)
 		end
-		local closed = door and door:GetAttribute("ClosedCFrame")
-		local at = if typeof(closed) == "CFrame" then closed.Position else origin
-		armStoryView("Peek", door and door.Name, nearPlayers, deadline, target, at, stepId)
-	elseif stepId == "Oil" then
-		local mirror = map:FindFirstChild(beat.Mirror, true) or map:FindFirstChild(beat.MapFallbackMirror, true)
-		if mirror and mirror:IsA("BasePart") then
-			Lights.flickerNear(mirror.Position, beat.FlickerRadius)
-			SoundUtil.playOnce(mirror, beat.Cue, { Volume = beat.MirrorCueVolume, RollOffMaxDistance = story.CoopNearStuds })
-		end
-		armStoryView("Mirror", mirror, nearPlayers, deadline, target, origin, stepId)
-	elseif stepId == "Lamp" then
-		if target then
-			storyAnklets(target, beat)
-		end
-		slamStoryDoors(beat)
-		Lights.flickerNear(origin, beat.FlickerRadius)
-		Ghost.onLampHold(origin)
+	end
+	if stepId == "Lamp" then
+		dispatch()
+	else
+		task.delay(story.QuietLeadSeconds, dispatch)
 	end
 	return true
 end
@@ -931,6 +1043,9 @@ function Scares.stop()
 	storyBeatBusyUntil = 0
 	nextBeat = 1
 	table.clear(storyPending)
+	State.set("BeatQuietUntil", 0)
+	State.set("BeatTextUntil", 0)
+	State.set("BeatBlackoutUntil", 0)
 	table.clear(playerStates)
 	table.clear(lastScareAt)
 	folder:ClearAllChildren()
@@ -957,15 +1072,21 @@ function Scares.init(theMap: Instance)
 		end
 		local pending = storyPending[player]
 		if pending and kind == pending.kind and deadline == pending.deadline then
-			if status == (if kind == "Mirror" then "done" else "showing") then
+			if status == "done" then
 				storyPending[player] = nil
-				if kind == "Mirror" and next(storyPending) == nil then
-					storyBeatBusyUntil = os.clock()
+				if next(storyPending) == nil and storyViewHoldUntil == deadline then
+					local now = workspace:GetServerTimeNow()
+					local tail = Config.Story.ViewAfterHitSeconds
+					storyBeatBusyUntil = math.min(storyBeatBusyUntil, os.clock() + tail)
+					State.set("BeatTextUntil", now)
+					State.set("BeatQuietUntil", now + tail)
 				end
+			elseif status == "showing" then
+				pending.showing = true
 			end
 			return
 		end
-		if kind == "Peek" and deadline ~= nil then
+		if (kind == "Peek" or kind == "Mirror") and deadline ~= nil then
 			return -- the story peek has already been handled or expired
 		end
 		local st = playerStates[player]

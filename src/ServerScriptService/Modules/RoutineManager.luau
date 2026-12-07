@@ -245,6 +245,8 @@ local function clearGlows(run: Run)
 end
 
 -- Hunt rhythm state (see HUNT RHYTHM below).
+local washingBeatPlayed = false
+local fillerToken = 0
 local rhythmStarted = false -- the clock step is done
 local inHuntMoment = false
 local beatHold = false -- a story beat is playing: she stays away
@@ -271,16 +273,18 @@ local function activateStep(idx: number, announceHint: boolean?)
 		end
 	end
 	if rhythmStarted then
-		-- she is in every room now: while this chore runs she may peek at each player from a doorway ahead
 		local hr = Config.HuntRhythm
 		local token = roundToken
+		fillerToken += 1
+		local slot = fillerToken
+		State.set("ChoreFillerToken", slot)
 		for _, player in Players:GetPlayers() do
-			if math.random() < (hr.RoomPeekChance or 0) then
-				local delays = hr.RoomPeekDelaySeconds or { 5, 12 }
+			if math.random() < hr.RoomPeekChance then
+				local delays = hr.RoomPeekDelaySeconds
 				task.delay(delays[1] + math.random() * (delays[2] - delays[1]), function()
 					if token == roundToken and live and run.stepActive and not run.done and not inHuntMoment
 						and not beatHold and player.Parent then
-						Scares.trigger(player, "Peek")
+						Scares.tryFiller(player, washingBeatPlayed, workspace:GetServerTimeNow() + hr.FillerWindowSeconds, slot)
 					end
 				end)
 			end
@@ -329,6 +333,10 @@ end
 -- Suspend hunting before dispatch, then start the hold timer from the dispatched beat.
 local function playStepBeat(run: Run, player: Player?, pos: Vector3?)
 	run.beatPlayed = true
+	if not Config.Story.Beats[run.def.Id] then
+		return
+	end
+	State.set("ChoreFillerToken", 0)
 	local beatPos = pos or run.spotPos
 	if not beatPos and player then
 		local root = rootOf(player)
@@ -344,7 +352,8 @@ local function playStepBeat(run: Run, player: Player?, pos: Vector3?)
 	run.beatPending = true
 	beatHold = true
 	-- A test hunt may already be running when the chore is finished.
-	while inHuntMoment and token == roundToken and live do
+	local huntTimeout = os.clock() + Config.HuntRhythm.WarnSeconds + Config.HuntRhythm.HuntMaxSeconds + Config.HuntRhythm.BusyExtraSeconds + 2
+	while inHuntMoment and token == roundToken and live and os.clock() < huntTimeout do
 		task.wait()
 	end
 	if token == roundToken and live then
@@ -358,9 +367,13 @@ local function playStepBeat(run: Run, player: Player?, pos: Vector3?)
 	if token ~= roundToken or not live or not run.active then
 		return
 	end
-	Scares.playStoryBeat(stepId, player, beatPos)
+	local played = Scares.playStoryBeat(stepId, player, beatPos)
+	if played and stepId == "Washing" then
+		washingBeatPlayed = true
+	end
+	-- Completion keeps the ghost held through the aftermath. An unfinished step can resume free hunting.
 	task.delay(Scares.storyBeatRemaining() + 0.5, function()
-		if token == roundToken then
+		if token == roundToken and not run.done then
 			beatHold = false
 			refreshStepHunting()
 		end
@@ -385,6 +398,7 @@ local function runHuntMoment(done: () -> ())
 		return myHunt == huntToken and token == roundToken and live
 	end
 	inHuntMoment = true
+	State.set("ChoreFillerToken", 0)
 	beatHold = false
 	local first = not firstHideDone
 	firstHideDone = true
@@ -460,22 +474,35 @@ local function runHuntMoment(done: () -> ())
 	end)
 end
 
+local function waitForBeat(token: number, minimum: number): boolean
+	local earliest = os.clock() + minimum
+	local deadline = os.clock() + math.max(minimum, Scares.storyBeatRemaining()) + 0.5
+	while token == roundToken and live and os.clock() < deadline
+		and (os.clock() < earliest or Scares.storyBeatRemaining() > 0) do
+		task.wait(0.1)
+	end
+	return token == roundToken and live
+end
+
 local function checkAllDone()
 	if doneFired or #running == 0 or remaining() > 0 then
 		return
 	end
 	doneFired = true
-	if rhythmOn() and rhythmStarted then
-		-- the lamp finale is the full hunt, once the last beat (the mirror) has played
+	if isGuided() and not suppressBeats then
 		local token = roundToken
-		task.delay(Scares.storyBeatRemaining() + 0.5, function()
-			if token == roundToken then
-				beatHold = false
-				Ghost.setHunting(true)
+		task.spawn(function()
+			if waitForBeat(token, 0) then
+				if rhythmOn() and rhythmStarted then
+					beatHold = false
+					Ghost.setHunting(true)
+				end
+				RoutineManager.Done:Fire()
 			end
 		end)
+	else
+		RoutineManager.Done:Fire()
 	end
-	RoutineManager.Done:Fire()
 end
 
 -- CONTEXT -------------------------------------------------------------------------
@@ -672,10 +699,10 @@ local function makeContext(run: Run)
 		table.insert(run.cleanups, fn)
 	end
 
-	function ctx.whenItem(itemName: string, fn: (Player?) -> ())
-		ctx.connect(Items.Collected.Event, function(name, player)
+	function ctx.whenItem(itemName: string, fn: (Player?, string?) -> ())
+		ctx.connect(Items.Collected.Event, function(name, player, message)
 			if name == itemName and run.active then
-				fn(player)
+				fn(player, message)
 			end
 		end)
 	end
@@ -751,6 +778,7 @@ local function makeContext(run: Run)
 			return
 		end
 		run.done = true
+		State.set("ChoreFillerToken", 0)
 		run.stepActive = false
 		run.progress = nil
 		run.urgent = nil
@@ -759,6 +787,7 @@ local function makeContext(run: Run)
 		end
 		clearGlows(run)
 		refreshPrompts(run)
+		local completionText: string? = nil
 		if message ~= false then
 			local left = remaining()
 			local text = if type(message) == "string"
@@ -767,7 +796,7 @@ local function makeContext(run: Run)
 			if left > 0 and not isGuided() then
 				text ..= " " .. left .. (if left == 1 then " routine left." else " routines left.")
 			end
-			State.notifyAll(text, "info")
+			completionText = text
 		end
 
 		if isGuided() and not suppressBeats then
@@ -775,11 +804,25 @@ local function makeContext(run: Run)
 			if not run.beatPlayed then
 				playStepBeat(run, player)
 			end
-			while run.beatPending and token == roundToken and live do
+			local pendingLimit = os.clock() + 65
+			while run.beatPending and token == roundToken and live and os.clock() < pendingLimit do
 				task.wait()
 			end
 			if token ~= roundToken or not live or not run.active then
 				return
+			end
+			local text = completionText
+			if text then
+				task.spawn(function()
+					local limit = os.clock() + Scares.storyBeatRemaining() + 0.5
+					while token == roundToken and live and os.clock() < limit
+						and workspace:GetServerTimeNow() < (State.get("BeatTextUntil") or 0) do
+						task.wait(0.1)
+					end
+					if token == roundToken and live then
+						State.notifyAll(text, "info")
+					end
+				end)
 			end
 			if def.Id == Config.Story.HuntAfterStep and rhythmOn() then
 				rhythmStarted = true -- the hunt moments begin after this step's beat (the door slam)
@@ -798,25 +841,40 @@ local function makeContext(run: Run)
 				end
 			end
 			if nextIdx then
-				local beatLeft = Scares.storyBeatRemaining()
-				local delaySec = math.max(Config.Story.StepAdvanceDelaySeconds, beatLeft)
-				task.delay(delaySec, function()
-					if token == roundToken and live then
-						local function advance()
-							if token == roundToken and live then
-								activateStep(nextIdx :: number, true)
-							end
+				local doHunt = rhythmOn() and rhythmStarted
+				local aftermath = 0
+				if doHunt and Config.Story.Beats[def.Id] then
+					local range = Config.HuntRhythm.AftermathSeconds
+					aftermath = range[1] + math.random() * (range[2] - range[1])
+					beatHold = true
+					Ghost.holdForBeat()
+				end
+				task.spawn(function()
+					if not waitForBeat(token, Config.Story.StepAdvanceDelaySeconds) then
+						return
+					end
+					if aftermath > 0 then
+						task.wait(aftermath)
+					end
+					if token ~= roundToken or not live then
+						return
+					end
+					local function advance()
+						if token == roundToken and live then
+							activateStep(nextIdx :: number, true)
 						end
-						if rhythmOn() and rhythmStarted then
-							runHuntMoment(advance) -- "she's coming", hide, she searches and leaves, then the next step
-						elseif Scares.tryStoryGap(player) then
-							task.delay(Config.Story.StepAdvanceDelaySeconds, advance)
-						else
-							advance()
-						end
+					end
+					if doHunt then
+						runHuntMoment(advance)
+					elseif Scares.tryStoryGap(player) then
+						task.delay(Config.Story.StepAdvanceDelaySeconds, advance)
+					else
+						advance()
 					end
 				end)
 			end
+		elseif completionText then
+			State.notifyAll(completionText, "info")
 		end
 
 		RoutineManager.Changed:Fire()
@@ -1124,6 +1182,8 @@ end
 
 -- The night is over: prompts off, timers stop doing anything.
 local function resetRhythm()
+	washingBeatPlayed = false
+	State.set("ChoreFillerToken", 0)
 	rhythmStarted = false
 	inHuntMoment = false
 	beatHold = false
